@@ -16,7 +16,7 @@ using OpenRA.Widgets;
 
 namespace OpenRA.Mods.Common.Widgets
 {
-	public class ButtonWidget : InputWidget
+	public class ButtonWidget : InputWidget, IWidgetTouchGestureTarget
 	{
 		public readonly string TooltipContainer;
 		public readonly string TooltipTemplate = "BUTTON_TOOLTIP";
@@ -32,6 +32,11 @@ namespace OpenRA.Mods.Common.Widgets
 		public int LeftMargin = 5;
 		public int RightMargin = 5;
 		public string Background = "button";
+		public bool WrapTextToBounds;
+		public int TextWrapPadding = 16;
+		readonly CachedTransform<(string Text, int Width, string Font), string> wrappedText = new(
+			args => WidgetUtils.WrapText(args.Text, args.Width, Game.Renderer.Fonts[args.Font]));
+		public string GetDisplayText() => WrapTextToBounds ? wrappedText.Update((GetText(), Math.Max(1, UsableWidth - TextWrapPadding), Font)) : GetText();
 		// Dedicated illustrated navigation states must fit once, never tile.
 		public bool StretchBackground = false;
 		public bool PreserveBackgroundAspectRatio = false;
@@ -39,6 +44,7 @@ namespace OpenRA.Mods.Common.Widgets
 		// enlarge the hit target without stretching fixed-size button artwork.
 		public Rectangle? ParentEventBounds;
 		public bool Depressed = false;
+		public bool TruncateLabel;
 		public int VisualHeight = ChromeMetrics.Get<int>("ButtonDepth");
 		public string Font = ChromeMetrics.Get<string>("ButtonFont");
 		public Color TextColor = ChromeMetrics.Get<Color>("ButtonTextColor");
@@ -62,6 +68,17 @@ namespace OpenRA.Mods.Common.Widgets
 		int2 longPressStart;
 		bool longPressTracking, longPressCancelled, longPressConsumed;
 
+		// The mobile gesture adapter emits a held touch on release, not a sustained mouse Down.
+		// Capture it here so quickbar editing does not become a viewport force-attack.
+		public bool AcceptsTouch(int2 position) => OnLongPress != null && IsVisible() && EventBounds.Contains(position);
+		public void BeginTouch(int2 position) { }
+		public void HandleTouchPinch(int direction) { }
+		public void HandleTouchLongPress(int2 origin, int2 position)
+		{
+			if (AcceptsTouch(origin) && AcceptsTouch(position) && (position - origin).Length <= 12)
+				OnLongPress();
+		}
+
 		public static bool ShouldActivateLongPress(long elapsed, int movement) => elapsed >= 600 && movement <= 12;
 
 		public override void Tick()
@@ -82,6 +99,7 @@ namespace OpenRA.Mods.Common.Widgets
 
 		public Action<MouseInput> OnMouseDown = _ => { };
 		public Action<MouseInput> OnMouseUp = _ => { };
+		public Action<MouseInput> OnFocusReleased = _ => { };
 
 		protected Lazy<TooltipContainerWidget> tooltipContainer;
 
@@ -143,9 +161,12 @@ namespace OpenRA.Mods.Common.Widgets
 			Shadow = other.Shadow;
 			Depressed = other.Depressed;
 			Background = other.Background;
+			WrapTextToBounds = other.WrapTextToBounds;
+			TextWrapPadding = other.TextWrapPadding;
 			StretchBackground = other.StretchBackground;
 			PreserveBackgroundAspectRatio = other.PreserveBackgroundAspectRatio;
 			ParentEventBounds = other.ParentEventBounds;
+			TruncateLabel = other.TruncateLabel;
 			VisualHeight = other.VisualHeight;
 			GetText = other.GetText;
 			GetColor = other.GetColor;
@@ -156,6 +177,7 @@ namespace OpenRA.Mods.Common.Widgets
 			GetContrastColorDark = other.GetContrastColorDark;
 			GetContrastColorLight = other.GetContrastColorLight;
 			OnMouseDown = other.OnMouseDown;
+			OnFocusReleased = other.OnFocusReleased;
 			OnHorizontalSwipe = other.OnHorizontalSwipe;
 			OnLongPress = other.OnLongPress;
 			Disabled = other.Disabled;
@@ -195,7 +217,9 @@ namespace OpenRA.Mods.Common.Widgets
 			longPressTracking = false;
 			touchPressDeferred = false;
 			Depressed = false;
-			return base.YieldMouseFocus(mi);
+			var released = base.YieldMouseFocus(mi);
+			OnFocusReleased?.Invoke(mi);
+			return released;
 		}
 
 		public override bool HandleKeyPress(KeyInput e)
@@ -450,7 +474,9 @@ namespace OpenRA.Mods.Common.Widgets
 			var disabled = IsDisabled();
 			var highlighted = IsHighlighted();
 			var font = Game.Renderer.Fonts[Font];
-			var text = GetText();
+			var text = GetDisplayText();
+			if (TruncateLabel)
+				text = WidgetUtils.TruncateText(text, Math.Max(1, UsableWidth - 16), font);
 			var color = GetColor();
 			var colordisabled = GetColorDisabled();
 			var bgDark = GetContrastColorDark();
@@ -495,7 +521,8 @@ namespace OpenRA.Mods.Common.Widgets
 
 		public virtual void DrawBackground(Rectangle rect, bool disabled, bool pressed, bool hover, bool highlighted)
 		{
-			if (StretchBackground && !string.IsNullOrEmpty(Background))
+			if (StretchBackground && !string.IsNullOrEmpty(Background) &&
+				ChromeProvider.ResolveMenuCollection(Background, Game.Settings.Game.MenuTheme) == Background)
 			{
 				var name = highlighted ? Background + "-highlighted" : Background;
 				var images = ChromeProvider.TryGetPanelImages(WidgetUtils.GetStatefulImageName(name, disabled, pressed, hover));

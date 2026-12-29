@@ -88,11 +88,58 @@ namespace OpenRA.Mods.Common.Widgets
 			Game.Renderer.SpriteRenderer.DrawSprite(s, p, pos - 0.5f * scale * s.Size, scale);
 		}
 
+		internal static bool UsesStretchedMetalPanel(string collection) =>
+			collection != null && (collection.StartsWith("lobby-metal-", StringComparison.Ordinal)
+				|| collection.StartsWith("soviet-console-", StringComparison.Ordinal)
+				|| collection.StartsWith("map-browser-", StringComparison.Ordinal)
+				|| collection.StartsWith("cc-gamesave-control", StringComparison.Ordinal)
+				|| collection.StartsWith("settings-form-field", StringComparison.Ordinal));
+
+		internal static bool UsesStretchedSettingsPanel(string collection)
+		{
+			if (collection == null)
+				return false;
+
+			const string themePrefix = "tactical-theme-";
+			if (collection.StartsWith(themePrefix, StringComparison.Ordinal))
+				collection = collection.Substring(themePrefix.Length);
+
+			return collection.StartsWith("settings-v3-navigation", StringComparison.Ordinal)
+				|| collection.StartsWith("settings-v2-control", StringComparison.Ordinal)
+				|| collection.StartsWith("settings-tab", StringComparison.Ordinal);
+		}
+
 		public static void DrawPanel(string collection, Rectangle bounds)
 		{
+			if (ChromeProvider.IsTransparentPanel(collection)) return;
+			if (collection?.StartsWith("match-options-", StringComparison.Ordinal) == true)
+			{
+				LobbyPosterArt.DrawPanel(collection, bounds, 8);
+				return;
+			}
+			// Preserve the authored 18px frame and fit the complete interior gradient.
+			// Tiling crops the center on compact buttons, leaving a visible seam at the right edge.
+			if (UsesStretchedSettingsPanel(collection))
+			{
+				LobbyPosterArt.DrawPanel(collection, bounds, 18);
+				return;
+			}
+
+			// Scale the machined button surfaces without repeating their metal shading.
+			if (UsesStretchedMetalPanel(collection))
+			{
+				LobbyPosterArt.DrawPanel(collection, bounds, collection == "soviet-console-fill" ? 0 : 10);
+				return;
+			}
+
 			var sprites = ChromeProvider.TryGetPanelImages(collection);
 			if (sprites != null)
 				DrawPanel(bounds, sprites);
+			else if (!string.IsNullOrEmpty(collection))
+			{
+				ChromeProvider.ReportMissingArt(collection);
+				FillRectWithColor(bounds, Color.Black);
+			}
 		}
 
 		public static void FillRectWithSprite(Rectangle r, Sprite s)

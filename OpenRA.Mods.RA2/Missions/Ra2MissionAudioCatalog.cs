@@ -18,6 +18,19 @@ namespace OpenRA.Mods.RA2.Missions
 {
 	public static class Ra2MissionAudioCatalog
 	{
+		public static string SoundEventAt(IniFile sounds, int index) =>
+			index >= 0 ? sounds?.GetSection("SoundList", true).ElementAtOrDefault(index).Value : null;
+
+		public static string SpeechEventAt(IniFile eva, int index) =>
+			index >= 0 ? eva?.GetSection("DialogList", true).ElementAtOrDefault(index).Value : null;
+
+		public static string NotificationKey(string key)
+		{
+			if (string.Equals(key, "EvaMissionFailed", StringComparison.OrdinalIgnoreCase)) return "MissionFailed";
+			if (string.Equals(key, "EvaMissionAccomplished", StringComparison.OrdinalIgnoreCase)) return "MissionAccomplished";
+			return key;
+		}
+
 		public static IReadOnlyList<string> Candidates(
 			string key, string evaSide, IniFile eva, IniFile sounds)
 		{
@@ -42,6 +55,17 @@ namespace OpenRA.Mods.RA2.Missions
 
 			Add(candidates, key);
 			return candidates.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+		}
+
+		public static IEnumerable<string> FileNames(string candidate)
+		{
+			if (string.IsNullOrWhiteSpace(candidate))
+				yield break;
+
+			var lower = candidate.ToLowerInvariant();
+			foreach (var name in lower == candidate ? new[] { candidate } : new[] { candidate, lower })
+				foreach (var suffix in new[] { "", ".wav", ".aud" })
+					yield return name + suffix;
 		}
 
 		static void Add(ICollection<string> candidates, string candidate)

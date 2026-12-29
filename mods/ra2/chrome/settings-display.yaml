@@ -78,6 +78,25 @@ Container@DISPLAY_PANEL:
 							Font: Bold
 							Align: Center
 							Text: label-display-section-header
+				Container@IOS_MEMORY_MODE_ROW:
+					Width: PARENT_WIDTH - 24
+					Height: 64
+					Children:
+						Container@IOS_MEMORY_MODE_CONTAINER:
+							X: 10
+							Width: PARENT_WIDTH - 20
+							Children:
+								Label@IOS_MEMORY_MODE_LABEL:
+									Width: PARENT_WIDTH
+									Height: 24
+									Font: Regular
+									Text: ios-memory-mode-label
+								DropDownButton@IOS_MEMORY_MODE_DROPDOWN:
+									Y: 26
+									Width: PARENT_WIDTH
+									Height: 32
+									Font: Regular
+									ShowSeparator: false
 				Container@ROW:
 					Width: PARENT_WIDTH - 24
 					Height: 50
@@ -329,6 +348,10 @@ Container@DISPLAY_PANEL:
 							X: PARENT_WIDTH / 2 + 10
 							Width: PARENT_WIDTH / 2 - 20
 							Children:
+								Label@UI_STYLE_LABEL:
+									Width: PARENT_WIDTH
+									Height: 20
+									Text: label-settings-interface-style
 								DropDownButton@UI_STYLE_BUTTON:
 									ShowSeparator: false
 									Y: 25
@@ -336,6 +359,23 @@ Container@DISPLAY_PANEL:
 									Height: 25
 									Font: Regular
 									Background: settings-v2-control
+				Container@MENU_THEME_ROW:
+					Width: PARENT_WIDTH - 24
+					Height: 55
+					Children:
+						Label@MENU_THEME_LABEL:
+							X: 10
+							Width: PARENT_WIDTH / 2 - 20
+							Height: 45
+							Text: label-menu-theme
+						DropDownButton@MENU_THEME_BUTTON:
+							X: PARENT_WIDTH / 2 + 10
+							Y: 10
+							Width: PARENT_WIDTH / 2 - 20
+							Height: 30
+							Font: Regular
+							Background: settings-v2-control
+							ShowSeparator: false
 				Container@ROW:
 					Width: PARENT_WIDTH - 24
 					Height: 50

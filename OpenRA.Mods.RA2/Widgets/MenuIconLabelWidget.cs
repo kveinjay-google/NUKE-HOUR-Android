@@ -51,25 +51,84 @@ namespace OpenRA.Mods.RA2.Widgets
 			var ih = Math.Max(1, (int)Math.Round(icon.Height * iconScale));
 			var lw = Math.Max(1, (int)Math.Round(label.Width * labelScale));
 			var lh = Math.Max(1, (int)Math.Round(label.Height * labelScale));
-			var edge = (int)Math.Round(left + slotWidth);
+			var spacing = (int)Math.Round(gap);
+			var edge = route ? (int)Math.Round(left + slotWidth) :
+				(button.Width - iw - spacing - lw) / 2 + iw;
 			return new[]
 			{
 				new Rectangle(edge - iw, (h - ih) / 2, iw, ih),
-				new Rectangle(edge + (int)Math.Round(gap), (h - lh) / 2, lw, lh)
+				new Rectangle(edge + spacing, (h - lh) / 2, lw, lh)
+			};
+		}
+
+		(Sprite Icon, Sprite Label) ResolveArtwork()
+		{
+			var collection = GetImageCollection().Replace("cc-soviet-wordmarks-", "cc-soviet-compact-wordmarks-");
+			var label = ChromeProvider.GetImage(collection, GetImageName());
+			var effectiveIcon = GetImageName().StartsWith("quit-", StringComparison.Ordinal) ? "quit" : IconName;
+			var iconCollection = effectiveIcon == "recommendations" ? "recommendations-launcher-icon" :
+				effectiveIcon == "battle-records" ? "battle-records-wordmark-zh" :
+				effectiveIcon == "thanks" ? "cc-soviet-thanks-icon" :
+				effectiveIcon == "about" || effectiveIcon == "quit" ? "cc-soviet-system-icons" : "cc-soviet-compact-icons";
+			var icon = ChromeProvider.GetImage(iconCollection, effectiveIcon);
+			return (icon, label);
+		}
+
+		Rectangle[] FitCompactFooterGroup(Size button, Sprite icon, Sprite label)
+		{
+			var height = button.Height;
+			var iconRatio = (double)icon.Size.X / icon.Size.Y;
+			var labelRatio = (double)label.Size.X / label.Size.Y;
+			var iconHeight = height * .56;
+			var labelHeight = height * .38;
+
+			foreach (var sibling in Parent.Parent.Children)
+			{
+				if (sibling is not MacHomeUtilityButtonWidget || sibling.Bounds.Width <= 0 ||
+					sibling.GetOrNull<MenuIconLabelWidget>("WORDMARK") is not { } wordmark)
+					continue;
+
+				var artwork = wordmark.ResolveArtwork();
+				iconHeight = Math.Min(iconHeight, sibling.Bounds.Height * Math.Min(.56, .60 * artwork.Icon.Size.Y / artwork.Icon.Size.X));
+				labelHeight = Math.Min(labelHeight, sibling.Bounds.Height * .38);
+			}
+
+			var gap = Math.Max(2, (int)Math.Round(height * .10));
+			var fit = 1.0;
+			foreach (var sibling in Parent.Parent.Children)
+			{
+				if (sibling is not MacHomeUtilityButtonWidget || sibling.Bounds.Width <= 0 ||
+					sibling.GetOrNull<MenuIconLabelWidget>("WORDMARK") is not { } wordmark)
+					continue;
+
+				var artwork = wordmark.ResolveArtwork();
+				var width = iconHeight * artwork.Icon.Size.X / artwork.Icon.Size.Y +
+					labelHeight * artwork.Label.Size.X / artwork.Label.Size.Y;
+				fit = Math.Min(fit, Math.Max(1, sibling.Bounds.Width * .84 - gap - 2) / Math.Max(1, width));
+			}
+
+			var ih = Math.Max(1, (int)Math.Round(iconHeight * fit));
+			var lh = Math.Max(1, (int)Math.Round(labelHeight * fit));
+			var iw = Math.Max(1, (int)Math.Round(ih * iconRatio));
+			var lw = Math.Max(1, (int)Math.Round(lh * labelRatio));
+			var left = (button.Width - iw - gap - lw) / 2;
+			return new[]
+			{
+				new Rectangle(left, (height - ih) / 2, iw, ih),
+				new Rectangle(left + iw + gap, (height - lh) / 2, lw, lh)
 			};
 		}
 
 		public override void Draw()
 		{
-			var collection = GetImageCollection().Replace("cc-soviet-wordmarks-", "cc-soviet-compact-wordmarks-");
-			var label = ChromeProvider.GetImage(collection, GetImageName());
-			var iconCollection = IconName == "thanks" ? "cc-soviet-thanks-icon" :
-				IconName == "about" || IconName == "quit" ? "cc-soviet-system-icons" : "cc-soviet-compact-icons";
-			var icon = ChromeProvider.GetImage(iconCollection, IconName);
-			var owner = ArtworkBounds();
-			var rectangles = CalculateLayout(owner.Size,
-				new Size((int)icon.Size.X, (int)icon.Size.Y),
-				new Size((int)label.Size.X, (int)label.Size.Y), Route);
+			var (icon, label) = ResolveArtwork();
+			var owner = Parent.RenderBounds;
+			var native = Game.Renderer.NativeResolution;
+			var compactFooter = OperatingSystem.IsIOS() && Parent is MacHomeUtilityButtonWidget &&
+				Parent.Parent != null && Math.Min(native.Width, native.Height) < 600;
+			var rectangles = compactFooter ? FitCompactFooterGroup(owner.Size, icon, label) :
+				CalculateLayout(owner.Size, new Size((int)icon.Size.X, (int)icon.Size.Y),
+					new Size((int)label.Size.X, (int)label.Size.Y), Route);
 			if (Route && Parent is AdaptiveRouteButtonWidget route)
 			{
 				var resolution = Game.Renderer.Resolution;
@@ -91,21 +150,23 @@ namespace OpenRA.Mods.RA2.Widgets
 				return;
 			}
 
-			WidgetUtils.DrawSprite(icon, new float2(owner.X + rectangles[0].X, owner.Y + rectangles[0].Y), rectangles[0].Size);
-			WidgetUtils.DrawSprite(label, new float2(owner.X + rectangles[1].X, owner.Y + rectangles[1].Y), rectangles[1].Size);
-		}
+			var centerY = owner.Y + owner.Height / 2;
+			if (Parent is MacHomeUtilityButtonWidget && Game.Settings.Game.MenuTheme != MenuThemeMode.TacticalRounded)
+			{
+				// The classic footer is painted into the full-screen shell. Its face
+				// center is slightly below the center of the corresponding hit area.
+				var resolution = Game.Renderer.Resolution;
+				var faceCenter = IosMainMenuLayout.ProfileFor(resolution.Width, resolution.Height) switch
+				{
+					IosMainMenuShellProfile.Tablet => .879,
+					IosMainMenuShellProfile.Ultrawide => .897,
+					_ => .924
+				};
+				centerY = (int)Math.Round(resolution.Height * faceCenter);
+			}
 
-		Rectangle ArtworkBounds()
-		{
-			var owner = Parent.RenderBounds;
-			var resolution = Game.Renderer.Resolution;
-			var policy = IosMenuLayoutPolicy.Create(Platform.UsesMobileLayout,
-				IosScreenMetrics.SnapshotFor(resolution));
-			if (Parent is AdaptiveRouteButtonWidget route)
-				return AdaptiveRouteButtonWidget.CalculateArtworkBounds(owner, resolution, policy.IsPhone, route.ArtworkRow);
-			if (Parent is MacHomeUtilityButtonWidget)
-				return MacHomeUtilityButtonWidget.CalculateArtworkBounds(owner, policy, Parent.Id);
-			return owner;
+			WidgetUtils.DrawSprite(icon, new float2(owner.X + rectangles[0].X, centerY - rectangles[0].Height / 2), rectangles[0].Size);
+			WidgetUtils.DrawSprite(label, new float2(owner.X + rectangles[1].X, centerY - rectangles[1].Height / 2), rectangles[1].Size);
 		}
 
 		public override void Tick()
@@ -119,10 +180,9 @@ namespace OpenRA.Mods.RA2.Widgets
 
 			var resolution = Game.Renderer.Resolution;
 			var profile = IosMainMenuLayout.ProfileFor(resolution.Width, resolution.Height);
-			var owner = ArtworkBounds();
-			var center = ProjectRoutePoint(owner.Size, profile, route.ArtworkRow, .93, .5);
-			chevron.Bounds.X = (int)Math.Round(owner.X - Parent.RenderBounds.X + center.X - chevron.Bounds.Width / 2f);
-			chevron.Bounds.Y = (int)Math.Round(owner.Y - Parent.RenderBounds.Y + center.Y - chevron.Bounds.Height / 2f);
+			var center = ProjectRoutePoint(new Size(Parent.Bounds.Width, Parent.Bounds.Height), profile, route.ArtworkRow, .93, .5);
+			chevron.Bounds.X = (int)Math.Round(center.X - chevron.Bounds.Width / 2f);
+			chevron.Bounds.Y = (int)Math.Round(center.Y - chevron.Bounds.Height / 2f);
 		}
 
 		public static float2 ProjectRoutePoint(Size button, IosMainMenuShellProfile profile, int row, double u, double v)

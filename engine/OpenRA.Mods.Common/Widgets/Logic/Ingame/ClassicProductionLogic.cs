@@ -10,9 +10,12 @@
 #endregion
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using OpenRA.Graphics;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Primitives;
 using OpenRA.Widgets;
 
 namespace OpenRA.Mods.Common.Widgets.Logic
@@ -112,6 +115,12 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			return new[] { presentationGroup };
 		}
 
+		public static string[] KeyboardSourceGroups(string presentationGroup, bool compactPhone,
+			bool consolidated, bool retailUnitTab) =>
+			retailUnitTab && presentationGroup == "Vehicle"
+				? MobileVehicleGroups.ToArray()
+				: SourceGroups(presentationGroup, compactPhone, consolidated);
+
 		public static int ButtonHeight(int availableWidth, bool compactPhone) =>
 			compactPhone ? Math.Max(48, availableWidth / PhoneGroups.Length) : 32;
 
@@ -148,12 +157,37 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 	public class ClassicProductionLogic : ChromeLogic
 	{
+		readonly bool compactFooter;
+
+		static readonly string[] SidebarRegions =
+		{
+			"frame", "fps", "controls", "menu", "panel", "panel-active",
+			"repair", "sell", "building", "support", "infantry", "vehicle",
+			"background-bottom", "cancel", "down", "up"
+		};
+
+		// Use one complete optional atlas for both halves of the sidebar. Never
+		// change the global faction suffix or leave partial skins after a mod reload.
+		public static string ResolveSidebarCollection(string faction, bool spectating)
+		{
+			if (spectating || faction is not ("china" or "japan"))
+				return null;
+
+			var collection = "hud-sidebar-" + faction;
+			foreach (var region in SidebarRegions)
+				if (!EastAsiaChrome.Has(collection, region))
+					return null;
+
+			return collection;
+		}
+
 		[FluentReference]
 		const string CancelProduction = "button-touch-production-cancel";
 
 		readonly ProductionPaletteWidget palette;
 		readonly World world;
 		readonly ProductionTypeButtonWidget[] productionTypeButtons;
+		readonly bool retailUnitTabHotkey;
 
 		void SetupProductionGroupButton(ProductionTypeButtonWidget button, bool compactPhone)
 		{
@@ -177,10 +211,17 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				.OrderBy(q => Array.IndexOf(sourceGroups, q.Info.Group ?? q.Info.Type))
 				.ToArray();
 
-			void SelectTab(bool reverse)
+			var keyboardGroups = IosProductionCategoryPolicy.KeyboardSourceGroups(
+				button.ProductionGroup, compactPhone, consolidatedCategories, retailUnitTabHotkey);
+			var keyboardQueues = world.LocalPlayer.PlayerActor.TraitsImplementing<ProductionQueue>()
+				.Where(q => keyboardGroups.Contains(q.Info.Group ?? q.Info.Type))
+				.OrderBy(q => Array.IndexOf(keyboardGroups, q.Info.Group ?? q.Info.Type))
+				.ToArray();
+
+			void SelectTab(ProductionQueue[] selectedQueues)
 			{
 				// Prefer an enabled queue; fall back so categories with no producer yet still switch the palette.
-				palette.SetCurrentQueues(queues);
+				palette.SetCurrentQueues(selectedQueues);
 
 				// When a tab is selected, scroll to the top because the current row position may be invalid for the new tab
 				palette.ScrollToTop();
@@ -191,9 +232,9 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 			// Always keep category tabs clickable and show their icons. Empty queues simply show an empty palette.
 			button.IsDisabled = () => queues.Length == 0;
-			button.OnMouseUp = mi => SelectTab(mi.Modifiers.HasModifier(Modifiers.Shift));
-			button.OnKeyPress = e => SelectTab(e.Modifiers.HasModifier(Modifiers.Shift));
-			button.OnClick = () => SelectTab(false);
+			button.OnMouseUp = mi => SelectTab(queues);
+			button.OnKeyPress = e => SelectTab(keyboardQueues);
+			button.OnClick = () => SelectTab(queues);
 			button.IsHighlighted = () => ProductionAlertBlinkPolicy.ShouldHighlightCategory(
 				queues.Contains(palette.CurrentQueue),
 				queues.Any(q => q.AllQueued().Any(i => i.Done)),
@@ -207,11 +248,21 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					chromeName + "-alert" : chromeName;
 		}
 
-		[ObjectCreator.UseCtor]
 		public ClassicProductionLogic(Widget widget, World world)
+			: this(widget, world, new Dictionary<string, MiniYaml>()) { }
+
+		[ObjectCreator.UseCtor]
+		public ClassicProductionLogic(Widget widget, World world, Dictionary<string, MiniYaml> logicArgs)
 		{
 			this.world = world;
+			retailUnitTabHotkey = logicArgs.TryGetValue("RetailUnitTabHotkey", out var retailUnitTab)
+				&& FieldLoader.GetValue<bool>("RetailUnitTabHotkey", retailUnitTab.Value);
 			palette = widget.Get<ProductionPaletteWidget>("PRODUCTION_PALETTE");
+			var sidebar = ResolveSidebarCollection(world.LocalPlayer?.Faction.InternalName,
+				world.LocalPlayer?.Spectating != false);
+			compactFooter = Platform.UsesMobileLayout && sidebar != null &&
+				widget.GetOrNull<ButtonWidget>("SCROLL_UP_BUTTON") is ProductionFooterButtonWidget &&
+				widget.GetOrNull<ButtonWidget>("SCROLL_DOWN_BUTTON") is ProductionFooterButtonWidget;
 			ApplyIosSidebarLayout(widget, palette);
 
 			var background = widget.GetOrNull("PALETTE_BACKGROUND");
@@ -225,6 +276,12 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				Widget backgroundBottom = null;
 				Widget foregroundTemplate = null;
 
+				// The column artwork is independent of the optional sidebar atlas.
+				var factionName = world.LocalPlayer?.Faction.InternalName;
+				var parentGrid = "classic-production-grid-" + TouchFactionSkin.Resolve(factionName);
+				var factionGrid = "classic-production-grid-" + factionName;
+				var useFactionGrid = (factionName is "china" or "japan" || EastAsiaChrome.IsFrontier(factionName)) &&
+					EastAsiaChrome.HasProductionGrid(factionGrid);
 				if (background != null)
 				{
 					backgroundTemplate = background.Get("ROW_TEMPLATE");
@@ -232,15 +289,13 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					twoColumnBackgroundTemplate = background.GetOrNull("TWO_COLUMN_ROW_TEMPLATE");
 					threeColumnBackgroundTemplate = background.GetOrNull("THREE_COLUMN_ROW_TEMPLATE");
 					backgroundBottom = background.GetOrNull("BOTTOM_CAP");
-					foreach (var template in new[]
+					if (sidebar != null && backgroundBottom is ImageWidget themedCap)
 					{
-						oneColumnBackgroundTemplate,
-						twoColumnBackgroundTemplate,
-						threeColumnBackgroundTemplate
-					})
-						if (template is ImageWidget image)
-							image.GetImageCollection = () => "classic-production-grid-" +
-								TouchFactionSkin.Resolve(world.LocalPlayer?.Faction.InternalName);
+						themedCap.ImageCollection = sidebar;
+						themedCap.StretchToFit = true;
+						if (compactFooter)
+							themedCap.IsVisible = () => !Game.Settings.Game.IosProductionCancelButtons;
+					}
 				}
 
 				if (foreground != null)
@@ -252,7 +307,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 						return;
 					var iosLayout = Platform.UsesMobileLayout
 						? IosIngameSidebarLayoutPolicy.Create(
-							IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution))
+							IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution), compactFooter)
 						: default;
 					var iosPaletteLayout = Platform.UsesMobileLayout
 						? IosProductionPaletteLayoutPolicy.Create(
@@ -260,7 +315,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 							Game.Settings.Game.IosProductionPaletteMode)
 						: default;
 					var selectedTemplate = backgroundTemplate;
-					if (Platform.UsesMobileLayout)
+					if (Platform.UsesMobileLayout || useFactionGrid)
 						selectedTemplate = palette.Columns switch
 						{
 							1 => oneColumnBackgroundTemplate ?? backgroundTemplate,
@@ -284,6 +339,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 						{
 							var row = CloneProductionRow(selectedTemplate, y, height,
 								Platform.UsesMobileLayout ? widget.Bounds.Width : selectedTemplate.Bounds.Width);
+							if (selectedTemplate != backgroundTemplate && row is ImageWidget image)
+								ConfigureProductionRow(image, factionName, parentGrid, useFactionGrid ? factionGrid : null);
 							background.AddChild(row);
 							y += height;
 						}
@@ -295,6 +352,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 						if (Platform.UsesMobileLayout)
 						{
 							backgroundBottom.Bounds.Width = widget.Bounds.Width;
+							backgroundBottom.Bounds.Height = iosLayout.BottomCapHeight;
 							if (backgroundBottom is ImageWidget cap)
 								cap.StretchToFit = true;
 						}
@@ -349,6 +407,11 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				scrollUp.IsVisible = () => Platform.UsesMobileLayout || palette.TotalIconCount > palette.MaxIconRowOffset * palette.Columns;
 				scrollUp.IsDisabled = () => !palette.CanScrollUp;
 			}
+
+			if (scrollUp is ProductionFooterButtonWidget up)
+				up.SidebarCollection = sidebar;
+			if (scrollDown is ProductionFooterButtonWidget down)
+				down.SidebarCollection = sidebar;
 
 			RefreshIosSidebarLayout(widget, palette, typesContainer, scrollUp, scrollDown);
 
@@ -417,7 +480,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				typesContainer.Bounds.Y, button.Id == "SCROLL_UP_BUTTON", typesContainer.Bounds.X);
 		}
 
-		static void RefreshIosSidebarLayout(
+		void RefreshIosSidebarLayout(
 			Widget productionSidebar,
 			ProductionPaletteWidget productionPalette,
 			Widget typesContainer,
@@ -428,12 +491,14 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				return;
 
 			var snapshot = IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution);
-			var layout = IosIngameSidebarLayoutPolicy.Create(snapshot);
+			var layout = IosIngameSidebarLayoutPolicy.Create(snapshot, compactFooter);
 			ApplyIosSidebarLayout(productionSidebar, productionPalette, snapshot, layout);
 			ApplyProductionCategoryLayout(typesContainer,
 				typesContainer.Children.OfType<ProductionTypeButtonWidget>().ToArray());
 			PositionIosScrollButton(typesContainer, scrollUp, layout);
 			PositionIosScrollButton(typesContainer, scrollDown, layout);
+			if (compactFooter && Game.Settings.Game.IosProductionCancelButtons && scrollUp != null)
+				scrollUp.Bounds = layout.CancelButtonLocalBounds(typesContainer.Bounds.X, typesContainer.Bounds.Y);
 		}
 
 		static void ApplyProductionCategoryLayout(
@@ -474,6 +539,63 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			}
 		}
 
+		internal static void ConfigureProductionRow(ImageWidget row, string faction, string parentGrid, string countryGrid)
+		{
+			// China and Japan include the rails and bevels. Frontier sheets only
+			// supply the texture inside each slot, so retain the parent frame.
+			var inlay = countryGrid != null && EastAsiaChrome.IsFrontier(faction);
+			row.ImageCollection = inlay ? parentGrid : countryGrid ?? parentGrid;
+			row.GetImageCollection = () => row.ImageCollection;
+			if (!inlay)
+				return;
+
+			var name = row.GetImageName();
+			var (columns, height) = name switch
+			{
+				"one-column" => (1, 464),
+				"two-column" => (2, 320),
+				"three-column" => (3, 200),
+				_ => (0, 0)
+			};
+
+			// Interior pixels of the classic 4x atlas. Round towards the inside
+			// at the final row size, including a shortened last row.
+			const int Width = 936, Left = 101, Span = 752, Inset = 13;
+			for (var i = 0; i < columns; i++)
+			{
+				var left = Left + Span * i / columns;
+				var right = Left + Span * (i + 1) / columns - 2 * Inset;
+				var x = (left * row.Bounds.Width + Width - 1) / Width;
+				var y = (Inset * row.Bounds.Height + height - 1) / height;
+				var w = right * row.Bounds.Width / Width - x;
+				var h = row.Bounds.Height - 2 * y;
+				if (w <= 0 || h <= 0)
+					continue;
+
+				// Reuse the original UVs so the motif continues across columns.
+				var texture = new Lazy<Sprite>(() =>
+				{
+					var source = ChromeProvider.TryGetImage(countryGrid, name);
+					if (source == null || source.Bounds.Width != Width || source.Bounds.Height != height)
+						return null;
+
+					var slice = new Rectangle(source.Bounds.X + left, source.Bounds.Y + Inset, right - left, height - 2 * Inset);
+					return new Sprite(source.Sheet, slice, source.Channel);
+				});
+				row.AddChild(new ImageWidget
+				{
+					Bounds = new WidgetBounds(x, y, w, h),
+					ImageCollection = countryGrid,
+					ImageName = name,
+					GetSprite = () => texture.Value,
+					IsVisible = () => texture.Value != null,
+					StretchToFit = true,
+					ClickThrough = true,
+					IgnoreMouseOver = true
+				});
+			}
+		}
+
 		public static Widget CloneProductionRow(Widget template, int y, int height, int width)
 		{
 			var row = template.Clone();
@@ -485,13 +607,13 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			return row;
 		}
 
-		static void ApplyIosSidebarLayout(Widget productionSidebar, ProductionPaletteWidget productionPalette)
+		void ApplyIosSidebarLayout(Widget productionSidebar, ProductionPaletteWidget productionPalette)
 		{
 			if (!Platform.UsesMobileLayout)
 				return;
 
 			var snapshot = IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution);
-			var layout = IosIngameSidebarLayoutPolicy.Create(snapshot);
+			var layout = IosIngameSidebarLayoutPolicy.Create(snapshot, compactFooter);
 			ApplyIosSidebarLayout(productionSidebar, productionPalette, snapshot, layout);
 		}
 
@@ -514,8 +636,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			productionPalette.Bounds.Width = paletteLayout.GridWidth;
 			productionPalette.Bounds.Height = paletteLayout.MaximumRows * paletteLayout.IconSize.Y +
 				Math.Max(0, paletteLayout.MaximumRows - 1) * paletteLayout.IconMargin.Y;
-			productionPalette.MaximumRows = paletteLayout.MaximumRows;
-			productionPalette.MaxIconRowOffset = paletteLayout.MaximumRows;
+			productionPalette.ApplyRowLimit(paletteLayout.MaximumRows, layout.BottomCapY);
 
 			var top = Ui.Root.GetOrNull("SIDEBAR_BACKGROUND_TOP");
 			if (top != null)
@@ -545,7 +666,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			return true;
 		}
 
-		static void SetMaximumVisibleRows(ProductionPaletteWidget productionPalette)
+		void SetMaximumVisibleRows(ProductionPaletteWidget productionPalette)
 		{
 			if (productionPalette.ExternalSidebarLayout)
 				return;
@@ -556,11 +677,10 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					return;
 
 				var snapshot = IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution);
-				var shell = IosIngameSidebarLayoutPolicy.Create(snapshot);
+				var shell = IosIngameSidebarLayoutPolicy.Create(snapshot, compactFooter);
 				var layout = IosProductionPaletteLayoutPolicy.Create(
 					snapshot, shell, Game.Settings.Game.IosProductionPaletteMode);
-				productionPalette.MaximumRows = layout.MaximumRows;
-				productionPalette.MaxIconRowOffset = layout.MaximumRows;
+				productionPalette.ApplyRowLimit(layout.MaximumRows, shell.BottomCapY);
 				return;
 			}
 

@@ -17,6 +17,7 @@ using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Orders;
 using OpenRA.Primitives;
 using OpenRA.Support;
+using OpenRA.Saves;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Common.Traits
@@ -41,6 +42,9 @@ namespace OpenRA.Mods.Common.Traits
 
 		[Desc("Whether the aircraft can be repulsed.")]
 		public readonly bool Repulsable = true;
+
+		[Desc("Use allocated terrain instead of camera/playable bounds for boundary repulsion. Campaign-only compatibility; does not reveal terrain or change inter-aircraft separation.")]
+		public readonly bool RepulsionUsesAllocatedMapBounds = false;
 
 		[Desc("The distance it tries to maintain from other aircraft if repulsable.")]
 		public readonly WDist IdealSeparation = new(1706);
@@ -234,11 +238,14 @@ namespace OpenRA.Mods.Common.Traits
 		Repairable repairable;
 		Rearmable rearmable;
 		IAircraftCenterPositionOffset[] positionOffsets;
+		IAircraftAttackCoordinator[] attackCoordinators;
+		IAircraftCruiseAltitudeModifier[] cruiseAltitudeModifiers;
 		IDisposable reservation;
 		IEnumerable<int> speedModifiers;
 		INotifyMoving[] notifyMoving;
 		INotifyCenterPositionChanged[] notifyCenterPositionChanged;
 		IOverrideAircraftLanding overrideAircraftLanding;
+		IWrapMove[] moveWrappers;
 
 		[Sync]
 		public WAngle Facing
@@ -263,6 +270,19 @@ namespace OpenRA.Mods.Common.Traits
 
 		[Sync]
 		public WPos CenterPosition { get; private set; }
+
+		public bool HasDynamicCruiseAltitude => cruiseAltitudeModifiers != null && cruiseAltitudeModifiers.Length != 0;
+		public WDist CruiseAltitude
+		{
+			get
+			{
+				var altitude = Info.CruiseAltitude;
+				if (cruiseAltitudeModifiers != null)
+					foreach (var modifier in cruiseAltitudeModifiers)
+						altitude = modifier.GetCruiseAltitude(self, altitude);
+				return altitude;
+			}
+		}
 
 		public CPos TopLeft => self.World.Map.CellContaining(CenterPosition);
 		public WAngle TurnSpeed => IsTraitDisabled || IsTraitPaused ? WAngle.Zero : Info.TurnSpeed;
@@ -367,11 +387,14 @@ namespace OpenRA.Mods.Common.Traits
 		{
 			repairable = self.TraitOrDefault<Repairable>();
 			rearmable = self.TraitOrDefault<Rearmable>();
-			speedModifiers = self.TraitsImplementing<ISpeedModifier>().ToArray().Select(sm => sm.GetSpeedModifier());
+			speedModifiers = SnapshotQuery.Select(self.TraitsImplementing<ISpeedModifier>().ToArray(), sm => sm.GetSpeedModifier());
 			cachedPosition = self.CenterPosition;
 			notifyMoving = self.TraitsImplementing<INotifyMoving>().ToArray();
 			positionOffsets = self.TraitsImplementing<IAircraftCenterPositionOffset>().ToArray();
+			attackCoordinators = self.TraitsImplementing<IAircraftAttackCoordinator>().ToArray();
+			cruiseAltitudeModifiers = self.TraitsImplementing<IAircraftCruiseAltitudeModifier>().ToArray();
 			overrideAircraftLanding = self.TraitOrDefault<IOverrideAircraftLanding>();
+			moveWrappers = self.TraitsImplementing<IWrapMove>().ToArray();
 			notifyCenterPositionChanged = self.TraitsImplementing<INotifyCenterPositionChanged>().ToArray();
 			base.Created(self);
 		}
@@ -388,7 +411,7 @@ namespace OpenRA.Mods.Common.Traits
 			var altitude = self.World.Map.DistanceAboveTerrain(CenterPosition);
 			if (altitude.Length >= Info.MinAirborneAltitude)
 				OnAirborneAltitudeReached();
-			if (altitude == Info.CruiseAltitude)
+			if (altitude == CruiseAltitude)
 				OnCruisingAltitudeReached();
 		}
 
@@ -507,11 +530,24 @@ namespace OpenRA.Mods.Common.Traits
 				if (self.CurrentActivity is CoordinatedVerticalBombingAttack bombing && bombing.CooperatesWith(self, actor))
 					continue;
 
+				var ignoreRepulsion = false;
+				foreach (var coordinator in attackCoordinators)
+					if (coordinator.IgnoresAttackRepulsion(actor))
+					{
+						ignoreRepulsion = true;
+						break;
+					}
+				if (ignoreRepulsion)
+					continue;
+
 				repulsionForce += GetRepulsionForce(actor);
 			}
 
 			// Actors outside the map bounds receive an extra nudge towards the center of the map
-			if (!self.World.Map.Contains(self.Location))
+			var insideBoundary = self.World.Map.Contains(self.Location) ||
+				(Info.RepulsionUsesAllocatedMapBounds && self.World.Map.Tiles.Contains(self.Location) &&
+					(self.World.Map.Grid.Type != MapGridType.RectangularIsometric || self.Location.X >= self.Location.Y));
+			if (!insideBoundary)
 			{
 				// The map bounds are in projected coordinates, which is technically wrong for this,
 				// but we avoid the issues in practice by guessing the middle of the map instead of the edge
@@ -834,7 +870,7 @@ namespace OpenRA.Mods.Common.Traits
 			else if (!isAirborne && airborne)
 				OnAirborneAltitudeLeft();
 
-			var isCruising = altitude == Info.CruiseAltitude;
+			var isCruising = altitude == CruiseAltitude;
 			if (isCruising && !cruising)
 				OnCruisingAltitudeReached();
 			else if (!isCruising && cruising)
@@ -907,30 +943,36 @@ namespace OpenRA.Mods.Common.Traits
 
 		#region Implement IMove
 
+		Activity WrapMove(Activity inner)
+		{
+			var wrapper = moveWrappers.FirstEnabledTraitOrDefault();
+			return wrapper != null ? wrapper.WrapMove(inner) : inner;
+		}
+
 		public Activity MoveTo(CPos cell, int nearEnough = 0, Actor ignoreActor = null,
 			bool evaluateNearestMovableCell = false, Color? targetLineColor = null)
 		{
-			return new Fly(self, Target.FromCell(self.World, cell), WDist.FromCells(nearEnough), targetLineColor: targetLineColor);
+			return WrapMove(new Fly(self, Target.FromCell(self.World, cell), WDist.FromCells(nearEnough), targetLineColor: targetLineColor));
 		}
 
 		public Activity MoveWithinRange(in Target target, WDist range,
 			WPos? initialTargetPosition = null, Color? targetLineColor = null)
 		{
-			return new Fly(self, target, WDist.Zero, range, initialTargetPosition, targetLineColor);
+			return WrapMove(new Fly(self, target, WDist.Zero, range, initialTargetPosition, targetLineColor));
 		}
 
 		public Activity MoveWithinRange(in Target target, WDist minRange, WDist maxRange,
 			WPos? initialTargetPosition = null, Color? targetLineColor = null)
 		{
-			return new Fly(self, target, minRange, maxRange,
-				initialTargetPosition, targetLineColor);
+			return WrapMove(new Fly(self, target, minRange, maxRange,
+				initialTargetPosition, targetLineColor));
 		}
 
 		public Activity MoveFollow(Actor self, in Target target, WDist minRange, WDist maxRange,
 			WPos? initialTargetPosition = null, Color? targetLineColor = null)
 		{
-			return new FlyFollow(self, target, minRange, maxRange,
-				initialTargetPosition, targetLineColor);
+			return WrapMove(new FlyFollow(self, target, minRange, maxRange,
+				initialTargetPosition, targetLineColor));
 		}
 
 		public Activity ReturnToCell(Actor self) { return null; }
@@ -938,17 +980,17 @@ namespace OpenRA.Mods.Common.Traits
 		public Activity MoveToTarget(Actor self, in Target target,
 			WPos? initialTargetPosition = null, Color? targetLineColor = null)
 		{
-			return new Fly(self, target, initialTargetPosition, targetLineColor);
+			return WrapMove(new Fly(self, target, initialTargetPosition, targetLineColor));
 		}
 
 		public Activity MoveIntoTarget(Actor self, in Target target)
 		{
-			return new Land(self, target);
+			return WrapMove(new Land(self, target));
 		}
 
 		public Activity MoveOntoTarget(Actor self, in Target target, in WVec offset, WAngle? facing, Color? targetLineColor = null)
 		{
-			return new Land(self, target, offset, facing, targetLineColor);
+			return WrapMove(new Land(self, target, offset, facing, targetLineColor));
 		}
 
 		public Activity LocalMove(Actor self, WPos fromPos, WPos toPos)
@@ -1088,7 +1130,7 @@ namespace OpenRA.Mods.Common.Traits
 				var target = Target.FromCell(self.World, cell);
 
 				// TODO: this should scale with unit selection group size.
-				self.QueueActivity(order.Queued, new Fly(self, target, WDist.FromCells(8), targetLineColor: Info.TargetLineColor));
+				self.QueueActivity(order.Queued, WrapMove(new Fly(self, target, WDist.FromCells(8), targetLineColor: Info.TargetLineColor)));
 				self.ShowTargetLines();
 			}
 			else if (orderString == "Land")
@@ -1105,7 +1147,7 @@ namespace OpenRA.Mods.Common.Traits
 
 				var target = Target.FromCell(self.World, cell);
 
-				self.QueueActivity(order.Queued, new Land(self, target, targetLineColor: Info.TargetLineColor));
+				self.QueueActivity(order.Queued, WrapMove(new Land(self, target, targetLineColor: Info.TargetLineColor)));
 				self.ShowTargetLines();
 			}
 			else if (orderString == "Enter" || orderString == "ForceEnter" || orderString == "Repair")

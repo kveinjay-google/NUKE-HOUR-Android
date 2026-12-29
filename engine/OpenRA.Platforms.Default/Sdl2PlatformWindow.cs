@@ -105,7 +105,8 @@ namespace OpenRA.Platforms.Default
 
 		public bool HasInputFocus { get; internal set; }
 
-		public bool IsSuspended { get; internal set; }
+		public bool IsSuspended => !OperatingSystem.IsIOS() && SdlWindowSuspended;
+		internal bool SdlWindowSuspended { get; set; }
 
 		public GLProfile GLProfile
 		{
@@ -563,8 +564,11 @@ namespace OpenRA.Platforms.Default
 		public void PumpInput(IInputHandler inputHandler)
 		{
 			VerifyThreadAffinity();
+			if (Context is Sdl2GraphicsContext direct)
+				direct.EndDrawState();
+
 			input.PumpInput(this, inputHandler, lockedMousePosition);
-#if IOS
+#if IOS || ANDROID
 			// Only an explicit field tap requests opening. Retained focus must not reopen a dismissed keyboard.
 			var wantsText = OpenRA.Widgets.Ui.KeyboardFocusWidget?.RequiresSystemTextInput == true;
 			var textActive = SDL.SDL_IsTextInputActive() == SDL.SDL_bool.SDL_TRUE;

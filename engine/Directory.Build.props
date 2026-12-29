@@ -18,6 +18,12 @@
     <Copyright>Copyright (c) The OpenRA Developers and Contributors</Copyright>
   </PropertyGroup>
 
+  <!-- Keep shared snapshot IL stable when the native app uses a newer SDK. -->
+  <PropertyGroup Condition="'$(NukeHourSharedCompilerPath)' != ''">
+    <CscToolPath>$(NukeHourSharedCompilerPath)</CscToolPath>
+    <CscToolExe>csc</CscToolExe>
+  </PropertyGroup>
+
   <PropertyGroup>
     <TargetFramework Condition="'$(MSBuildRuntimeType)'!='Mono'">net6.0</TargetFramework>
     <TargetFramework Condition="'$(MSBuildRuntimeType)'=='Mono'">netstandard2.1</TargetFramework>

@@ -644,6 +644,10 @@ namespace OpenRA.Network
 		public Task<RankedSession> LoginAsync(string username, string password, CancellationToken cancellationToken) =>
 			SendAsync<RankedSession>(Request(HttpMethod.Post, "v1/accounts/login", new { username, password }), cancellationToken);
 
+		public Task RecoverAsync(string username, string recoveryCode, string newPassword, CancellationToken cancellationToken) =>
+			SendNoContentAsync(Request(HttpMethod.Post, "v1/accounts/recover",
+				new { username, recoveryCode, newPassword }), cancellationToken);
+
 		public Task<RankedSession> RefreshAsync(string refreshToken, CancellationToken cancellationToken) =>
 			SendAsync<RankedSession>(Request(HttpMethod.Post, "v1/accounts/refresh", new { refreshToken }), cancellationToken);
 

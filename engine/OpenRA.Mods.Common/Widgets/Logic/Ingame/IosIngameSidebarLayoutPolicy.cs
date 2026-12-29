@@ -23,10 +23,11 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		public readonly int BackgroundRemainderHeight;
 		public readonly int BottomCapY;
 		public readonly int ScrollButtonsY;
+		public int BottomCapHeight => ProductionBounds.Height - BottomCapY;
 
 		public IosIngameSidebarLayout(
 			Rectangle topBounds, Rectangle productionBounds,
-			int maximumRows, int backgroundRows, int backgroundRemainderHeight, int bottomCapY)
+			int maximumRows, int backgroundRows, int backgroundRemainderHeight, int bottomCapY, int scrollInset = 7)
 		{
 			TopBounds = topBounds;
 			ProductionBounds = productionBounds;
@@ -34,9 +35,11 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			BackgroundRows = backgroundRows;
 			BackgroundRemainderHeight = backgroundRemainderHeight;
 			BottomCapY = bottomCapY;
-			// Pixel-identical empty slots in both faction atlases begin at (39, 7).
-			ScrollButtonsY = bottomCapY + 7;
+			ScrollButtonsY = bottomCapY + scrollInset;
 		}
+
+		public WidgetBounds CancelButtonLocalBounds(int parentX, int parentY) => new(
+			-parentX, BottomCapY - parentY, ProductionBounds.Width, BottomCapHeight);
 
 		public int ScrollButtonLocalY(int parentY) => ScrollButtonsY - parentY;
 
@@ -56,12 +59,17 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		const int SidebarWidth = 234;
 		const int TopHeight = 275;
 		const int PaletteTop = 2;
-		const int BottomCapHeight = 66;
+		const int ClassicCapHeight = 66;
+		// The 680 x 120 cancel face includes its own frame at the full sidebar width.
+		const int ThemedCapHeight = 42;
 		const int RowHeight = 50;
 		const int MinimumRows = 4;
 
-		public static IosIngameSidebarLayout Create(IosScreenSnapshot snapshot)
+		public static IosIngameSidebarLayout Create(IosScreenSnapshot snapshot) => Create(snapshot, false);
+
+		public static IosIngameSidebarLayout Create(IosScreenSnapshot snapshot, bool compactFooter)
 		{
+			var capHeight = compactFooter ? ThemedCapHeight : ClassicCapHeight;
 			// The sidebar is itself the edge treatment, so it must occupy the complete
 			// viewport instead of being inset like a floating touch control.
 			var viewport = new Rectangle(0, 0, snapshot.EffectiveSize.Width, snapshot.EffectiveSize.Height);
@@ -75,15 +83,15 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			var productionTop = topBounds.Bottom;
 			var productionHeight = Math.Max(1, viewport.Bottom - productionTop);
 			var productionBounds = new Rectangle(left, productionTop, width, productionHeight);
-			var paletteHeight = Math.Max(RowHeight, productionHeight - PaletteTop - BottomCapHeight);
+			var paletteHeight = Math.Max(RowHeight, productionHeight - PaletteTop - capHeight);
 			var maximumRows = Math.Max(MinimumRows, paletteHeight / RowHeight);
-			var bottomCapY = Math.Max(0, productionHeight - BottomCapHeight);
+			var bottomCapY = Math.Max(0, productionHeight - capHeight);
 			var backgroundRows = Math.Max(0, bottomCapY / RowHeight);
 			var backgroundRemainderHeight = Math.Max(0, bottomCapY - backgroundRows * RowHeight);
 
 			return new IosIngameSidebarLayout(
 				topBounds, productionBounds, maximumRows, backgroundRows,
-				backgroundRemainderHeight, bottomCapY);
+				backgroundRemainderHeight, bottomCapY, compactFooter ? 5 : 7);
 		}
 
 		public static int[] BackgroundRowHeights(IosIngameSidebarLayout layout)

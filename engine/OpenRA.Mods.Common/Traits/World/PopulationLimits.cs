@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using OpenRA.Saves;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Common.Traits
@@ -86,7 +87,7 @@ namespace OpenRA.Mods.Common.Traits
 		public override object Create(ActorInitializer init) { return new PopulationLimits(init.Self.World); }
 	}
 
-	public sealed class PopulationLimits : INotifyCreated, IResolveOrder, ISync
+	public sealed class PopulationLimits : INotifyCreated, IResolveOrder, ISync, IGameSaveSnapshotClientRemap
 	{
 		public const string TotalOptionId = "population-total";
 		public const string SetTotalOrder = "SetPopulationTotalLimit";
@@ -102,6 +103,11 @@ namespace OpenRA.Mods.Common.Traits
 		public bool Enabled => PlayerLimit != 0 || TotalLimit != 0;
 
 		public PopulationLimits(World world) { this.world = world; }
+		void IGameSaveSnapshotClientRemap.RemapSnapshotClients(IReadOnlyDictionary<int, int> mapping)
+		{
+			if (mapping.TryGetValue(controllerClientIndex, out var replacement))
+				controllerClientIndex = replacement;
+		}
 		public static bool IsSkirmish(MapVisibility visibility) => (visibility & MapVisibility.Lobby) != 0
 			&& (visibility & (MapVisibility.MissionSelector | MapVisibility.Shellmap)) == 0;
 		public static int ParseLimit(string value) => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var limit)
@@ -142,6 +148,16 @@ namespace OpenRA.Mods.Common.Traits
 				if (!actor.IsDead && !actor.WillDispose && !actor.Owner.NonCombatant)
 					total++;
 			return total;
+		}
+
+		public static int CountEnemyUnits(World world, Player player)
+		{
+			if (player == null) return 0;
+			var count = 0;
+			foreach (var actor in world.ActorsHavingTrait<Population>())
+				if (!actor.IsDead && !actor.WillDispose && !actor.Owner.NonCombatant &&
+					player.RelationshipWith(actor.Owner) == PlayerRelationship.Enemy) count++;
+			return count;
 		}
 
 		public PopulationSnapshot Snapshot(Player player)

@@ -1,0 +1,60 @@
+{
+  "counts": {
+    "editionDifferences": 6,
+    "hostAdjustments": 7,
+    "licensesAndNotices": 14,
+    "matchedMac25": 2322,
+    "runtimeTexts": 378,
+    "sourceTexts": 2544,
+    "sourceUnits": {
+      "": 6,
+      ".c": 2,
+      ".cs": 2088,
+      ".csproj": 10,
+      ".frag": 7,
+      ".ftl": 33,
+      ".html": 1,
+      ".java": 13,
+      ".json": 16,
+      ".lua": 1,
+      ".md": 2,
+      ".props": 2,
+      ".py": 17,
+      ".sh": 4,
+      ".sln": 1,
+      ".txt": 9,
+      ".vert": 4,
+      ".xml": 1,
+      ".yaml": 327
+    }
+  },
+  "date": "2026-12-29",
+  "network": {
+    "files": 257,
+    "sha256": "fb875f0e66dee7a5bdf88e95afe89d9a89c0af6835c31d27fc6b7a270338c0a8"
+  },
+  "originalHostTools": {
+    "android/scripts/build-native-libs.sh": "c601d093d2da98cf534e82c1295ff4cf560362f758b8522a942d30cebb905993",
+    "android/scripts/common.sh": "e368119bc9a90f7ab881a9572341aa84063bf3abe5485e4321bcb20d1495af65",
+    "packaging/android/audit_snapshot_assemblies.py": "e45ec9cd918e2ded593f41b545854127ed1eee4a90597d7e518990be82b271a2",
+    "packaging/android/build-public-clean.sh": "239aab17a5e5adf83a11f3a225a5278335cc4f9e2c5445dcd52924058d1a39a1",
+    "packaging/android/run_bounded.py": "8c00f06fb9d75cb0b43ff7070c5bb682e1680d4ab19795da201ab0a6528f967f",
+    "packaging/android_assemblies.py": "e922139fbfa091712fa69e127d10a2a226d0d85a0bf1a38651d4a65427a65078",
+    "packaging/audit_save_compatibility.py": "c6c8c4a05eac8bd1e057699cbc91fceb8935c62b0dd188838cd916713cc132bd"
+  },
+  "product": "NUKE HOUR Android 1.0 (233)",
+  "saves": {
+    "baselines": 4,
+    "callbacks": 1487,
+    "resourceTypes": 558,
+    "schemaSha256": "3895b915fbca4c410d50abf5ffc535274af5bb28a4bad103941457a1b27a6009",
+    "types": 2318
+  },
+  "scope": "Standard source with verified Deluxe CE edition changes. Text only.",
+  "sourceExceptions": {
+    "ios/OpenRA.iOS/licenses/Twemoji.txt": "https://download.ra2ios.com/NUKE-HOUR-PublicClean-1.0.25-source.zip",
+    "mods/ra2/sequences/production-cameos-hd.yaml": "packaging/ios/public-resources/sequences/production-cameos-hd.yaml"
+  },
+  "standardCheckpointIndexSha256": "85b4f07f6b40817f2a75ed685aa645c06161c3acbdf9ac7ed87086ba2c6bda7a",
+  "supplementalArchiveSha256": "b84d9eb4a509f31a8a5e578ebf2255e1cbaadd8f3e411b17aae01da7415739cc"
+}

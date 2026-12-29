@@ -58,10 +58,14 @@ namespace OpenRA.Network
 	public class HandshakeResponse
 	{
 		public int HandshakeSchema;
+		public int ReconnectProtocolVersion;
+		public string ResumeToken;
+		public string ResumeEpoch;
 		public string EngineCompatibility;
 		public string Mod;
 		public string Version;
 		public string RuntimeProfile;
+		public string ReleaseBuildId;
 		public string RuntimeContract;
 		public string Password;
 
@@ -107,6 +111,7 @@ namespace OpenRA.Network
 				}
 			}
 
+			handshake.ClientKeyPublicKey = handshake.ClientKeyPublicKey?.Replace("\\n", "\n");
 			return handshake;
 		}
 
@@ -134,8 +139,11 @@ namespace OpenRA.Network
 						"HandshakeSchema", "OrdersProtocol", "EngineCompatibility", "Mod", "Version",
 						"RuntimeProfile", "RuntimeContract", "Password", "Fingerprint", "AuthSignature",
 						"ClientKeyFingerprint", "ClientKeyPublicKey", "ClientKeySignature",
-						"RankedMatchId", "RankedAdmissionToken", "RankedDeviceFingerprint"
-					}.Select(p => FieldSaver.SaveField(this, p)).ToList()),
+						"RankedMatchId", "RankedAdmissionToken", "RankedDeviceFingerprint",
+						"ReconnectProtocolVersion", "ResumeToken", "ResumeEpoch", "ReleaseBuildId"
+					}.Select(p => p == "ClientKeyPublicKey"
+						? new MiniYamlNode(p, ClientKeyPublicKey?.Replace("\r", "").Replace("\n", "\\n"))
+						: FieldSaver.SaveField(this, p)).ToList()),
 				new("Client", FieldSaver.Save(Client))
 			};
 

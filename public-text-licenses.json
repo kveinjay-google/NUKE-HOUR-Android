@@ -1,0 +1,2270 @@
+{
+  "engine/glsl/combined.frag": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "f01484486f1548ac16acc3270492d61f3d022983b981a96947b1c5284702b1db",
+    "sha256": "f01484486f1548ac16acc3270492d61f3d022983b981a96947b1c5284702b1db"
+  },
+  "engine/glsl/combined.vert": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "c8d37bb8bbc4b7d569c321cc210786debf3f64aedcdc51a6a5c0309f00c55c91",
+    "sha256": "c8d37bb8bbc4b7d569c321cc210786debf3f64aedcdc51a6a5c0309f00c55c91"
+  },
+  "engine/glsl/model.frag": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "e1231c899183dcbe088d2c52338120c83120bc7566b0774271654c5fba9619e9",
+    "sha256": "e1231c899183dcbe088d2c52338120c83120bc7566b0774271654c5fba9619e9"
+  },
+  "engine/glsl/model.vert": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "851cf283d5672e36939c5dcd59a8e478fbc33e660397344d40f0bfdd370e2f1b",
+    "sha256": "851cf283d5672e36939c5dcd59a8e478fbc33e660397344d40f0bfdd370e2f1b"
+  },
+  "engine/glsl/postprocess.vert": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "db3f20e1a78638514842b829bc93b9a756c4a57a5854daae46b7757e6c33fa6d",
+    "sha256": "db3f20e1a78638514842b829bc93b9a756c4a57a5854daae46b7757e6c33fa6d"
+  },
+  "engine/glsl/postprocess_chronoshift.frag": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "7d1558519f7d4b514f09325223feeaa7077580b6768b4899434448469c8ee822",
+    "sha256": "7d1558519f7d4b514f09325223feeaa7077580b6768b4899434448469c8ee822"
+  },
+  "engine/glsl/postprocess_flash.frag": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "aef7a7092363a31789ce550ac0ee37b73ed889fbdddbb5a7f12ce76e0a41b5cb",
+    "sha256": "aef7a7092363a31789ce550ac0ee37b73ed889fbdddbb5a7f12ce76e0a41b5cb"
+  },
+  "engine/glsl/postprocess_menufade.frag": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "238e6419fd69adaa6355a098d35a480887da7d49bc21541a04a461f793818f01",
+    "sha256": "238e6419fd69adaa6355a098d35a480887da7d49bc21541a04a461f793818f01"
+  },
+  "engine/glsl/postprocess_textured.vert": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "a2572d349767bf500d2e6d209c419dd512f55b2a96079d767531a373cb35788c",
+    "sha256": "a2572d349767bf500d2e6d209c419dd512f55b2a96079d767531a373cb35788c"
+  },
+  "engine/glsl/postprocess_textured_vortex.frag": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "92a9f00c3a24ce6f5c6604824d3b1a609acedfd3fffb59bbb3762e6d5379ae0c",
+    "sha256": "92a9f00c3a24ce6f5c6604824d3b1a609acedfd3fffb59bbb3762e6d5379ae0c"
+  },
+  "engine/glsl/postprocess_tint.frag": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "3056ccd87a7b4837723680d1fdfd3ef66ccac5b68b825f31a56f020204b18e43",
+    "sha256": "3056ccd87a7b4837723680d1fdfd3ef66ccac5b68b825f31a56f020204b18e43"
+  },
+  "engine/mods/common-content/chrome.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "769057519985b1ac573e747a60e9eca8a353e40a7d47613a52b2745eff55211b",
+    "sha256": "769057519985b1ac573e747a60e9eca8a353e40a7d47613a52b2745eff55211b"
+  },
+  "engine/mods/common-content/content.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "d34111fc3939c488ae0dd3925414301e50f787e3fd7d52c963e5f8944c9394fd",
+    "sha256": "d34111fc3939c488ae0dd3925414301e50f787e3fd7d52c963e5f8944c9394fd"
+  },
+  "engine/mods/common-content/cursors.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "f9feffc3099584d95b9ab819d5f4d74683678ac8ac601833d374e9cf36c80aea",
+    "sha256": "f9feffc3099584d95b9ab819d5f4d74683678ac8ac601833d374e9cf36c80aea"
+  },
+  "engine/mods/common-content/fluent/chrome.ftl": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "81dffae8b629326e54569ffe728b447b03e45ad49338c17a815ecfcf21c12585",
+    "sha256": "81dffae8b629326e54569ffe728b447b03e45ad49338c17a815ecfcf21c12585"
+  },
+  "engine/mods/common-content/fluent/content.ftl": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "5145cffd5fbff5f1b689ebc98bf93a929209ddc2cae50719b00e7f12bfdfce25",
+    "sha256": "5145cffd5fbff5f1b689ebc98bf93a929209ddc2cae50719b00e7f12bfdfce25"
+  },
+  "engine/mods/common-content/metrics.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "28f03628d38567e9f476829f76413451f84e7feacbc9c61f39093ef5e0949ad0",
+    "sha256": "28f03628d38567e9f476829f76413451f84e7feacbc9c61f39093ef5e0949ad0"
+  },
+  "engine/mods/common-content/notifications.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "99938664ee4ec3e147414731a5434aeeeb0b02a4c89baa3d08fe79af5ce562c4",
+    "sha256": "99938664ee4ec3e147414731a5434aeeeb0b02a4c89baa3d08fe79af5ce562c4"
+  },
+  "engine/mods/common-content/rules.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "1720b56be91b3f4ec84ca713f597ae950db21eff807977fd3cb93916b0100a98",
+    "sha256": "1720b56be91b3f4ec84ca713f597ae950db21eff807977fd3cb93916b0100a98"
+  },
+  "engine/mods/common/chrome/assetbrowser.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "e27f91053335c73ecd6032ff3b092f8538c0098f5304743b7eb1a90bdccf102a",
+    "sha256": "e27f91053335c73ecd6032ff3b092f8538c0098f5304743b7eb1a90bdccf102a"
+  },
+  "engine/mods/common/chrome/color-picker.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "2ad3d92a9014ecb632f5458671d3d4e16875b0a2157cbecb31e8fcf70792c28d",
+    "sha256": "2ad3d92a9014ecb632f5458671d3d4e16875b0a2157cbecb31e8fcf70792c28d"
+  },
+  "engine/mods/common/chrome/confirmation-dialogs.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "73fa60ecc996d6660d1d978842b1d514c4f7b88154d7ada30d52b96c8a079ae5",
+    "sha256": "73fa60ecc996d6660d1d978842b1d514c4f7b88154d7ada30d52b96c8a079ae5"
+  },
+  "engine/mods/common/chrome/connection.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "9a084016e2bf108b4c9f747fb4c3e18fb95e7575b0e1bfdb93a6b7b8323013d1",
+    "sha256": "9a084016e2bf108b4c9f747fb4c3e18fb95e7575b0e1bfdb93a6b7b8323013d1"
+  },
+  "engine/mods/common/chrome/credits.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "f052b346d1facd870298fd292ff9b28f96c5bcf07d59e8e5a091c98f2c312044",
+    "sha256": "f052b346d1facd870298fd292ff9b28f96c5bcf07d59e8e5a091c98f2c312044"
+  },
+  "engine/mods/common/chrome/dropdowns.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "1274814243f543db09d1b455ada9d1b2e9fd9b4fbe12cc81326758cae8933e4f",
+    "sha256": "1274814243f543db09d1b455ada9d1b2e9fd9b4fbe12cc81326758cae8933e4f"
+  },
+  "engine/mods/common/chrome/editor.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "30128e74af81dc211fd220027eee9923f2d8e4af09c802a24d4a7af51fa6f556",
+    "sha256": "30128e74af81dc211fd220027eee9923f2d8e4af09c802a24d4a7af51fa6f556"
+  },
+  "engine/mods/common/chrome/gamesave-browser.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "79f79065ffe8be94541a17ac222aa469875077e2e4e3c04de2209521852de55d",
+    "sha256": "79f79065ffe8be94541a17ac222aa469875077e2e4e3c04de2209521852de55d"
+  },
+  "engine/mods/common/chrome/gamesave-loading.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "4c14f997c137dde157167f9fdef2e1410547011fa42171726158fc0fc68d7e78",
+    "sha256": "4c14f997c137dde157167f9fdef2e1410547011fa42171726158fc0fc68d7e78"
+  },
+  "engine/mods/common/chrome/ingame-chat.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "63f1839528f4be7d2470233f5011273d047d325b9ee534d31694d726d1a06578",
+    "sha256": "63f1839528f4be7d2470233f5011273d047d325b9ee534d31694d726d1a06578"
+  },
+  "engine/mods/common/chrome/ingame-debug-hpf.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "e0fa2203510ed8e793b5a4aecdeb464570b8c034940c60200cf2fd3058559b79",
+    "sha256": "e0fa2203510ed8e793b5a4aecdeb464570b8c034940c60200cf2fd3058559b79"
+  },
+  "engine/mods/common/chrome/ingame-debug.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "eba5de4e25df7596214a3b9e1535743ddd8a0012067c07f9587cb8bea3eced3b",
+    "sha256": "eba5de4e25df7596214a3b9e1535743ddd8a0012067c07f9587cb8bea3eced3b"
+  },
+  "engine/mods/common/chrome/ingame-debuginfo.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "91b21b7c4e72a1713f4bed4bb06bd6cb957b899a3470044e1fdbdb4884273686",
+    "sha256": "91b21b7c4e72a1713f4bed4bb06bd6cb957b899a3470044e1fdbdb4884273686"
+  },
+  "engine/mods/common/chrome/ingame-fmvplayer.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "0a31682a2e318255b2b5dd74ac7a1d854bbeb65ccf92410530352e29b2746408",
+    "sha256": "0a31682a2e318255b2b5dd74ac7a1d854bbeb65ccf92410530352e29b2746408"
+  },
+  "engine/mods/common/chrome/ingame-info-lobby-options.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "677d1b52d661d5bbc7c99269fccda6ff02ee5eceb772e5a8a7606ae82f5a1d3d",
+    "sha256": "677d1b52d661d5bbc7c99269fccda6ff02ee5eceb772e5a8a7606ae82f5a1d3d"
+  },
+  "engine/mods/common/chrome/ingame-info.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "09cded63f4a609fe18cb3b50491f5ea390b512f1bb1c84d83daa03c19e533aa1",
+    "sha256": "09cded63f4a609fe18cb3b50491f5ea390b512f1bb1c84d83daa03c19e533aa1"
+  },
+  "engine/mods/common/chrome/ingame-infobriefing.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "0cfb4085e88eb20f3345a8e92562e7dce5adbddf1a8d32abc1fb292c2caed9e3",
+    "sha256": "0cfb4085e88eb20f3345a8e92562e7dce5adbddf1a8d32abc1fb292c2caed9e3"
+  },
+  "engine/mods/common/chrome/ingame-infochat.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "1781532bb4871a1bbdd34767414b78ef876c8609c26332ee301922ce070c03bb",
+    "sha256": "1781532bb4871a1bbdd34767414b78ef876c8609c26332ee301922ce070c03bb"
+  },
+  "engine/mods/common/chrome/ingame-infoobjectives.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "9c134c055863b3a9c3202524fe5769603cc5161bbdabbdca3fabe7a911fd0755",
+    "sha256": "9c134c055863b3a9c3202524fe5769603cc5161bbdabbdca3fabe7a911fd0755"
+  },
+  "engine/mods/common/chrome/ingame-infoscripterror.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "72c0a945a060c9c50fc393e028a79d2f72aa744537742991ff04c32102bf462a",
+    "sha256": "72c0a945a060c9c50fc393e028a79d2f72aa744537742991ff04c32102bf462a"
+  },
+  "engine/mods/common/chrome/ingame-infostats.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "31e4f09d5c0d738cbe1cf4e446bc82ad3f7b48796f876a1602d50a6daaa64be6",
+    "sha256": "31e4f09d5c0d738cbe1cf4e446bc82ad3f7b48796f876a1602d50a6daaa64be6"
+  },
+  "engine/mods/common/chrome/ingame-menu.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "05103677bba0810c56650d4d8a94e4306aab936ce5fbbb9d2e33448d8af8c0aa",
+    "sha256": "05103677bba0810c56650d4d8a94e4306aab936ce5fbbb9d2e33448d8af8c0aa"
+  },
+  "engine/mods/common/chrome/ingame-perf.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "a13b22c98a77a2c883255b7ea883ad5e0b0a686f80000b4c51a754bb81b7e76c",
+    "sha256": "a13b22c98a77a2c883255b7ea883ad5e0b0a686f80000b4c51a754bb81b7e76c"
+  },
+  "engine/mods/common/chrome/ingame-transients.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "a2754a87d05de7dd8df75fd6c3d03467860a7bb834164dfb819dd5e9045cfc55",
+    "sha256": "a2754a87d05de7dd8df75fd6c3d03467860a7bb834164dfb819dd5e9045cfc55"
+  },
+  "engine/mods/common/chrome/ingame.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "15fb97e76e450135f39f6b41589894823936a2376621c2bee6283c8dde7215ae",
+    "sha256": "15fb97e76e450135f39f6b41589894823936a2376621c2bee6283c8dde7215ae"
+  },
+  "engine/mods/common/chrome/lobby-kickdialogs.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "6d059cfd7852c82bbcc094911bc71dd350c32678ec2522a83dfe8b58bd491ca9",
+    "sha256": "6d059cfd7852c82bbcc094911bc71dd350c32678ec2522a83dfe8b58bd491ca9"
+  },
+  "engine/mods/common/chrome/lobby-mappreview.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "31feb7f1c35ba46a29c2b6fc649d7ba6100cb0fb7ce1fa2752f9043be726fd3f",
+    "sha256": "31feb7f1c35ba46a29c2b6fc649d7ba6100cb0fb7ce1fa2752f9043be726fd3f"
+  },
+  "engine/mods/common/chrome/lobby-music.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "6cbfa038b502d69504b2a9310b7cf7f141162190eb53ba1cac21a16585593a2c",
+    "sha256": "6cbfa038b502d69504b2a9310b7cf7f141162190eb53ba1cac21a16585593a2c"
+  },
+  "engine/mods/common/chrome/lobby-options.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "dfac71e9a02190e2e8f405916ad8206f8200a871796a9b59abe7a34e3b425444",
+    "sha256": "dfac71e9a02190e2e8f405916ad8206f8200a871796a9b59abe7a34e3b425444"
+  },
+  "engine/mods/common/chrome/lobby-players.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "abbe86df792cbebeaabbc24f24177ab19972451ba06f6aa818ecde10639a2de7",
+    "sha256": "abbe86df792cbebeaabbc24f24177ab19972451ba06f6aa818ecde10639a2de7"
+  },
+  "engine/mods/common/chrome/lobby-servers.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "1ec2f2d47ee70105a5470b974ba53a05651ba078b030450388f3af7f35cb32b1",
+    "sha256": "1ec2f2d47ee70105a5470b974ba53a05651ba078b030450388f3af7f35cb32b1"
+  },
+  "engine/mods/common/chrome/lobby.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "75a9eb6dad5a07025ce7e7901bc32aa0ed6c7dc4afa6cf77f7965a5d77d1a764",
+    "sha256": "75a9eb6dad5a07025ce7e7901bc32aa0ed6c7dc4afa6cf77f7965a5d77d1a764"
+  },
+  "engine/mods/common/chrome/mainmenu-prompts.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "f67b3f584ada73be12acae22f6822238f183397143beff5c60230abaae9e102d",
+    "sha256": "f67b3f584ada73be12acae22f6822238f183397143beff5c60230abaae9e102d"
+  },
+  "engine/mods/common/chrome/mainmenu.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "01b18f2794d00390f0990445d25efec2866db256c255a6b5f7aa49444988d54d",
+    "sha256": "01b18f2794d00390f0990445d25efec2866db256c255a6b5f7aa49444988d54d"
+  },
+  "engine/mods/common/chrome/map-chooser.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "16d6fbfbbcddec47ef50d7ce90480013e127eb29a5ee2ff8c53e357c318a8fec",
+    "sha256": "16d6fbfbbcddec47ef50d7ce90480013e127eb29a5ee2ff8c53e357c318a8fec"
+  },
+  "engine/mods/common/chrome/missionbrowser.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "747b5c0a2c8a33171760132d7e9f882b6552093a26bff83c65acd3bd9bd2b974",
+    "sha256": "747b5c0a2c8a33171760132d7e9f882b6552093a26bff83c65acd3bd9bd2b974"
+  },
+  "engine/mods/common/chrome/multiplayer-browser.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "943dd5e9570d11aace740dbf2e86c622e133929d12954d0c5127740db6e08fbb",
+    "sha256": "943dd5e9570d11aace740dbf2e86c622e133929d12954d0c5127740db6e08fbb"
+  },
+  "engine/mods/common/chrome/multiplayer-browserpanels.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "14afc9c91c4560731f9579f2980abc6ee305adef6d484bcba7497059c03e0330",
+    "sha256": "14afc9c91c4560731f9579f2980abc6ee305adef6d484bcba7497059c03e0330"
+  },
+  "engine/mods/common/chrome/multiplayer-createserver.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "9e955f1c7e6f77ef0d273babf8347b7dafdd1f02e3b454575e10c7d0c69fcfe3",
+    "sha256": "9e955f1c7e6f77ef0d273babf8347b7dafdd1f02e3b454575e10c7d0c69fcfe3"
+  },
+  "engine/mods/common/chrome/multiplayer-directconnect.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "39e906d3c29b70c0966407580b71df37d1ded63c8fc4904492d164d302788d02",
+    "sha256": "39e906d3c29b70c0966407580b71df37d1ded63c8fc4904492d164d302788d02"
+  },
+  "engine/mods/common/chrome/musicplayer.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "b73792f13a0f3e39223b854dd4870ac2bc7d613dbf42e58d7158ffb3cbae71aa",
+    "sha256": "b73792f13a0f3e39223b854dd4870ac2bc7d613dbf42e58d7158ffb3cbae71aa"
+  },
+  "engine/mods/common/chrome/playerprofile.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "cbe19c02119fb25b5f07879e4c3025e1a9e1de7bc8a2fbacfb09cf69821961a5",
+    "sha256": "cbe19c02119fb25b5f07879e4c3025e1a9e1de7bc8a2fbacfb09cf69821961a5"
+  },
+  "engine/mods/common/chrome/replaybrowser.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "d6977399046034cf6ca77673385d2799562671b60a9d5954494929864d2b7ca0",
+    "sha256": "d6977399046034cf6ca77673385d2799562671b60a9d5954494929864d2b7ca0"
+  },
+  "engine/mods/common/chrome/settings-advanced.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "0f37180a803160fff3620c49d129790b27718f480118a4515a37807e6a6ebdc2",
+    "sha256": "0f37180a803160fff3620c49d129790b27718f480118a4515a37807e6a6ebdc2"
+  },
+  "engine/mods/common/chrome/settings-audio.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "0322a8f983dd042b657c5696e1964b8559b7d7481f981ee53ca5804f8ea7c9b6",
+    "sha256": "0322a8f983dd042b657c5696e1964b8559b7d7481f981ee53ca5804f8ea7c9b6"
+  },
+  "engine/mods/common/chrome/settings-display.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "0f942cbb536c44eb3d2bd6d8045f399b2a8e261367e99b2c6e8c637634e66a6b",
+    "sha256": "0f942cbb536c44eb3d2bd6d8045f399b2a8e261367e99b2c6e8c637634e66a6b"
+  },
+  "engine/mods/common/chrome/settings-hotkeys.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "4f621ba8464811a81df8d875d4d1fe884b648640474b11c4596ff3caaf9dde92",
+    "sha256": "4f621ba8464811a81df8d875d4d1fe884b648640474b11c4596ff3caaf9dde92"
+  },
+  "engine/mods/common/chrome/settings-input.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "6a27110964e2bd8eb93b35dfb69b0b1cff4c852ff9b3d35eda1c74678864a48b",
+    "sha256": "6a27110964e2bd8eb93b35dfb69b0b1cff4c852ff9b3d35eda1c74678864a48b"
+  },
+  "engine/mods/common/chrome/settings.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "52e6759f4e117ca79a6785ff66e7c0dc05f7846dd6fb74a118b05da442156875",
+    "sha256": "52e6759f4e117ca79a6785ff66e7c0dc05f7846dd6fb74a118b05da442156875"
+  },
+  "engine/mods/common/chrome/text-notifications.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "6a409ceb38c413ea2906678986c66f5907720479331b41f9bada1a006c596778",
+    "sha256": "6a409ceb38c413ea2906678986c66f5907720479331b41f9bada1a006c596778"
+  },
+  "engine/mods/common/chrome/tooltips.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "22c6ec6191ab54a0582b18feb55af9915c7bb3db70aaac2ed6386d983e0aeadf",
+    "sha256": "22c6ec6191ab54a0582b18feb55af9915c7bb3db70aaac2ed6386d983e0aeadf"
+  },
+  "engine/mods/common/fluent/chrome.ftl": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "6c18a87704893d1091ffb623d4741309f20910414747ba7ecead312a8110cd9d",
+    "sha256": "6c18a87704893d1091ffb623d4741309f20910414747ba7ecead312a8110cd9d"
+  },
+  "engine/mods/common/fluent/common.ftl": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "86d4007f2f9099f6a4ef5463a51adc220c96f97ec0ef6c12fdaf16118e52301c",
+    "sha256": "86d4007f2f9099f6a4ef5463a51adc220c96f97ec0ef6c12fdaf16118e52301c"
+  },
+  "engine/mods/common/fluent/hotkeys.ftl": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "9dfebd29d64d25159373f566cccfc7cca39ba14b5c3ab448cbcfbe8b1c1b4f0d",
+    "sha256": "9dfebd29d64d25159373f566cccfc7cca39ba14b5c3ab448cbcfbe8b1c1b4f0d"
+  },
+  "engine/mods/common/fluent/rules.ftl": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "b9b0a8be69d9a650d0af9b44eabaeb98d0276affd155c55a690c83e609126a4f",
+    "sha256": "b9b0a8be69d9a650d0af9b44eabaeb98d0276affd155c55a690c83e609126a4f"
+  },
+  "engine/mods/common/fluent/zh-CN/chrome.ftl": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "0416c6157e1efbcef234ad2cf5cea208db2ab43d7a73f33343f33fe1848434d6",
+    "sha256": "0416c6157e1efbcef234ad2cf5cea208db2ab43d7a73f33343f33fe1848434d6"
+  },
+  "engine/mods/common/fluent/zh-CN/common.ftl": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "757675848ed0103dc0f92ac2349aa5be2161c3d14a0e5c2b1da2cfb60db18234",
+    "sha256": "757675848ed0103dc0f92ac2349aa5be2161c3d14a0e5c2b1da2cfb60db18234"
+  },
+  "engine/mods/common/fluent/zh-CN/hotkeys.ftl": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "28cddf2c95f90458f0f5a619d0ca4966b6fe7ea0ae42f319abb098dd0f077c29",
+    "sha256": "28cddf2c95f90458f0f5a619d0ca4966b6fe7ea0ae42f319abb098dd0f077c29"
+  },
+  "engine/mods/common/fluent/zh-CN/rules.ftl": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "365636a8f9f17e5c0059c75994930367db9fd80a6fb6ca8fe243d0e16ecddf98",
+    "sha256": "365636a8f9f17e5c0059c75994930367db9fd80a6fb6ca8fe243d0e16ecddf98"
+  },
+  "engine/mods/common/hotkeys/chat.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "8cd84f5adefd977b25aa6cc8002da4c0e5560a82e653b31ff5bd4f5c4f04c4ea",
+    "sha256": "8cd84f5adefd977b25aa6cc8002da4c0e5560a82e653b31ff5bd4f5c4f04c4ea"
+  },
+  "engine/mods/common/hotkeys/control-groups.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "5c25f78379e0fa21333e2bb43db97ffc8d96cb5ce79ef3f048ccd891367b17b4",
+    "sha256": "5c25f78379e0fa21333e2bb43db97ffc8d96cb5ce79ef3f048ccd891367b17b4"
+  },
+  "engine/mods/common/hotkeys/editor.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "db009113cac73c5cb561cc0061bab0144806fe0fe0d6a58967ae5ddae04f35a4",
+    "sha256": "db009113cac73c5cb561cc0061bab0144806fe0fe0d6a58967ae5ddae04f35a4"
+  },
+  "engine/mods/common/hotkeys/game.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "04ecdd9d4a4e6f62f7c322d73f3cbcaf617aa128c57aeab142c2c946008e0ed9",
+    "sha256": "04ecdd9d4a4e6f62f7c322d73f3cbcaf617aa128c57aeab142c2c946008e0ed9"
+  },
+  "engine/mods/common/hotkeys/observer.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "91e8d62444716b0686b5b0c23754cc86e2cb97ce5b095b07ba73790aee7a3ce5",
+    "sha256": "91e8d62444716b0686b5b0c23754cc86e2cb97ce5b095b07ba73790aee7a3ce5"
+  },
+  "engine/mods/common/hotkeys/production-common.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "f22f824561949e1abe2df053aa2c32fc401eeb0c57d6ec5787ef27354b4efb0a",
+    "sha256": "f22f824561949e1abe2df053aa2c32fc401eeb0c57d6ec5787ef27354b4efb0a"
+  },
+  "engine/mods/common/hotkeys/supportpowers.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "507af34575ee6f80dfc2fc8fd9b60a30d6d27dc3b058c251472eba996b748b8b",
+    "sha256": "507af34575ee6f80dfc2fc8fd9b60a30d6d27dc3b058c251472eba996b748b8b"
+  },
+  "engine/mods/common/hotkeys/viewport.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "adf9e0c521d078b4eb3118fcf6f593db5e88553357240a667ad138a922e71a1f",
+    "sha256": "adf9e0c521d078b4eb3118fcf6f593db5e88553357240a667ad138a922e71a1f"
+  },
+  "engine/mods/common/metrics.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "20fd2aec9d2488bcb9478c342530b9a7ad7aaff97897431d9d6c650618159549",
+    "sha256": "20fd2aec9d2488bcb9478c342530b9a7ad7aaff97897431d9d6c650618159549"
+  },
+  "engine/mods/common/scripts/utils.lua": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only",
+    "packagedSha256": "9c359f3efadb6361b381070a18f46040ff4436c3b0c0c73233835d5e621dd776",
+    "sha256": "9c359f3efadb6361b381070a18f46040ff4436c3b0c0c73233835d5e621dd776"
+  },
+  "ios/OpenRA.iOS/licenses/EastAsia.txt": {
+    "category": "project-original",
+    "license": "East Asia Storm credits and license notices",
+    "packagedSha256": "7d1b74ff65f0d07326bf07f7b18038e7b2379e91fd91473e8224983c78a16d94",
+    "sha256": "7d1b74ff65f0d07326bf07f7b18038e7b2379e91fd91473e8224983c78a16d94"
+  },
+  "mods/ra2-content/chrome-images.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / OpenRA derived UI",
+    "packagedSha256": "d9f990e84ede6db963a6c431c290bfe5bff5f277f34d960b37aa6be5829970a2",
+    "sha256": "d9f990e84ede6db963a6c431c290bfe5bff5f277f34d960b37aa6be5829970a2"
+  },
+  "mods/ra2-content/content.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / OpenRA derived UI",
+    "packagedSha256": "a5b1e02d2d8c3975764acdbe82f86ae67b9a069947cf1982935dcf2dd9e63a40",
+    "sha256": "a5b1e02d2d8c3975764acdbe82f86ae67b9a069947cf1982935dcf2dd9e63a40"
+  },
+  "mods/ra2-content/fluent/chrome.ftl": {
+    "category": "project-original",
+    "license": "NUKE HOUR project",
+    "packagedSha256": "66e50a55382c3934a08fe13f30feaea84a67f4406f21a0792e4a0305bb42e9f0",
+    "sha256": "66e50a55382c3934a08fe13f30feaea84a67f4406f21a0792e4a0305bb42e9f0"
+  },
+  "mods/ra2-content/fluent/zh-CN/chrome.ftl": {
+    "category": "project-original",
+    "license": "NUKE HOUR project",
+    "packagedSha256": "7dbbf448805898ca1bd59be07b95032a957c9438cc7bffab4e5fff0c7c13c13a",
+    "sha256": "7dbbf448805898ca1bd59be07b95032a957c9438cc7bffab4e5fff0c7c13c13a"
+  },
+  "mods/ra2-content/installer/firstdecade.yaml": {
+    "category": "project-original",
+    "license": "NUKE HOUR project",
+    "packagedSha256": "249d347b877f69dadb1133a2f758fbee513497357aa693cbf11194ca1126f127",
+    "sha256": "249d347b877f69dadb1133a2f758fbee513497357aa693cbf11194ca1126f127"
+  },
+  "mods/ra2-content/installer/macos-directory.yaml": {
+    "category": "project-original",
+    "license": "NUKE HOUR project",
+    "packagedSha256": "855f24911c11d857df4260f1a16105bab81f6a97ddbd7d888bc56edc41f4328e",
+    "sha256": "855f24911c11d857df4260f1a16105bab81f6a97ddbd7d888bc56edc41f4328e"
+  },
+  "mods/ra2-content/installer/origin.yaml": {
+    "category": "project-original",
+    "license": "NUKE HOUR project",
+    "packagedSha256": "b98064dc3c9f2490544b2638d3c9f5939ca20d5fe6f44e11a2a8d24416ce5761",
+    "sha256": "b98064dc3c9f2490544b2638d3c9f5939ca20d5fe6f44e11a2a8d24416ce5761"
+  },
+  "mods/ra2-content/installer/ra2-disk.yaml": {
+    "category": "project-original",
+    "license": "NUKE HOUR project",
+    "packagedSha256": "739f068406bf887cafa51ad25e4144460903edae06de2c6c6bc1718298807d09",
+    "sha256": "739f068406bf887cafa51ad25e4144460903edae06de2c6c6bc1718298807d09"
+  },
+  "mods/ra2-content/mod.yaml": {
+    "category": "project-original",
+    "license": "NUKE HOUR project",
+    "packagedSha256": "fb3ef42295e22110d89bfa4f092b90bd608f21fb0c0213f67f60eb9c82cb8a5f",
+    "sha256": "fb3ef42295e22110d89bfa4f092b90bd608f21fb0c0213f67f60eb9c82cb8a5f"
+  },
+  "mods/ra2/audio/music.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "652203293201774f118405375fa16424b8a15f27e29814d9f6daaa9dfcdb8a7e",
+    "sha256": "652203293201774f118405375fa16424b8a15f27e29814d9f6daaa9dfcdb8a7e"
+  },
+  "mods/ra2/audio/notifications.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "73fbd85b018f9edd25951d8fdc2c1cef3be2c0402789e3e15482dc68bcc499c7",
+    "sha256": "73fbd85b018f9edd25951d8fdc2c1cef3be2c0402789e3e15482dc68bcc499c7"
+  },
+  "mods/ra2/audio/voices.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "6560591064bbd7137183d33e399910e2264a31a3a55199fb2750348c782f4d68",
+    "sha256": "6560591064bbd7137183d33e399910e2264a31a3a55199fb2750348c782f4d68"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/alpine.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "4951c32461c3b36bbb32c16e865de2565852c885d4369191575f1b149fcc87da",
+    "sha256": "4951c32461c3b36bbb32c16e865de2565852c885d4369191575f1b149fcc87da"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/engineer-sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "a009defd6f9b587854ac853d6b89d9eaad102caf954e7eca3227ef65ec34b3f9",
+    "sha256": "a009defd6f9b587854ac853d6b89d9eaad102caf954e7eca3227ef65ec34b3f9"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/factory.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "f5a975a053888f019f53bd1faed2dcbb6d9d00a85b02cd79b8235a317fcf71dc",
+    "sha256": "f5a975a053888f019f53bd1faed2dcbb6d9d00a85b02cd79b8235a317fcf71dc"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/fleet.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "14cd970a1444095ebac6f10acc9bb0a4c86c31c0ddfc9871479b6966367316b5",
+    "sha256": "14cd970a1444095ebac6f10acc9bb0a4c86c31c0ddfc9871479b6966367316b5"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/harbor.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "49b1c2bbd2f098929d99136f3dde3daec2477d05324b3e02d98bd05ea6a5abef",
+    "sha256": "49b1c2bbd2f098929d99136f3dde3daec2477d05324b3e02d98bd05ea6a5abef"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/hound.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "94820bdfef31446770070c68f481d7c3e68cb4a5b9f30ae927aca84b4bcc229c",
+    "sha256": "94820bdfef31446770070c68f481d7c3e68cb4a5b9f30ae927aca84b4bcc229c"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/lab.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "c6b1915fae72e8ce8f6bedcdc21a78c2ddc58bfc7e5e61862ab7af422879e1a0",
+    "sha256": "c6b1915fae72e8ce8f6bedcdc21a78c2ddc58bfc7e5e61862ab7af422879e1a0"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/lodge.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "3760a6df3a7e6782563b2f55a987ff7c0896b913542d7ddef758be7bdddc517f",
+    "sha256": "3760a6df3a7e6782563b2f55a987ff7c0896b913542d7ddef758be7bdddc517f"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/marine.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "7b12fe11bad44947ea78f6f2da4730215cbfec634ef7859caf3a5359443ddc12",
+    "sha256": "7b12fe11bad44947ea78f6f2da4730215cbfec634ef7859caf3a5359443ddc12"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/menu.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "b5d81a88d0c7d6ad55f4ef28ddbe80a88b765de7f3af5c83ed60cb8e98b08511",
+    "sha256": "b5d81a88d0c7d6ad55f4ef28ddbe80a88b765de7f3af5c83ed60cb8e98b08511"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/models.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "03a33c1df9d83200de300d30975fe91bb5b27d372449d6dd2014377db96d70f8",
+    "sha256": "03a33c1df9d83200de300d30975fe91bb5b27d372449d6dd2014377db96d70f8"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/pad.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "211146d49622ca0ab70fc1a7bc12e165e96a7301cd96bcf97df8b9ad2f734bd6",
+    "sha256": "211146d49622ca0ab70fc1a7bc12e165e96a7301cd96bcf97df8b9ad2f734bd6"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/pier.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "5af3908d6b14308f33ba8a6934f855b5ffb826afcdd0517b08b2aaf7985784f4",
+    "sha256": "5af3908d6b14308f33ba8a6934f855b5ffb826afcdd0517b08b2aaf7985784f4"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/portraits.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "dd3b53f1e2d21972a92bc6d597603e0ad606061b2a6a4f633462b042a21e341a",
+    "sha256": "dd3b53f1e2d21972a92bc6d597603e0ad606061b2a6a4f633462b042a21e341a"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/profiles.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "d56e3e6b168a7de3c5fde7dff72e22d5712fb872713ca6ed536fd462884b0567",
+    "sha256": "d56e3e6b168a7de3c5fde7dff72e22d5712fb872713ca6ed536fd462884b0567"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/radar-chrome.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "121f7b5cd26ddc9704fff808e54d6811a9a240b281ba98b005fd3f4c7549fc18",
+    "sha256": "121f7b5cd26ddc9704fff808e54d6811a9a240b281ba98b005fd3f4c7549fc18"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/radar-metrics.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "688c5fad6bba55d049d2c4208796bc60d619a2e664cc814600202b098d2d5070",
+    "sha256": "688c5fad6bba55d049d2c4208796bc60d619a2e664cc814600202b098d2d5070"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/refinery.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "a013fee380dba4c2d36d133671930600012fba1013971b4cc76cef12c53233c7",
+    "sha256": "a013fee380dba4c2d36d133671930600012fba1013971b4cc76cef12c53233c7"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/relay.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "bd9b80989d5ef774f7e766f18ef3bcb8953cfa9240049ddced863cb880280349",
+    "sha256": "bd9b80989d5ef774f7e766f18ef3bcb8953cfa9240049ddced863cb880280349"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/repair.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "14a5e56aafa3a59d22e66774b7add7b2c794e0a2ad63e057e40457dccfa7e895",
+    "sha256": "14a5e56aafa3a59d22e66774b7add7b2c794e0a2ad63e057e40457dccfa7e895"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/rules.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "2607c548cbb2bdd41cf015761b15820e35c6e82ef3fb82aa5fbc85a393edb6d3",
+    "sha256": "2607c548cbb2bdd41cf015761b15820e35c6e82ef3fb82aa5fbc85a393edb6d3"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/service.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "0d45f4269755d6de6eee87e13849818bf6b7c67045f33acb5057cdd5628af45d",
+    "sha256": "0d45f4269755d6de6eee87e13849818bf6b7c67045f33acb5057cdd5628af45d"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/shion.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "a108eae26608f3a14ab5ec35c4ecf99a4462cd63c5fd36f76241c1066b80cc31",
+    "sha256": "a108eae26608f3a14ab5ec35c4ecf99a4462cd63c5fd36f76241c1066b80cc31"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/weather.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "f3e39e4561896fa7e00f392e058b01eb3a8a22c12af0d41aea8a75804d4ab526",
+    "sha256": "f3e39e4561896fa7e00f392e058b01eb3a8a22c12af0d41aea8a75804d4ab526"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/yard.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "d2a9ad1b406ef866e09e0e64a758d51c59a300b0bc53f3ab2b6fe3b2bd9510cd",
+    "sha256": "d2a9ad1b406ef866e09e0e64a758d51c59a300b0bc53f3ab2b6fe3b2bd9510cd"
+  },
+  "mods/ra2/bits/eastasia-pack/arch/zh.ftl": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "b9303b136a0386805c1f4d71ca1ae13f4d8dbbcdf7056a9bc2849c63c0c0eef6",
+    "sha256": "b9303b136a0386805c1f4d71ca1ae13f4d8dbbcdf7056a9bc2849c63c0c0eef6"
+  },
+  "mods/ra2/bits/eastasia-pack/docktest/naval-yard-trial-rules.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "3658ab57b2a7af9b30a0f5b289670b0d27751d4c6d9f0cb9292151c914da8693",
+    "sha256": "3658ab57b2a7af9b30a0f5b289670b0d27751d4c6d9f0cb9292151c914da8693"
+  },
+  "mods/ra2/bits/eastasia-pack/docktest/naval-yard-trial-sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "f4b6931236fe0f7bb4f9f1ccea2e9bb4147bab309a6cca86d095958213d11e5d",
+    "sha256": "f4b6931236fe0f7bb4f9f1ccea2e9bb4147bab309a6cca86d095958213d11e5d"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/aa-retail-sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "40b1dd2bab6d00e54a0f6004d516473d178d7bca8fd84035c8412bbbdc2ecdac",
+    "sha256": "40b1dd2bab6d00e54a0f6004d516473d178d7bca8fd84035c8412bbbdc2ecdac"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/cameos.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "20be518c162e818d1906e81fefa51b513c2ba9b85814bb8e9b5abf71ae3dfb22",
+    "sha256": "20be518c162e818d1906e81fefa51b513c2ba9b85814bb8e9b5abf71ae3dfb22"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/chrome.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "362cb82341e4e6c170086c1b24d3a2dc0ea12e4ca522f6c4222c2d378f82b9ec",
+    "sha256": "362cb82341e4e6c170086c1b24d3a2dc0ea12e4ca522f6c4222c2d378f82b9ec"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/factory-retail-sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "64cb2e3c166961007a92b35558d7b675986d80c6a641599cd42144d902584d61",
+    "sha256": "64cb2e3c166961007a92b35558d7b675986d80c6a641599cd42144d902584d61"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/infantry.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "92919e5412db5ca43f900534524671c1cc2ac9192bec1fd95602b3d51909212b",
+    "sha256": "92919e5412db5ca43f900534524671c1cc2ac9192bec1fd95602b3d51909212b"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/languages/eastasia.ftl": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "3c25d21a5ba90ffd6ce630417910fef10d8782252f037200e047a89107e7ce60",
+    "sha256": "3c25d21a5ba90ffd6ce630417910fef10d8782252f037200e047a89107e7ce60"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/languages/support-roster.ftl": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "6138c4ed09a04cec3aa1c50197e3fc6d3d8b6fcaf74449d6a2fab46f36338d4c",
+    "sha256": "6138c4ed09a04cec3aa1c50197e3fc6d3d8b6fcaf74449d6a2fab46f36338d4c"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/metrics.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "af252b9cb01c41d08fe5f6b797ef5efbe6680ae129bf14a520be16d6716cad77",
+    "sha256": "af252b9cb01c41d08fe5f6b797ef5efbe6680ae129bf14a520be16d6716cad77"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/models.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "3e4a8460d7ef291778226bfb53511e63410f55ea0187a5bde2a77a44093ec41e",
+    "sha256": "3e4a8460d7ef291778226bfb53511e63410f55ea0187a5bde2a77a44093ec41e"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/pla-air-defense-weapons.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "a3cfd23d849113b3ef74686b1e80bfa68032d25cfae8d3f3a8d49c597743bdb1",
+    "sha256": "a3cfd23d849113b3ef74686b1e80bfa68032d25cfae8d3f3a8d49c597743bdb1"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/pla-aircraft-weapons.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "73ee04cadf31519ff1f8b646e47cc421976f04dc1782d0fe26f4a084b5e08016",
+    "sha256": "73ee04cadf31519ff1f8b646e47cc421976f04dc1782d0fe26f4a084b5e08016"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/pla-buildings.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "c92138b00d45a08e6232cc8bd05e1c3e58dad1f5e08a3973b62317dfa44b8e78",
+    "sha256": "c92138b00d45a08e6232cc8bd05e1c3e58dad1f5e08a3973b62317dfa44b8e78"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/pla-infantry-weapons.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "740ad97277e8f44523f024ef887e3c103e6da5e7c04628835c7e45ef4d1327dc",
+    "sha256": "740ad97277e8f44523f024ef887e3c103e6da5e7c04628835c7e45ef4d1327dc"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/pla-infantry.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "40645b3dff32c94f38622d80dbb09a5896d74c6be17be637fe3e72159bb76e2b",
+    "sha256": "40645b3dff32c94f38622d80dbb09a5896d74c6be17be637fe3e72159bb76e2b"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/pla-models.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "707ad4678d49aa2b4c5cf68e8e3a027f4b71aa332ad51eba2aff9d545d0ad7bf",
+    "sha256": "707ad4678d49aa2b4c5cf68e8e3a027f4b71aa332ad51eba2aff9d545d0ad7bf"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/pla-naval-weapons.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "aaee17fff185d6a0e887174101676fca444984e2f51a6a42d00c1549c7d2eef6",
+    "sha256": "aaee17fff185d6a0e887174101676fca444984e2f51a6a42d00c1549c7d2eef6"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/pla-specialist-weapons.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "6cc197667c6ae9bed1ca969665d8330aea959e7bd0c7eca8fa503225e786c629",
+    "sha256": "6cc197667c6ae9bed1ca969665d8330aea959e7bd0c7eca8fa503225e786c629"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/pla-specialists.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "bb84dc37b22e4ba79978f369394fe3050a25f30a702f75d39bb4d3aeaa148d54",
+    "sha256": "bb84dc37b22e4ba79978f369394fe3050a25f30a702f75d39bb4d3aeaa148d54"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/pla-vehicle-weapons.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "1d9d0e6ff84f057ae113ba0ae6285b57773fc51acdc0fc978858b9481a32b8c0",
+    "sha256": "1d9d0e6ff84f057ae113ba0ae6285b57773fc51acdc0fc978858b9481a32b8c0"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/power-baseline-sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "714d779b39241b313f70f35b4abee70892ea9fe2943571812160a61d2b33c2fb",
+    "sha256": "714d779b39241b313f70f35b4abee70892ea9fe2943571812160a61d2b33c2fb"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/power-retail-sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "aa13c42378a54e7553482f6e0493cc6aadf10654bb97d2bedbcd2dcbb15cf458",
+    "sha256": "aa13c42378a54e7553482f6e0493cc6aadf10654bb97d2bedbcd2dcbb15cf458"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/rules/ai.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "daa3661a9d9c8d54c5234437c01deec0c07332f77c49410e7cae1b4a845c587b",
+    "sha256": "daa3661a9d9c8d54c5234437c01deec0c07332f77c49410e7cae1b4a845c587b"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/rules/base-gates.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "a0c285b01c1445d375867c6333e79e2f58116890873241b6ed8eefc0b2de7611",
+    "sha256": "a0c285b01c1445d375867c6333e79e2f58116890873241b6ed8eefc0b2de7611"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/rules/pla-aircraft.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "47a3eb53fade5ff0845450422e794b3702dead98018820c21327aff0850202f3",
+    "sha256": "47a3eb53fade5ff0845450422e794b3702dead98018820c21327aff0850202f3"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/rules/pla-buildings.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "0953eccc0de66ea4aceb544fe3d25119dc74898e2697a19c2523b7eac5b35b91",
+    "sha256": "0953eccc0de66ea4aceb544fe3d25119dc74898e2697a19c2523b7eac5b35b91"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/rules/pla-infantry.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "9d68ee318153dd79cfdde9b2451b108a22b7b65d94f453b99c1021fe967054ab",
+    "sha256": "9d68ee318153dd79cfdde9b2451b108a22b7b65d94f453b99c1021fe967054ab"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/rules/pla-naval.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "8931ba6ee1d51e9e8b472e6b5f821a5366c237b9b7063487f2fb43030a393a4d",
+    "sha256": "8931ba6ee1d51e9e8b472e6b5f821a5366c237b9b7063487f2fb43030a393a4d"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/rules/pla-specialists.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "71d58870d6d76870bdcc48642ff05746aade1cc43762c3d03eb76c950acefb6c",
+    "sha256": "71d58870d6d76870bdcc48642ff05746aade1cc43762c3d03eb76c950acefb6c"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/rules/pla-unmanned.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "b4093eb928f6c169df500f4e61ea5e3f4e4791e07d625180217aa1a48c7296ac",
+    "sha256": "b4093eb928f6c169df500f4e61ea5e3f4e4791e07d625180217aa1a48c7296ac"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/rules/pla.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "3c2de2d9d329c8f65cfb5ffbc0e20dfdd11982b83b333947b0e5dec762ddd581",
+    "sha256": "3c2de2d9d329c8f65cfb5ffbc0e20dfdd11982b83b333947b0e5dec762ddd581"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/rules/world.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "4cb04ec5e58d9c5fd8cf0cc8369ad3fdb854b04d9b0a71ad21c3a5541623ed9b",
+    "sha256": "4cb04ec5e58d9c5fd8cf0cc8369ad3fdb854b04d9b0a71ad21c3a5541623ed9b"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/scouts.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "2cb6259b6edae4237b674f9cb8e094e00f32da5807e52a4376d259856d685629",
+    "sha256": "2cb6259b6edae4237b674f9cb8e094e00f32da5807e52a4376d259856d685629"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/service-retail-sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "d3cd80f8da35960744f179994375dd9965a21e7a96157da34af30826976cac54",
+    "sha256": "d3cd80f8da35960744f179994375dd9965a21e7a96157da34af30826976cac54"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/voices.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "29570328e674a77be5fecce500819d2079a74a3a951214895401bbda7dfdeadd",
+    "sha256": "29570328e674a77be5fecce500819d2079a74a3a951214895401bbda7dfdeadd"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/wall10.ftl": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "c4605faaf3b7e5be580efb00d59ceafa9e831be8c6fba6eb7ca39fd262287d3b",
+    "sha256": "c4605faaf3b7e5be580efb00d59ceafa9e831be8c6fba6eb7ca39fd262287d3b"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/weapons.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "d0a0c0fb52353c038a15f905d1359d259f358b8823f131cf33339e1aaee5f2bc",
+    "sha256": "d0a0c0fb52353c038a15f905d1359d259f358b8823f131cf33339e1aaee5f2bc"
+  },
+  "mods/ra2/bits/eastasia-pack/eastasia/yard-retail-sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "ef728eda036cd66c54e1d2a014095cda990b5c81d440e537dad8db762f9d8820",
+    "sha256": "ef728eda036cd66c54e1d2a014095cda990b5c81d440e537dad8db762f9d8820"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/aa-retail-rules.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "81b456fb0a81652a6b8532dbda6b6fe8c02a64a09779b67cec10b5006e3aba69",
+    "sha256": "81b456fb0a81652a6b8532dbda6b6fe8c02a64a09779b67cec10b5006e3aba69"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/air-defense-v8-redesign-rules.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "bab98e39402030586782b893c0928f134dbaed5a6830b3f303af8be323a9859b",
+    "sha256": "bab98e39402030586782b893c0928f134dbaed5a6830b3f303af8be323a9859b"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/air-defense-v8-redesign-sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "dc330d58ae520163959c19ba2c6212a2b743852f1adc48e13aea386620692cc1",
+    "sha256": "dc330d58ae520163959c19ba2c6212a2b743852f1adc48e13aea386620692cc1"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/barracks-v3-redesign-rules.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "43767fc9c646e9e95c1e62219a84f9d8f0041d41d0564caab2574e22597976fc",
+    "sha256": "43767fc9c646e9e95c1e62219a84f9d8f0041d41d0564caab2574e22597976fc"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/barracks-v3-redesign-sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "0f142b83790ff1c6bdf96452d926203df491750e1e1bd7cf5a21380478f70961",
+    "sha256": "0f142b83790ff1c6bdf96452d926203df491750e1e1bd7cf5a21380478f70961"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/battle-lab-trial-rules.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "aea97571ec4f5aa98be9c8909ccd2a82a7d6a5a38acc6099bf3731f61d3fa60d",
+    "sha256": "aea97571ec4f5aa98be9c8909ccd2a82a7d6a5a38acc6099bf3731f61d3fa60d"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/battle-lab-trial-sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "6d2b2cf7964415240b411db7e1b63cf702500a9433069252a4bbabb3bfc64bf5",
+    "sha256": "6d2b2cf7964415240b411db7e1b63cf702500a9433069252a4bbabb3bfc64bf5"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/construction-yard-trial-rules.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "1214a38fe067a24903559b06d3b494c26654b3d4cca9d6d3dcb325c38255fa9a",
+    "sha256": "1214a38fe067a24903559b06d3b494c26654b3d4cca9d6d3dcb325c38255fa9a"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/construction-yard-trial-sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "e602b9e93c7af1ac72184ca74c46210ea46b6a54596ecac73bdda181041e20aa",
+    "sha256": "e602b9e93c7af1ac72184ca74c46210ea46b6a54596ecac73bdda181041e20aa"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/electromagnetic-redesign-rules.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "cfb74d967d7cc7e201fb7a693dd7f978e9af807b0060c2b68af385ff796cb6ed",
+    "sha256": "cfb74d967d7cc7e201fb7a693dd7f978e9af807b0060c2b68af385ff796cb6ed"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/electromagnetic-redesign-sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "b6ae1f9e9880d8101ae1de16824a5584c2b5f284e9585b584b0bbe5efaca5793",
+    "sha256": "b6ae1f9e9880d8101ae1de16824a5584c2b5f284e9585b584b0bbe5efaca5793"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/factory-v3-trial-rules.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "84df00c9ab8fd8a3c1ae6d5c6539c77aaa3d180373591fcd0535be9a55788f7f",
+    "sha256": "84df00c9ab8fd8a3c1ae6d5c6539c77aaa3d180373591fcd0535be9a55788f7f"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/factory-v3-trial-sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "74cd4ca6c2a8366e002ff5add19fa9015d90794e710faab49fa5f2851b8e479a",
+    "sha256": "74cd4ca6c2a8366e002ff5add19fa9015d90794e710faab49fa5f2851b8e479a"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/power-fan-v7-redesign-rules.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "9c7e04b9a03887b1c54be61ef5f7bb62f12050cc2141dfbd30e4ec1f183bb68a",
+    "sha256": "9c7e04b9a03887b1c54be61ef5f7bb62f12050cc2141dfbd30e4ec1f183bb68a"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/power-fan-v7-redesign-sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "bcfbf42a4755dfb9e86638e14adf59f14209290430386d9535fc000731f7417d",
+    "sha256": "bcfbf42a4755dfb9e86638e14adf59f14209290430386d9535fc000731f7417d"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/protection-array-trial-rules.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "e0e194c4a8457b21a0b4a18bad997db4ebc496ef2d98129784319e7eee2d5385",
+    "sha256": "e0e194c4a8457b21a0b4a18bad997db4ebc496ef2d98129784319e7eee2d5385"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/protection-array-trial-sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "23d76bce0622121a51a271df213ea0639eb108c7a03ea097188c8946493f53bf",
+    "sha256": "23d76bce0622121a51a271df213ea0639eb108c7a03ea097188c8946493f53bf"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/radar-v6-redesign-rules.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "e8e6baed585c2d3101203f809596bbcef98ac4eb7ab48991d4d621f4cee9da0c",
+    "sha256": "e8e6baed585c2d3101203f809596bbcef98ac4eb7ab48991d4d621f4cee9da0c"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/radar-v6-redesign-sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "7dfa78334db89d41a09c3ff3c4e75136153878a18fa3ea5fcf522a16520528f7",
+    "sha256": "7dfa78334db89d41a09c3ff3c4e75136153878a18fa3ea5fcf522a16520528f7"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/reactor-v8-rules.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "d864df1b35a32c5856119f0eb44b1e359ab8884e6378368e3587eb5c545435fc",
+    "sha256": "d864df1b35a32c5856119f0eb44b1e359ab8884e6378368e3587eb5c545435fc"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/reactor-v8-sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "c49c56119038ae240500922edd820e56099c2037af7e2262ae3618a8a75c3b49",
+    "sha256": "c49c56119038ae240500922edd820e56099c2037af7e2262ae3618a8a75c3b49"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/refinery-material-trial-rules.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "1a7764c91e574e81dd9e186b134deb4ec26b6e103c199cd5f34bab669aa9668c",
+    "sha256": "1a7764c91e574e81dd9e186b134deb4ec26b6e103c199cd5f34bab669aa9668c"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/refinery-material-trial-sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "64b6ae588a145a9b09b29d93b367d9d70ca87f6d0f1906eeaac85601915b715f",
+    "sha256": "64b6ae588a145a9b09b29d93b367d9d70ca87f6d0f1906eeaac85601915b715f"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/reinforcement-center-trial-rules.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "d6cb92db9036c5c8d2175b8a38ed390d91467b64eb07a20a24a07719e24eaaeb",
+    "sha256": "d6cb92db9036c5c8d2175b8a38ed390d91467b64eb07a20a24a07719e24eaaeb"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/reinforcement-center-trial-sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "1f0f2f8ba716efca1091c6898edfbce0b506241979d2e810673c7e4ad549d403",
+    "sha256": "1f0f2f8ba716efca1091c6898edfbce0b506241979d2e810673c7e4ad549d403"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/sentry-v3-redesign-rules.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "c0db55de682ff22ce323673327538cb2109dd786001626c069f3ff4b1e5a4770",
+    "sha256": "c0db55de682ff22ce323673327538cb2109dd786001626c069f3ff4b1e5a4770"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/sentry-v3-redesign-sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "059c127c64602a9db794ea78b2ab55b30ade3dbfe12d2869c9c0bcc7fe798430",
+    "sha256": "059c127c64602a9db794ea78b2ab55b30ade3dbfe12d2869c9c0bcc7fe798430"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/service-depot-trial-rules.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "6413186a1f736502b5290428bad6cd18b486af5783ea16faaf043c1364eaf990",
+    "sha256": "6413186a1f736502b5290428bad6cd18b486af5783ea16faaf043c1364eaf990"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/service-depot-trial-sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "9267d42d7d65a32608b3efdeadcfa7ace9b212d22bb584f6cff2cc0fa1f946a3",
+    "sha256": "9267d42d7d65a32608b3efdeadcfa7ace9b212d22bb584f6cff2cc0fa1f946a3"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/silo-linear-trial-rules.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "0221f64a2ffa0ddd193981adc8bedccf7d0ed7e8b5c2525c5d9679d4ddf629b5",
+    "sha256": "0221f64a2ffa0ddd193981adc8bedccf7d0ed7e8b5c2525c5d9679d4ddf629b5"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/silo-linear-trial-sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "e91745b0ae8afdd2367b97c1887951a1a62073be6d0d3f6c1cb1092e20643518",
+    "sha256": "e91745b0ae8afdd2367b97c1887951a1a62073be6d0d3f6c1cb1092e20643518"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/support56-seq.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "188c8d3e304f77c5eb69a9cdf7d65140d3451896ea977d9948360166a1c65648",
+    "sha256": "188c8d3e304f77c5eb69a9cdf7d65140d3451896ea977d9948360166a1c65648"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/support56.ftl": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "40f21be8d73cf27ec90b658f26f373fd7e28fb3c0d6fb38cfccab3a87be784ae",
+    "sha256": "40f21be8d73cf27ec90b658f26f373fd7e28fb3c0d6fb38cfccab3a87be784ae"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/support56.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "5aad6648cc3b46a3b7cde575c6fe69d03efeb646851b014af3a9369a65db9ef0",
+    "sha256": "5aad6648cc3b46a3b7cde575c6fe69d03efeb646851b014af3a9369a65db9ef0"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/wall-trial-rules.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "44d4e82e7a58bf152327212c3ce44ced0d9c1211f7700bcc67cd0db874210669",
+    "sha256": "44d4e82e7a58bf152327212c3ce44ced0d9c1211f7700bcc67cd0db874210669"
+  },
+  "mods/ra2/bits/eastasia-pack/jointdeploy/wall-trial-sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "0e6cac912e623896d4c60464533c5ebc547d5dd28d225583cd385c26aa462e5c",
+    "sha256": "0e6cac912e623896d4c60464533c5ebc547d5dd28d225583cd385c26aa462e5c"
+  },
+  "mods/ra2/bits/eastasia-pack/surface36/training.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later",
+    "packagedSha256": "ecd6a9b658433d07c4b780d48ff87cc73d21e357739b141bd68312126b701082",
+    "sha256": "ecd6a9b658433d07c4b780d48ff87cc73d21e357739b141bd68312126b701082"
+  },
+  "mods/ra2/bits/longmen/longmen-rules.yaml": {
+    "category": "project-original",
+    "license": "NUKE HOUR project",
+    "packagedSha256": "abc91193bb40ef51739d1c6cddd8a1ec9f202e65de89fcafec8588b5715d93a3",
+    "sha256": "abc91193bb40ef51739d1c6cddd8a1ec9f202e65de89fcafec8588b5715d93a3"
+  },
+  "mods/ra2/bits/longmen/longmen-sequences.yaml": {
+    "category": "project-original",
+    "license": "NUKE HOUR project",
+    "packagedSha256": "c7ef9af5b5ef86b87ca89d1501db918c1bd604511ecf5625c7eae6cdc87ef207",
+    "sha256": "c7ef9af5b5ef86b87ca89d1501db918c1bd604511ecf5625c7eae6cdc87ef207"
+  },
+  "mods/ra2/chrome.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR interface configuration",
+    "packagedSha256": "7bafc489ce70814d9956357f8c6d6f7b37a9a2f9cb67008eb6493a389b219267",
+    "sha256": "861c368d7e56ed3f059f9a0854d6cb9965b15fd9b320adc80a80f26e23468ffb"
+  },
+  "mods/ra2/chrome/confirmation-dialogs.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR interface configuration",
+    "packagedSha256": "0867c2fda2cef7b175c95df84ce1672021798131da9fa2db1bc9de139db83413",
+    "sha256": "0867c2fda2cef7b175c95df84ce1672021798131da9fa2db1bc9de139db83413"
+  },
+  "mods/ra2/chrome/connection.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR interface configuration",
+    "packagedSha256": "adab3591eb0f4c08d809f6d28420a212d113f0ed69bea087c8c17980e4398638",
+    "sha256": "adab3591eb0f4c08d809f6d28420a212d113f0ed69bea087c8c17980e4398638"
+  },
+  "mods/ra2/chrome/frontiers.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR faction rules and localization",
+    "packagedSha256": "1676f7aefeba75b70a9a146a228cb43f6328a824360cdab725d1c2a1eec3528e",
+    "sha256": "1676f7aefeba75b70a9a146a228cb43f6328a824360cdab725d1c2a1eec3528e"
+  },
+  "mods/ra2/chrome/gamesave-browser.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR interface configuration",
+    "packagedSha256": "f92da513134abefd4da20d5330b390babac1fd6e1eddd947ee091d41792b8135",
+    "sha256": "f92da513134abefd4da20d5330b390babac1fd6e1eddd947ee091d41792b8135"
+  },
+  "mods/ra2/chrome/gamesave-loading.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "c27a0d8551b22f32b8ac8506bce6d29be08bc6963565d438103c7ef8ffd8873d",
+    "sha256": "c27a0d8551b22f32b8ac8506bce6d29be08bc6963565d438103c7ef8ffd8873d"
+  },
+  "mods/ra2/chrome/ingame-chat.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "2159ca86462b088c764c97e8988c3bc8ac7950b67b560b6958834c92745ae211",
+    "sha256": "2159ca86462b088c764c97e8988c3bc8ac7950b67b560b6958834c92745ae211"
+  },
+  "mods/ra2/chrome/ingame-debug.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "eb3b15825346bb545e07b26086ad964d79355e990b80ec4ec6b3fc28e78b0703",
+    "sha256": "eb3b15825346bb545e07b26086ad964d79355e990b80ec4ec6b3fc28e78b0703"
+  },
+  "mods/ra2/chrome/ingame-info.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "75b753ca270cddf625ff37d866521bdd790bf280d90c1d7dddbf75dbd6e63d5a",
+    "sha256": "75b753ca270cddf625ff37d866521bdd790bf280d90c1d7dddbf75dbd6e63d5a"
+  },
+  "mods/ra2/chrome/ingame-menu.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "750ffde19b4e85ee04f6e8e8f830a5da125a52fa1da8f3faaf395e64a145a9ec",
+    "sha256": "750ffde19b4e85ee04f6e8e8f830a5da125a52fa1da8f3faaf395e64a145a9ec"
+  },
+  "mods/ra2/chrome/ingame-observer.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "0eee74b3ab5a2d96e4ee019fb56f01d48fcc84f86fe968a6e1b46a372f776a4e",
+    "sha256": "0eee74b3ab5a2d96e4ee019fb56f01d48fcc84f86fe968a6e1b46a372f776a4e"
+  },
+  "mods/ra2/chrome/ingame-player.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "95c56982adf0e113c9a25c71815fe760e1262bc42e53ca9acd1dda72cd02c5f7",
+    "sha256": "95c56982adf0e113c9a25c71815fe760e1262bc42e53ca9acd1dda72cd02c5f7"
+  },
+  "mods/ra2/chrome/ingame.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "62710fc66aa7194d23ec692cf57e6a2c49c156ea3df4049bdb40df5ed1a6ce53",
+    "sha256": "62710fc66aa7194d23ec692cf57e6a2c49c156ea3df4049bdb40df5ed1a6ce53"
+  },
+  "mods/ra2/chrome/lobby.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR interface configuration",
+    "packagedSha256": "f28fed1295f75f0ab53bc85f219c5fe236ac4064a18efd98d85e408fc47aca15",
+    "sha256": "f28fed1295f75f0ab53bc85f219c5fe236ac4064a18efd98d85e408fc47aca15"
+  },
+  "mods/ra2/chrome/mainmenu-prerelease-notification.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR interface configuration",
+    "packagedSha256": "c3d5d8d4c55c741e8c1e405aeaafddece883dadd56e9591f9df2fc8ae57e158e",
+    "sha256": "c3d5d8d4c55c741e8c1e405aeaafddece883dadd56e9591f9df2fc8ae57e158e"
+  },
+  "mods/ra2/chrome/mainmenu.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR interface configuration",
+    "packagedSha256": "9836a41fedb77e9f9ae027b5a2f645357bccf210e2a8518258885d4cf940a68c",
+    "sha256": "9836a41fedb77e9f9ae027b5a2f645357bccf210e2a8518258885d4cf940a68c"
+  },
+  "mods/ra2/chrome/map-chooser.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR interface configuration",
+    "packagedSha256": "a0c63978b443dd2c3ef8281bc732ab564736b50743d27499706558d8a7b6d90b",
+    "sha256": "a0c63978b443dd2c3ef8281bc732ab564736b50743d27499706558d8a7b6d90b"
+  },
+  "mods/ra2/chrome/missionbrowser.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR interface configuration",
+    "packagedSha256": "a276f5a6071122d1a8a86e7e82a54973b99da3224bb73aa1f23889448c93b0fd",
+    "sha256": "a276f5a6071122d1a8a86e7e82a54973b99da3224bb73aa1f23889448c93b0fd"
+  },
+  "mods/ra2/chrome/multiplayer-browser.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR interface configuration",
+    "packagedSha256": "c02e597b02e1d22379799c2d337b1aa5c402e1fa050876ae9b2a3336db8504a3",
+    "sha256": "c02e597b02e1d22379799c2d337b1aa5c402e1fa050876ae9b2a3336db8504a3"
+  },
+  "mods/ra2/chrome/multiplayer-createserver.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR interface configuration",
+    "packagedSha256": "17e3b5b56a7fd230c608e066e7a39dd5232ae5366b46e8164e5446d6a137e3ef",
+    "sha256": "17e3b5b56a7fd230c608e066e7a39dd5232ae5366b46e8164e5446d6a137e3ef"
+  },
+  "mods/ra2/chrome/multiplayer-directconnect.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR interface configuration",
+    "packagedSha256": "274168835aa958a26f87937efab14be4ab2fb1b9856fc7508f79f1c7afc4d8ba",
+    "sha256": "274168835aa958a26f87937efab14be4ab2fb1b9856fc7508f79f1c7afc4d8ba"
+  },
+  "mods/ra2/chrome/playerprofile.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "2dab6a42a8e06ab8cfcc4142f8ef5ac80decbc5840effa7250b3967e51065cba",
+    "sha256": "2dab6a42a8e06ab8cfcc4142f8ef5ac80decbc5840effa7250b3967e51065cba"
+  },
+  "mods/ra2/chrome/ranked.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR interface configuration",
+    "packagedSha256": "74fcf2c467034d49d635aed0341c7f69d3c133b4d1155b75c33a588fb67c7309",
+    "sha256": "74fcf2c467034d49d635aed0341c7f69d3c133b4d1155b75c33a588fb67c7309"
+  },
+  "mods/ra2/chrome/replay-archive.yaml": {
+    "category": "engine-source",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "3ee48cff3407a15df53e0cc5b91193f784ad9f343fd08d76a474ae77ecf0a1b4",
+    "sha256": "3ee48cff3407a15df53e0cc5b91193f784ad9f343fd08d76a474ae77ecf0a1b4"
+  },
+  "mods/ra2/chrome/settings-advanced.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "fe58a3721a2b53710757e26a8409133a9848b76cb54c02d38abf7a5913771e7c",
+    "sha256": "fe58a3721a2b53710757e26a8409133a9848b76cb54c02d38abf7a5913771e7c"
+  },
+  "mods/ra2/chrome/settings-ai.yaml": {
+    "category": "project-original",
+    "license": "Project original",
+    "packagedSha256": "a427cc73ba33e4c4c35566cd2591936a033209933efd01971b987e33a7c158d4",
+    "sha256": "a427cc73ba33e4c4c35566cd2591936a033209933efd01971b987e33a7c158d4"
+  },
+  "mods/ra2/chrome/settings-audio.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "13de47fee6dd1bd49b3831261e847e415e07affcdfac0536a8f3fafc27e667a5",
+    "sha256": "13de47fee6dd1bd49b3831261e847e415e07affcdfac0536a8f3fafc27e667a5"
+  },
+  "mods/ra2/chrome/settings-display.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "72a745adb73d2e7c0f41263607d1d24f0a64270d57ec45b1acb4225a6d4773b5",
+    "sha256": "72a745adb73d2e7c0f41263607d1d24f0a64270d57ec45b1acb4225a6d4773b5"
+  },
+  "mods/ra2/chrome/settings-hotkeys.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "193ca61957bebef1fe61099adcd262ac6b740240ff4295f1fdc22ff78f7aac0c",
+    "sha256": "193ca61957bebef1fe61099adcd262ac6b740240ff4295f1fdc22ff78f7aac0c"
+  },
+  "mods/ra2/chrome/settings-input.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "6034d163ecd9c43e105739fbee0cba53f6e5fe24d261a9fd85ee8b155190b326",
+    "sha256": "6034d163ecd9c43e105739fbee0cba53f6e5fe24d261a9fd85ee8b155190b326"
+  },
+  "mods/ra2/chrome/settings.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR interface configuration",
+    "packagedSha256": "71836bd78783e6a8935da60870986cbaecf297a6508bd261b73534f4e2232bd4",
+    "sha256": "71836bd78783e6a8935da60870986cbaecf297a6508bd261b73534f4e2232bd4"
+  },
+  "mods/ra2/cursors.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "91fcf59faa901f2bcabaa6502eacf784ff2f4e8a2bffae04228fc53ce979a9a1",
+    "sha256": "91fcf59faa901f2bcabaa6502eacf784ff2f4e8a2bffae04228fc53ce979a9a1"
+  },
+  "mods/ra2/fluent/assetbrowser.ftl": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "5483f3a081d30ef5c0952cd2ede3164bb7e645a977185480227372be65e0639d",
+    "sha256": "5483f3a081d30ef5c0952cd2ede3164bb7e645a977185480227372be65e0639d"
+  },
+  "mods/ra2/fluent/chrome.ftl": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "aa516350f86d1feaed6147ea7f155999c9bd915ee28260d4e39b56f14ddafb12",
+    "sha256": "aa516350f86d1feaed6147ea7f155999c9bd915ee28260d4e39b56f14ddafb12"
+  },
+  "mods/ra2/fluent/eastasia.ftl": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / East Asia Storm integration",
+    "packagedSha256": "f689d5e250937985ca914c419f5a5df03759b7e7e8b086678fee04cdefa5f615",
+    "sha256": "f689d5e250937985ca914c419f5a5df03759b7e7e8b086678fee04cdefa5f615"
+  },
+  "mods/ra2/fluent/frontiers.ftl": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR faction rules and localization",
+    "packagedSha256": "009791f9ddaa00ecc8625ffbd372b5310c50b9bee016eb12436c25a3f427eccb",
+    "sha256": "009791f9ddaa00ecc8625ffbd372b5310c50b9bee016eb12436c25a3f427eccb"
+  },
+  "mods/ra2/fluent/hotkeys.ftl": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "103da50284312a63fec5eb39fe0d854f9b5c4de012659be3fa432be3ee5a77ae",
+    "sha256": "103da50284312a63fec5eb39fe0d854f9b5c4de012659be3fa432be3ee5a77ae"
+  },
+  "mods/ra2/fluent/maptitles.ftl": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "c01ddd1aaec4dd28660380395996659431cb85c621ca08844ed43db6a661ec4b",
+    "sha256": "c01ddd1aaec4dd28660380395996659431cb85c621ca08844ed43db6a661ec4b"
+  },
+  "mods/ra2/fluent/mod.ftl": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "7fb8d41f82a8a94e5f5c64b8bbb545c94f084bf4b041d43f2127494c191ce72f",
+    "sha256": "7fb8d41f82a8a94e5f5c64b8bbb545c94f084bf4b041d43f2127494c191ce72f"
+  },
+  "mods/ra2/fluent/rules.ftl": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "3bac2ed0f2ce9b450f28fc37e2a7e40f771274aa856df16b516b35d1d1e3795a",
+    "sha256": "3bac2ed0f2ce9b450f28fc37e2a7e40f771274aa856df16b516b35d1d1e3795a"
+  },
+  "mods/ra2/fluent/zh-CN/assetbrowser.ftl": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "743354a17b787981abadb81241e946e3810176d5616a5f08fd25dfd9043136fa",
+    "sha256": "743354a17b787981abadb81241e946e3810176d5616a5f08fd25dfd9043136fa"
+  },
+  "mods/ra2/fluent/zh-CN/chrome.ftl": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "dcf2804016067583261dc3e6c94648164f8dac47448fa685fce4faf0734d151b",
+    "sha256": "dcf2804016067583261dc3e6c94648164f8dac47448fa685fce4faf0734d151b"
+  },
+  "mods/ra2/fluent/zh-CN/eastasia.ftl": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / East Asia Storm integration",
+    "packagedSha256": "cbcc87bf8a94ac4a91978673b5807b902837b05f4fccafa79e0f881496e6767f",
+    "sha256": "cbcc87bf8a94ac4a91978673b5807b902837b05f4fccafa79e0f881496e6767f"
+  },
+  "mods/ra2/fluent/zh-CN/frontiers.ftl": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR faction rules and localization",
+    "packagedSha256": "5851c8ce7e41da62221a60c55d4ba68b64d0ab13d4d5e599de829c9d12b7c7f8",
+    "sha256": "5851c8ce7e41da62221a60c55d4ba68b64d0ab13d4d5e599de829c9d12b7c7f8"
+  },
+  "mods/ra2/fluent/zh-CN/hotkeys.ftl": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "0bc479115c2197ab15f555104c865e3ba789aac79257e0de1275a37dd91b64a6",
+    "sha256": "0bc479115c2197ab15f555104c865e3ba789aac79257e0de1275a37dd91b64a6"
+  },
+  "mods/ra2/fluent/zh-CN/maptitles.ftl": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "21c846468149ef3c6b08bb0629523640870018c1a1dc1d3cdfd9172a771c9984",
+    "sha256": "21c846468149ef3c6b08bb0629523640870018c1a1dc1d3cdfd9172a771c9984"
+  },
+  "mods/ra2/fluent/zh-CN/mod.ftl": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "6f022fd43e8b8822272954b28c667a8a41de682ea9a7b64a9386cd12565b677a",
+    "sha256": "6f022fd43e8b8822272954b28c667a8a41de682ea9a7b64a9386cd12565b677a"
+  },
+  "mods/ra2/fluent/zh-CN/rules.ftl": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "870eef8f0ed1e819fa613bdeae2e56acde1b2e597e473806acd7f6570fe46789",
+    "sha256": "870eef8f0ed1e819fa613bdeae2e56acde1b2e597e473806acd7f6570fe46789"
+  },
+  "mods/ra2/fonts/OFL.txt": {
+    "category": "redistributable-third-party",
+    "license": "SIL Open Font License 1.1",
+    "packagedSha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2",
+    "sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2"
+  },
+  "mods/ra2/hotkeys.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "9b69054d7766128309bd418cfbe7488f1cdf95be9b87afc12b1eccc24fd90a24",
+    "sha256": "9b69054d7766128309bd418cfbe7488f1cdf95be9b87afc12b1eccc24fd90a24"
+  },
+  "mods/ra2/metrics.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "999f33ba766bb520e036a920bb7568f1153be0a532d7e8ddd92ce7527eebf8cf",
+    "sha256": "999f33ba766bb520e036a920bb7568f1153be0a532d7e8ddd92ce7527eebf8cf"
+  },
+  "mods/ra2/missions/campaigns.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "a014ee46ae59c9494d6a5bfff6c071105a8f394482accef28b2aea754c2b0b6a",
+    "sha256": "a014ee46ae59c9494d6a5bfff6c071105a8f394482accef28b2aea754c2b0b6a"
+  },
+  "mods/ra2/mod.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR interface configuration",
+    "packagedSha256": "65ae61e0737c741747c8cd745648727186a10e78721c50d5890c45fbe965129d",
+    "sha256": "65ae61e0737c741747c8cd745648727186a10e78721c50d5890c45fbe965129d"
+  },
+  "mods/ra2/rules/ai-profiles.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "c83ba521357f07198c8e59031d51e8fa1e364e6adfc37aa36882700df708279e",
+    "sha256": "c83ba521357f07198c8e59031d51e8fa1e364e6adfc37aa36882700df708279e"
+  },
+  "mods/ra2/rules/ai.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "ad3266ca0e412f85908a7b51af7f480ed7a01ca14e8d39bf90296c06d8a80312",
+    "sha256": "ad3266ca0e412f85908a7b51af7f480ed7a01ca14e8d39bf90296c06d8a80312"
+  },
+  "mods/ra2/rules/aircraft.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "9019af0412e9ebbf9f4715db1202824bb232624c3f7afd73ef4e4a9131a67724",
+    "sha256": "9019af0412e9ebbf9f4715db1202824bb232624c3f7afd73ef4e4a9131a67724"
+  },
+  "mods/ra2/rules/allied-infantry.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "64e85b3da07b53e2da4c7310b3992ad99ffd7bc7bfdcecefe837c95fa34a796e",
+    "sha256": "64e85b3da07b53e2da4c7310b3992ad99ffd7bc7bfdcecefe837c95fa34a796e"
+  },
+  "mods/ra2/rules/allied-naval.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "f833e5363cf8bfcf4f805884baa6d17e0c328bf9a900b3dabdc8a8689504625b",
+    "sha256": "f833e5363cf8bfcf4f805884baa6d17e0c328bf9a900b3dabdc8a8689504625b"
+  },
+  "mods/ra2/rules/allied-structures.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "e03b5fe3081153df078ce87aa066ce9f87bb8b7360b45745eb56ada2ec1b77fb",
+    "sha256": "e03b5fe3081153df078ce87aa066ce9f87bb8b7360b45745eb56ada2ec1b77fb"
+  },
+  "mods/ra2/rules/allied-vehicles.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "c35a21fd3047530e3e9d90a215f9db19dd73813dad9d91d3874bf452280ace60",
+    "sha256": "c35a21fd3047530e3e9d90a215f9db19dd73813dad9d91d3874bf452280ace60"
+  },
+  "mods/ra2/rules/animals.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "64fbb7d07a11e17d70f7c76bc8cb10e1b8bd92ed593d6a3a311a5ddc45763c85",
+    "sha256": "64fbb7d07a11e17d70f7c76bc8cb10e1b8bd92ed593d6a3a311a5ddc45763c85"
+  },
+  "mods/ra2/rules/bridges.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "e5ecb839209e02abb8091a1d94eae3a87d0655bcf7db633cc9b58d31e954fdd7",
+    "sha256": "e5ecb839209e02abb8091a1d94eae3a87d0655bcf7db633cc9b58d31e954fdd7"
+  },
+  "mods/ra2/rules/civilian-naval.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "1b2e4947b49fb3611d9ff61cc79242863387045d043e93aafe1bd3bb97bfb502",
+    "sha256": "1b2e4947b49fb3611d9ff61cc79242863387045d043e93aafe1bd3bb97bfb502"
+  },
+  "mods/ra2/rules/civilian-props.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "5327c10f76ec06ddb6ba7e6f98e9503b259ff0538ad95fd8afead965432fb705",
+    "sha256": "5327c10f76ec06ddb6ba7e6f98e9503b259ff0538ad95fd8afead965432fb705"
+  },
+  "mods/ra2/rules/civilian-structures.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "e979fc60487702833f72c0efc7b4c2f3cfb7c2f0fe494eb6385f0b7ae88c8ab8",
+    "sha256": "e979fc60487702833f72c0efc7b4c2f3cfb7c2f0fe494eb6385f0b7ae88c8ab8"
+  },
+  "mods/ra2/rules/civilian-vehicles.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "73fae6ffc41cb0ab540ddca6255cc7195b4d7cd9c1a5102eb5120267cbf5cab0",
+    "sha256": "73fae6ffc41cb0ab540ddca6255cc7195b4d7cd9c1a5102eb5120267cbf5cab0"
+  },
+  "mods/ra2/rules/civilians.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "161758588b9c2b8cbcddaeb8054f29e990654d2576dac6ed1610151df0d21a02",
+    "sha256": "161758588b9c2b8cbcddaeb8054f29e990654d2576dac6ed1610151df0d21a02"
+  },
+  "mods/ra2/rules/defaults.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "54c758d25a6b07e442e870555448c230a61aaf34b95d4661dcfb4a1f2bf9c068",
+    "sha256": "54c758d25a6b07e442e870555448c230a61aaf34b95d4661dcfb4a1f2bf9c068"
+  },
+  "mods/ra2/rules/faction-balance.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR faction rules and localization",
+    "packagedSha256": "9872e9e2cc933391fb65479bdc8fbf69a36fdf0275e2287cfe0a5d1feb483f7b",
+    "sha256": "9872e9e2cc933391fb65479bdc8fbf69a36fdf0275e2287cfe0a5d1feb483f7b"
+  },
+  "mods/ra2/rules/frontier-ai.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR faction rules and localization",
+    "packagedSha256": "f4d7f55ef6ee880f7702e17df67cf5fa88583d6fbe0ca6e51801b2f9ee31ed49",
+    "sha256": "f4d7f55ef6ee880f7702e17df67cf5fa88583d6fbe0ca6e51801b2f9ee31ed49"
+  },
+  "mods/ra2/rules/frontier-building-art.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR faction rules and localization",
+    "packagedSha256": "8e4f03ca49f26673b9b0bd729d5f6c414ebe406e29a7487b4e7abd6a103819b8",
+    "sha256": "8e4f03ca49f26673b9b0bd729d5f6c414ebe406e29a7487b4e7abd6a103819b8"
+  },
+  "mods/ra2/rules/frontier-infantry-art.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR faction rules and localization",
+    "packagedSha256": "ad50f2fde57617083ae82dac5bfc4131b263686d675c72a3463b7f826b922ee6",
+    "sha256": "ad50f2fde57617083ae82dac5bfc4131b263686d675c72a3463b7f826b922ee6"
+  },
+  "mods/ra2/rules/frontier-support.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR faction rules and localization",
+    "packagedSha256": "a23ab84c6210b1a89da1e6c6ef4e0a2869224cfb82c68ec17b91395017bef090",
+    "sha256": "a23ab84c6210b1a89da1e6c6ef4e0a2869224cfb82c68ec17b91395017bef090"
+  },
+  "mods/ra2/rules/frontier-vehicle-art.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR faction rules and localization",
+    "packagedSha256": "ad40739cbd0427e5378dfee94a6a0fc007a360972694aa91ec41099fb9d70998",
+    "sha256": "ad40739cbd0427e5378dfee94a6a0fc007a360972694aa91ec41099fb9d70998"
+  },
+  "mods/ra2/rules/frontier-vietnam.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR faction rules and localization",
+    "packagedSha256": "d6d45e409f167fc238e2b1292dd5430c40bf34483b3ff119712677b7cfe3a80d",
+    "sha256": "d6d45e409f167fc238e2b1292dd5430c40bf34483b3ff119712677b7cfe3a80d"
+  },
+  "mods/ra2/rules/frontiers.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR faction rules and localization",
+    "packagedSha256": "5a0cf3736857277c69f33154e7b76c68de01df49e6c190b9282ceb0c9ce5ec1a",
+    "sha256": "5a0cf3736857277c69f33154e7b76c68de01df49e6c190b9282ceb0c9ce5ec1a"
+  },
+  "mods/ra2/rules/hollywood-heroes.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR source configuration",
+    "packagedSha256": "51b32161eb33a8b12d6416ba6e464992ea35ada65ef6b1093233b629cb5d22f8",
+    "sha256": "51b32161eb33a8b12d6416ba6e464992ea35ada65ef6b1093233b629cb5d22f8"
+  },
+  "mods/ra2/rules/japan-expansion-ai.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR Japanese production branches",
+    "packagedSha256": "275f01ee8211a4b62e83aa7f277dcfb78f9e5bfb926dc3e6a889c1bc98eafc95",
+    "sha256": "275f01ee8211a4b62e83aa7f277dcfb78f9e5bfb926dc3e6a889c1bc98eafc95"
+  },
+  "mods/ra2/rules/japan-expansion.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR Japanese production branches",
+    "packagedSha256": "d587cc7b71a7cebd492f39148a6c3ee539617e57d1b484e19bf222f49dbc787f",
+    "sha256": "d587cc7b71a7cebd492f39148a6c3ee539617e57d1b484e19bf222f49dbc787f"
+  },
+  "mods/ra2/rules/jp-land-units.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR Japanese production branches",
+    "packagedSha256": "2590a800dd6ff927ab527ed646bb5297c9d58551a702a802a113c67df889bbd4",
+    "sha256": "2590a800dd6ff927ab527ed646bb5297c9d58551a702a802a113c67df889bbd4"
+  },
+  "mods/ra2/rules/jp-renew-buildings.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR Japanese production branches",
+    "packagedSha256": "eadccf3609b8722ba7fa55b3dffc61e44ec098e2086c32aab4a8180d0a68fa15",
+    "sha256": "eadccf3609b8722ba7fa55b3dffc61e44ec098e2086c32aab4a8180d0a68fa15"
+  },
+  "mods/ra2/rules/jp-renew-motors.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR Japanese production branches",
+    "packagedSha256": "b002fe0972139957a953ecd08141a6cd49159649c3c8ddca0595de81a053c05d",
+    "sha256": "b002fe0972139957a953ecd08141a6cd49159649c3c8ddca0595de81a053c05d"
+  },
+  "mods/ra2/rules/jp-renew-people.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR Japanese production branches",
+    "packagedSha256": "0d67ff7804fb6bdf1aa062b4627b787728d8397108956e07cc4ec4366236612a",
+    "sha256": "0d67ff7804fb6bdf1aa062b4627b787728d8397108956e07cc4ec4366236612a"
+  },
+  "mods/ra2/rules/jp-seaair-units.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR Japanese production branches",
+    "packagedSha256": "7a6d935f1e9fa68c1e3b0c4ce90be3283e7481607483ed6f593d14e564339b18",
+    "sha256": "7a6d935f1e9fa68c1e3b0c4ce90be3283e7481607483ed6f593d14e564339b18"
+  },
+  "mods/ra2/rules/misc.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "9befc376abf4f6654c08f00f9b5b4d1fe52a0011bb166f366137faba18effa1f",
+    "sha256": "9befc376abf4f6654c08f00f9b5b4d1fe52a0011bb166f366137faba18effa1f"
+  },
+  "mods/ra2/rules/movement-sounds.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "fcbe8f7802470458ae812a1344cbdd0dedcde7960c79c991c9128f0f2fac982b",
+    "sha256": "fcbe8f7802470458ae812a1344cbdd0dedcde7960c79c991c9128f0f2fac982b"
+  },
+  "mods/ra2/rules/palettes.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "17427753bf6537fa34e6ff307464348f3af2e6207fec12a88ce450dc81d37b9d",
+    "sha256": "17427753bf6537fa34e6ff307464348f3af2e6207fec12a88ce450dc81d37b9d"
+  },
+  "mods/ra2/rules/player.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "dd46280303140b5359d16db6c07e72d443249e6d0a8a3e3bc8e2d9d01e5d0c46",
+    "sha256": "dd46280303140b5359d16db6c07e72d443249e6d0a8a3e3bc8e2d9d01e5d0c46"
+  },
+  "mods/ra2/rules/proxy-actors.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "1aa6110f77972d8f698b33ab4fbec0a93f8f40e6d2f8d4c4b4d6b39aeb1a2b79",
+    "sha256": "1aa6110f77972d8f698b33ab4fbec0a93f8f40e6d2f8d4c4b4d6b39aeb1a2b79"
+  },
+  "mods/ra2/rules/retail-map-additions.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR source configuration",
+    "packagedSha256": "efe0432c114e7a9b00106c33a7f05b0d69d1b295e998a27c681c45360ed5fb28",
+    "sha256": "efe0432c114e7a9b00106c33a7f05b0d69d1b295e998a27c681c45360ed5fb28"
+  },
+  "mods/ra2/rules/soviet-infantry.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "daef9939705d02036a4f20eb8f665df4063f9c4447f7cfbebc71bd7add520521",
+    "sha256": "daef9939705d02036a4f20eb8f665df4063f9c4447f7cfbebc71bd7add520521"
+  },
+  "mods/ra2/rules/soviet-naval.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "11afbc674b12628bcc0c7f45cac97cccf6d0fe41d25750e0b6fcd9efeeda20b7",
+    "sha256": "11afbc674b12628bcc0c7f45cac97cccf6d0fe41d25750e0b6fcd9efeeda20b7"
+  },
+  "mods/ra2/rules/soviet-structures.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "fc8f4db1234880c11973fa87adcb41310db59fcef9c9c3ccd10b6b792ee6b181",
+    "sha256": "fc8f4db1234880c11973fa87adcb41310db59fcef9c9c3ccd10b6b792ee6b181"
+  },
+  "mods/ra2/rules/soviet-vehicles.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "84b7fc4515c167f8361ed492a654432f277126abf8d34fbb655f76298f89c539",
+    "sha256": "84b7fc4515c167f8361ed492a654432f277126abf8d34fbb655f76298f89c539"
+  },
+  "mods/ra2/rules/tech-structures.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "8086eb41f1557de85b30f6c2f7a16e9822cd94d6ddd50a887786fb10fb94e304",
+    "sha256": "8086eb41f1557de85b30f6c2f7a16e9822cd94d6ddd50a887786fb10fb94e304"
+  },
+  "mods/ra2/rules/trees.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "aed97a6eb9979bbf61f454967a616c69e9ca0f908f2ef14023ab9c22d24a75ac",
+    "sha256": "aed97a6eb9979bbf61f454967a616c69e9ca0f908f2ef14023ab9c22d24a75ac"
+  },
+  "mods/ra2/rules/world.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "48c034e2ea8565f09d1a2df16f5fde72dab3051bd1b9510a655176d2400408c9",
+    "sha256": "48c034e2ea8565f09d1a2df16f5fde72dab3051bd1b9510a655176d2400408c9"
+  },
+  "mods/ra2/rules/yuri-infantry.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "f6dd1c5cd6610fed64548ffb27217d32e5f73e950322e12b7fe6051b6a23ac6a",
+    "sha256": "f6dd1c5cd6610fed64548ffb27217d32e5f73e950322e12b7fe6051b6a23ac6a"
+  },
+  "mods/ra2/rules/yuri-naval.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "0a30476d1e146f51c6c167baf16abea27d13e75f0bee99355394942cb0ec636a",
+    "sha256": "0a30476d1e146f51c6c167baf16abea27d13e75f0bee99355394942cb0ec636a"
+  },
+  "mods/ra2/rules/yuri-structures.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "9425cfd39cc5cee01b11eed122f5dbf92487a51182539f172ee11410c15e07fb",
+    "sha256": "9425cfd39cc5cee01b11eed122f5dbf92487a51182539f172ee11410c15e07fb"
+  },
+  "mods/ra2/rules/yuri-vehicles.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "6ccbda1018c7b18639c2e3b8db45e05dba2d6a6bf7e039a3dac63a7123a6bb52",
+    "sha256": "6ccbda1018c7b18639c2e3b8db45e05dba2d6a6bf7e039a3dac63a7123a6bb52"
+  },
+  "mods/ra2/sequences/aircraft.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "1b91e8a63b641120741b4130d00824947029736a9fc85ef412a7422fccc216e2",
+    "sha256": "1b91e8a63b641120741b4130d00824947029736a9fc85ef412a7422fccc216e2"
+  },
+  "mods/ra2/sequences/allied-infantry.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "335ef797651f1bb9200318bd1fa8bb2d43246917751c38ac7e0965f84809bac9",
+    "sha256": "335ef797651f1bb9200318bd1fa8bb2d43246917751c38ac7e0965f84809bac9"
+  },
+  "mods/ra2/sequences/allied-structures.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "276898ab4812f8390ce42642571c484c1e8f99c5425a7c817ea271184130b153",
+    "sha256": "276898ab4812f8390ce42642571c484c1e8f99c5425a7c817ea271184130b153"
+  },
+  "mods/ra2/sequences/animals.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "6f2df1555063403cce01157929acd40b508ed93461fb5f94930928791e09762d",
+    "sha256": "6f2df1555063403cce01157929acd40b508ed93461fb5f94930928791e09762d"
+  },
+  "mods/ra2/sequences/bridges.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "e3aadc0ea17ea20c7162cb166212393fa33c22f5a6fe39a012468773977b0031",
+    "sha256": "e3aadc0ea17ea20c7162cb166212393fa33c22f5a6fe39a012468773977b0031"
+  },
+  "mods/ra2/sequences/civilian-props.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "bf2f9fbe7c1fc46d3667c889cd3112b2b4fc99b79da8d4bfa3e19eddfd396819",
+    "sha256": "bf2f9fbe7c1fc46d3667c889cd3112b2b4fc99b79da8d4bfa3e19eddfd396819"
+  },
+  "mods/ra2/sequences/civilian-structures.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "cf950c813e5b6be25aa62d797152a83f8d49c4eb951669294e5262f905138e07",
+    "sha256": "cf950c813e5b6be25aa62d797152a83f8d49c4eb951669294e5262f905138e07"
+  },
+  "mods/ra2/sequences/civilians.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "e3e2d4032a776fbf3a946daf94ef64aa26cb4e76b438d12d05f9e0ef0f0b41bf",
+    "sha256": "e3e2d4032a776fbf3a946daf94ef64aa26cb4e76b438d12d05f9e0ef0f0b41bf"
+  },
+  "mods/ra2/sequences/defaults.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "0675fb11969535c164e8d3c30f7d085f026a9cab85a8fcdb6fa97534229a2b4a",
+    "sha256": "0675fb11969535c164e8d3c30f7d085f026a9cab85a8fcdb6fa97534229a2b4a"
+  },
+  "mods/ra2/sequences/eastasia-production.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / East Asia Storm integration",
+    "packagedSha256": "cd6ba9c478fc8afc988ced7befed3309472051795fa03f576205e763cec30e14",
+    "sha256": "cd6ba9c478fc8afc988ced7befed3309472051795fa03f576205e763cec30e14"
+  },
+  "mods/ra2/sequences/frontier-buildings.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR faction rules and localization",
+    "packagedSha256": "b3cf235a1240a9c219a1f00e785d1b1fa5d942f14a5581331758765058b01909",
+    "sha256": "b3cf235a1240a9c219a1f00e785d1b1fa5d942f14a5581331758765058b01909"
+  },
+  "mods/ra2/sequences/frontier-infantry.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR faction rules and localization",
+    "packagedSha256": "9646a67ba0ae55a5a2bd9c5837822ca24e82da12355684a512f6c52c4c7398e0",
+    "sha256": "9646a67ba0ae55a5a2bd9c5837822ca24e82da12355684a512f6c52c4c7398e0"
+  },
+  "mods/ra2/sequences/frontier-models.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR faction rules and localization",
+    "packagedSha256": "0937c8ca4e98708a774505cd623c0bdd17cdd337ef1b1da76240b1cb488e00ad",
+    "sha256": "0937c8ca4e98708a774505cd623c0bdd17cdd337ef1b1da76240b1cb488e00ad"
+  },
+  "mods/ra2/sequences/frontier-production.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR faction rules and localization",
+    "packagedSha256": "8e8dbbde9e86469f2e54d7421aaacb6752ff102656a585631d9609d3a9cbb234",
+    "sha256": "8e8dbbde9e86469f2e54d7421aaacb6752ff102656a585631d9609d3a9cbb234"
+  },
+  "mods/ra2/sequences/frontier-vietnam.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR faction rules and localization",
+    "packagedSha256": "b070584f3b8f38f8b17d566544acc31a60fb095991406fdcd446d934f87f2229",
+    "sha256": "b070584f3b8f38f8b17d566544acc31a60fb095991406fdcd446d934f87f2229"
+  },
+  "mods/ra2/sequences/hero-portraits.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR source configuration",
+    "packagedSha256": "49f818d96f3511d5ea9440f6759389850562ce334000669eb70578f687598dff",
+    "sha256": "49f818d96f3511d5ea9440f6759389850562ce334000669eb70578f687598dff"
+  },
+  "mods/ra2/sequences/hollywood-hero-cameos.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR source configuration",
+    "packagedSha256": "2df82b60a587856f404240c3fec82e9ec466a6636c7b4653d3192b52e7da69ef",
+    "sha256": "2df82b60a587856f404240c3fec82e9ec466a6636c7b4653d3192b52e7da69ef"
+  },
+  "mods/ra2/sequences/japan-expansion.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR Japanese production branches",
+    "packagedSha256": "0fccf637d5222885cfc4763a66a8a3e9142681abb8d88de33e9b6f7277bbfd68",
+    "sha256": "0fccf637d5222885cfc4763a66a8a3e9142681abb8d88de33e9b6f7277bbfd68"
+  },
+  "mods/ra2/sequences/jp-land-models.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR Japanese production branches",
+    "packagedSha256": "5230c70c64cff704796ca4d6e14477e7ea9cdbf9e40a3153a57d8846e3ed621e",
+    "sha256": "5230c70c64cff704796ca4d6e14477e7ea9cdbf9e40a3153a57d8846e3ed621e"
+  },
+  "mods/ra2/sequences/jp-land-units.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR Japanese production branches",
+    "packagedSha256": "71bf5b69e572aa2a199b8933286610f28d300a48576178e0c5947536c917eae8",
+    "sha256": "71bf5b69e572aa2a199b8933286610f28d300a48576178e0c5947536c917eae8"
+  },
+  "mods/ra2/sequences/jp-renew-buildings.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR Japanese production branches",
+    "packagedSha256": "d76c69293bc885e8040c055cc3331c987ff37a2154ecd127a204db948198962b",
+    "sha256": "d76c69293bc885e8040c055cc3331c987ff37a2154ecd127a204db948198962b"
+  },
+  "mods/ra2/sequences/jp-renew-models.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR Japanese production branches",
+    "packagedSha256": "571cf6bdd6194744f52b3d0ecc047799b046288c1954d4169f5ecd63f5d602bd",
+    "sha256": "571cf6bdd6194744f52b3d0ecc047799b046288c1954d4169f5ecd63f5d602bd"
+  },
+  "mods/ra2/sequences/jp-renew-motors.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR Japanese production branches",
+    "packagedSha256": "9fa10a8040036cbd018ccd35ce6aeba0ca0ec89a86225ef98add7f995151d387",
+    "sha256": "9fa10a8040036cbd018ccd35ce6aeba0ca0ec89a86225ef98add7f995151d387"
+  },
+  "mods/ra2/sequences/jp-renew-people.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR Japanese production branches",
+    "packagedSha256": "9d57fd7b04aad7753449efc7f2062aea52d23d45ab7c1eced5d1b190eda8ec95",
+    "sha256": "9d57fd7b04aad7753449efc7f2062aea52d23d45ab7c1eced5d1b190eda8ec95"
+  },
+  "mods/ra2/sequences/jp-seaair-models.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR Japanese production branches",
+    "packagedSha256": "575e1dfbc93cb1f781e2155bee99fc73d8aafe280ed61c4160e54b9cedb2631c",
+    "sha256": "575e1dfbc93cb1f781e2155bee99fc73d8aafe280ed61c4160e54b9cedb2631c"
+  },
+  "mods/ra2/sequences/jp-seaair-units.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR Japanese production branches",
+    "packagedSha256": "03dc609dabfc97ffe3707d3824fa987abf46e5570b5953c3fbed75745da0621a",
+    "sha256": "03dc609dabfc97ffe3707d3824fa987abf46e5570b5953c3fbed75745da0621a"
+  },
+  "mods/ra2/sequences/map-script-effects.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR source configuration",
+    "packagedSha256": "e572a8e135d7b43af260a8a7d1aa3391cd62b53249507a9dc4d9ec10336580d7",
+    "sha256": "e572a8e135d7b43af260a8a7d1aa3391cd62b53249507a9dc4d9ec10336580d7"
+  },
+  "mods/ra2/sequences/misc.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "d624d9847a2779e4448d59a60a269f0df91860904b29a28313eba12fd629f19a",
+    "sha256": "d624d9847a2779e4448d59a60a269f0df91860904b29a28313eba12fd629f19a"
+  },
+  "mods/ra2/sequences/production-cameos-additions.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "e83ab2cbcf63e1c392c3384702ee3b4bb48888f701ccdf11c152162379528e66",
+    "sha256": "e83ab2cbcf63e1c392c3384702ee3b4bb48888f701ccdf11c152162379528e66"
+  },
+  "mods/ra2/sequences/production-cameos-approved.yaml": {
+    "category": "project-original",
+    "license": "NUKE HOUR reference-guided AI-generated artwork / approved caption-free metadata",
+    "packagedSha256": "b77c6ad31067717041e736ac33af4aeef2cf3cdd2443682811b8257e9f2b7b68",
+    "sha256": "b77c6ad31067717041e736ac33af4aeef2cf3cdd2443682811b8257e9f2b7b68"
+  },
+  "mods/ra2/sequences/production-cameos-classic-remaster.yaml": {
+    "category": "project-original",
+    "license": "NUKE HOUR reference-guided AI-generated artwork / project metadata",
+    "packagedSha256": "e46f83592d864d878de2e1a2a850070a0fa21e5097f1efcb792e75ddbac4d549",
+    "sha256": "e46f83592d864d878de2e1a2a850070a0fa21e5097f1efcb792e75ddbac4d549"
+  },
+  "mods/ra2/sequences/production-cameos-en.yaml": {
+    "category": "project-original",
+    "license": "NUKE HOUR reference-guided AI-generated artwork / English caption metadata",
+    "packagedSha256": "4b233653fdecc9afc0497ede9c0dd8eff365ca4d42c11db74aba049bb314ebd9",
+    "sha256": "4b233653fdecc9afc0497ede9c0dd8eff365ca4d42c11db74aba049bb314ebd9"
+  },
+  "mods/ra2/sequences/production-cameos-hd.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "491b7cb9c44caf44afed9035d5186450b4921223cce4943a3f3e2e819b4073c3",
+    "sha256": "09d634294edc7cd5ae09b59c5ede238842744a8d5657125ec99abd08e0a2270c"
+  },
+  "mods/ra2/sequences/production-cameos-imported.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "f17f473e22794f1906b7d8902dff83d367e1d64a417a51479eb17b1aa19d348e",
+    "sha256": "83951dc7f46406ccaf92871953db9eeaefe6a9bb3a6bd4cbfe7c54fc36b113b7"
+  },
+  "mods/ra2/sequences/production-cameos-soviet-hd-v2.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "43fce0c67a83853d31f1616b527917a6bb778fef6e71006d35ca8b3891bb7718",
+    "sha256": "43fce0c67a83853d31f1616b527917a6bb778fef6e71006d35ca8b3891bb7718"
+  },
+  "mods/ra2/sequences/retail-map-additions.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR source configuration",
+    "packagedSha256": "3ea86f1dc50c0a7410e6eafbd335ec06c2741af3fc3615c3078dfa34cae41c2e",
+    "sha256": "3ea86f1dc50c0a7410e6eafbd335ec06c2741af3fc3615c3078dfa34cae41c2e"
+  },
+  "mods/ra2/sequences/soviet-infantry.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "ae26ffbf2b33b9c6969117dd7b2bce6480d4c706fd38226765318c4cd374170b",
+    "sha256": "ae26ffbf2b33b9c6969117dd7b2bce6480d4c706fd38226765318c4cd374170b"
+  },
+  "mods/ra2/sequences/soviet-structures.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "00bd6e63d606f17ee283e3cde45024772f511f8beb73deaef31fd33f6859f2bd",
+    "sha256": "00bd6e63d606f17ee283e3cde45024772f511f8beb73deaef31fd33f6859f2bd"
+  },
+  "mods/ra2/sequences/tech-structures.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "307d5b461e10f10a2f4163d5648a0965d3e5f5fd9f866296ab03effe298c8333",
+    "sha256": "307d5b461e10f10a2f4163d5648a0965d3e5f5fd9f866296ab03effe298c8333"
+  },
+  "mods/ra2/sequences/trees.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "5ee546b98d70473a1eeac8a3f40caf4e6fd5521ae824dae300ec34202820781f",
+    "sha256": "5ee546b98d70473a1eeac8a3f40caf4e6fd5521ae824dae300ec34202820781f"
+  },
+  "mods/ra2/sequences/vehicles.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "3a6031609346c8fc427f294046e6e5b527bb22aa139e07406f8c0f932b071a50",
+    "sha256": "940546ec2a87c89d18a87e084f1dbab494a3390cdcfc53c82a9331c59b5054b2"
+  },
+  "mods/ra2/sequences/voxels.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "82a8c835e0fc8938885dfbf05a7786e7270e5d9d4bf0d734c2d39469adf45448",
+    "sha256": "82a8c835e0fc8938885dfbf05a7786e7270e5d9d4bf0d734c2d39469adf45448"
+  },
+  "mods/ra2/sequences/yuri-infantry.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "6d05a6b714708eb89a46ff0a1bdabb6a81f4d104c0f701e9d731299b4e6701ea",
+    "sha256": "a5574fbcfade1e670372d8f2a146c92ce7ce9bc223ea9d644df21bd4046a65fb"
+  },
+  "mods/ra2/sequences/yuri-structures.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "2fff20540e6c800d039b0f7b35b831b7660d474e260f4381af33c3c5e76a14d2",
+    "sha256": "08ebdca65b843f27e3ed1e71e4039b53b2703ef7c7fa460082e57c5c448d97c9"
+  },
+  "mods/ra2/showcases/ceremonial-review/layout.json": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / original NUKE HOUR parade map, geometric flags and synthesized crowd audio",
+    "packagedSha256": "0a1c8e10586f41b4d5b9f3cd706582cae85838169cace5cc9bd698ea30c9664e",
+    "sha256": "0a1c8e10586f41b4d5b9f3cd706582cae85838169cace5cc9bd698ea30c9664e"
+  },
+  "mods/ra2/showcases/ceremonial-review/map.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / original NUKE HOUR parade map, geometric flags and synthesized crowd audio",
+    "packagedSha256": "067a2a6819c8052986e08f1d5c7d440b04ee1c27eee3e38801b936af9c79a6b4",
+    "sha256": "067a2a6819c8052986e08f1d5c7d440b04ee1c27eee3e38801b936af9c79a6b4"
+  },
+  "mods/ra2/showcases/ceremonial-review/rules.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / original NUKE HOUR parade map, geometric flags and synthesized crowd audio",
+    "packagedSha256": "7fa98d71718b4501a62fc786b2c33875cc5140a6ff45472a11a02d0a2c56fb4a",
+    "sha256": "7fa98d71718b4501a62fc786b2c33875cc5140a6ff45472a11a02d0a2c56fb4a"
+  },
+  "mods/ra2/showcases/ceremonial-review/sequences.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / original NUKE HOUR parade map, geometric flags and synthesized crowd audio",
+    "packagedSha256": "efdbccc5638360057942b6a37b03ec266dac1fe2284e3b48113a3d0cdd66041d",
+    "sha256": "efdbccc5638360057942b6a37b03ec266dac1fe2284e3b48113a3d0cdd66041d"
+  },
+  "mods/ra2/tilesets/desert.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR source configuration",
+    "packagedSha256": "ecada102e3bd6a4e701d4fbc7fb45379ea0e0b382b6854854239d243b2b68fad",
+    "sha256": "ecada102e3bd6a4e701d4fbc7fb45379ea0e0b382b6854854239d243b2b68fad"
+  },
+  "mods/ra2/tilesets/lunar.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR source configuration",
+    "packagedSha256": "b6464a0b86795b7bed72d932e232b3df4babd736ebeaecdd1f2e70e53b6796c7",
+    "sha256": "b6464a0b86795b7bed72d932e232b3df4babd736ebeaecdd1f2e70e53b6796c7"
+  },
+  "mods/ra2/tilesets/newurban.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR source configuration",
+    "packagedSha256": "ec0e1d1916da9b253ec59c6148fdb0b6903ef38c1da91277960cb8611a0d95fc",
+    "sha256": "ec0e1d1916da9b253ec59c6148fdb0b6903ef38c1da91277960cb8611a0d95fc"
+  },
+  "mods/ra2/tilesets/snow.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "47c224a6bd43de2a0ab07e98b0709e05b3aa76444790017fdbff98ddcdf06bbd",
+    "sha256": "47c224a6bd43de2a0ab07e98b0709e05b3aa76444790017fdbff98ddcdf06bbd"
+  },
+  "mods/ra2/tilesets/temperat.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "1824995a4e942cec2a67063aa70401a7ae1ac1d397de5e7a0874e6291a6de563",
+    "sha256": "1824995a4e942cec2a67063aa70401a7ae1ac1d397de5e7a0874e6291a6de563"
+  },
+  "mods/ra2/tilesets/urban.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "3d6ea4e42203ccb8f1db7bed983176544c800becc06bea1073d3c7c2a4ab07d9",
+    "sha256": "3d6ea4e42203ccb8f1db7bed983176544c800becc06bea1073d3c7c2a4ab07d9"
+  },
+  "mods/ra2/uibits/classic-remaster/catalog.json": {
+    "category": "project-original",
+    "license": "NUKE HOUR reference-guided AI-generated artwork / project metadata",
+    "packagedSha256": "7d0b789be21167719372d904d273649ffaa871fa09c4db83b4abd75eaa152a4d",
+    "sha256": "7d0b789be21167719372d904d273649ffaa871fa09c4db83b4abd75eaa152a4d"
+  },
+  "mods/ra2/uibits/production-cameos-approved/catalog.json": {
+    "category": "project-original",
+    "license": "NUKE HOUR reference-guided AI-generated artwork / approved caption-free metadata",
+    "packagedSha256": "c1959044f2bc700df37a09ee4353bb2e0716bd701a562badd8c7bc6d9600d091",
+    "sha256": "c1959044f2bc700df37a09ee4353bb2e0716bd701a562badd8c7bc6d9600d091"
+  },
+  "mods/ra2/uibits/production-cameos-en/catalog.json": {
+    "category": "project-original",
+    "license": "NUKE HOUR reference-guided AI-generated artwork / English caption metadata",
+    "packagedSha256": "b91c4bd3f9cd54628634ff5bc45d4dbb43b4f7e8dd50d494f09dea37bcc56609",
+    "sha256": "b91c4bd3f9cd54628634ff5bc45d4dbb43b4f7e8dd50d494f09dea37bcc56609"
+  },
+  "mods/ra2/uibits/supporter-emoji/catalog.json": {
+    "category": "redistributable-third-party",
+    "license": "CC-BY-4.0 / Twemoji v16.0.1, Twitter and contributors",
+    "packagedSha256": "d9eb48f027ca2c874257f781c97d842b874737e17305c03bdad6f327acffdc32",
+    "sha256": "d9eb48f027ca2c874257f781c97d842b874737e17305c03bdad6f327acffdc32"
+  },
+  "mods/ra2/weapons/bullets.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "c0a3815fbe649aebbf2849b2d12406cf49f465ea027ae13f11830d2d783a18fd",
+    "sha256": "c0a3815fbe649aebbf2849b2d12406cf49f465ea027ae13f11830d2d783a18fd"
+  },
+  "mods/ra2/weapons/defaults.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "a5ff5ca1394be1cb9e84ce470589c46e1714cfd1c3e1ed4bcccea2b5825defee",
+    "sha256": "a5ff5ca1394be1cb9e84ce470589c46e1714cfd1c3e1ed4bcccea2b5825defee"
+  },
+  "mods/ra2/weapons/explosions.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "d2abb73bbe29ec9ed8153d248b1987dd695ea92feb7834d70b0726207dcdb1a4",
+    "sha256": "d2abb73bbe29ec9ed8153d248b1987dd695ea92feb7834d70b0726207dcdb1a4"
+  },
+  "mods/ra2/weapons/faction-balance.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-or-later / NUKE HOUR faction rules and localization",
+    "packagedSha256": "fb11ff060091bc0b0260ab035d172daec082faf0cf8c722abc218b8773f5877c",
+    "sha256": "fb11ff060091bc0b0260ab035d172daec082faf0cf8c722abc218b8773f5877c"
+  },
+  "mods/ra2/weapons/flaks.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "6d6272c05afbd3c39128000dfffabcd6cb95ddaf48de17f66d50574cd8b9a5a0",
+    "sha256": "6d6272c05afbd3c39128000dfffabcd6cb95ddaf48de17f66d50574cd8b9a5a0"
+  },
+  "mods/ra2/weapons/gatling.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "59565979930cb83f7229cb223cc0414b1a40cf33739f63708e3c8bf36c123d34",
+    "sha256": "59565979930cb83f7229cb223cc0414b1a40cf33739f63708e3c8bf36c123d34"
+  },
+  "mods/ra2/weapons/melee.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "4872ebaba229d30b5f11987df2b59e3ce84836d0328070b00034876f850b3ff8",
+    "sha256": "4872ebaba229d30b5f11987df2b59e3ce84836d0328070b00034876f850b3ff8"
+  },
+  "mods/ra2/weapons/mgs.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "c1cd7e8993dc68a0862ec3b8ed16f75a7c9bd5115c87e4742d3526ce8e4543de",
+    "sha256": "c1cd7e8993dc68a0862ec3b8ed16f75a7c9bd5115c87e4742d3526ce8e4543de"
+  },
+  "mods/ra2/weapons/misc.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "40ec7add3b10cb5573f0916a9058b99eb41b047ad792e60566c24c88493df6b6",
+    "sha256": "40ec7add3b10cb5573f0916a9058b99eb41b047ad792e60566c24c88493df6b6"
+  },
+  "mods/ra2/weapons/missiles.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "0117ddc6e885d3ce2397646213f9b75a4ca309f92d2812cfe941a05b68e7584c",
+    "sha256": "0117ddc6e885d3ce2397646213f9b75a4ca309f92d2812cfe941a05b68e7584c"
+  },
+  "mods/ra2/weapons/resource-destruction.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "25f3ee9b67fb515b2f78260e4d3452b3653cac9a2f13324d378c1d5246d353df",
+    "sha256": "25f3ee9b67fb515b2f78260e4d3452b3653cac9a2f13324d378c1d5246d353df"
+  },
+  "mods/ra2/weapons/retail-map-additions.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR source configuration",
+    "packagedSha256": "d1d6c38359bbb7d732d5ff75b0ece88910357172e7e5ba9e5455e543b964f0aa",
+    "sha256": "d1d6c38359bbb7d732d5ff75b0ece88910357172e7e5ba9e5455e543b964f0aa"
+  },
+  "mods/ra2/weapons/yuri.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "8de445afa7a20d571e027ed1954805160818a397b28631fabeb004e1a6939bf2",
+    "sha256": "8de445afa7a20d571e027ed1954805160818a397b28631fabeb004e1a6939bf2"
+  },
+  "mods/ra2/weapons/zaps.yaml": {
+    "category": "project-original",
+    "license": "GPL-3.0-only / NUKE HOUR project",
+    "packagedSha256": "f724592c2684fd520bc5314b29253f27254a543128fbde59e4a55f94f49cc642",
+    "sha256": "f724592c2684fd520bc5314b29253f27254a543128fbde59e4a55f94f49cc642"
+  }
+}

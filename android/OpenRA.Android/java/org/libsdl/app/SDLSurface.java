@@ -2,6 +2,9 @@ package org.libsdl.app;
 
 
 import android.content.Context;
+import android.graphics.Rect;
+import java.util.Collections;
+import java.util.ArrayDeque;
 import android.content.pm.ActivityInfo;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
@@ -29,6 +32,26 @@ import android.view.WindowManager;
 */
 class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
     View.OnKeyListener, View.OnTouchListener, SensorEventListener  {
+
+    private static final ArrayDeque<String> touchHistory = new ArrayDeque<String>();
+    private long lastTouchSample;
+    private static synchronized void recordTouch(String value) {
+        if (touchHistory.size() >= 192) touchHistory.removeFirst();
+        touchHistory.addLast(android.os.SystemClock.uptimeMillis() + " " + value);
+    }
+    public static synchronized String touchSnapshot() {
+        StringBuilder result = new StringBuilder("Recent native touch events (uptime ms; OS-swallowed events are unobservable):\n");
+        for (String entry : touchHistory) result.append(entry).append('\n');
+        return result.toString();
+    }
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        // Best effort: Android/OEM limits still apply; home gestures are not excluded.
+        if (Build.VERSION.SDK_INT >= 29 && w > 0 && h > 0)
+            setSystemGestureExclusionRects(Collections.singletonList(new Rect(0, 0, w, h)));
+        recordTouch("view=" + w + "x" + h + " previous=" + oldw + "x" + oldh);
+    }
 
     // Sensors
     protected SensorManager mSensorManager;
@@ -152,6 +175,19 @@ class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
     // Touch events
     @Override
     public boolean onTouch(View v, MotionEvent event) {
+        final long now = android.os.SystemClock.uptimeMillis();
+        if (event.getActionMasked() != MotionEvent.ACTION_MOVE || now - lastTouchSample >= 100) {
+            lastTouchSample = now;
+            recordTouch("action=" + event.getActionMasked() + " pointers=" + event.getPointerCount()
+                + " x=" + event.getX() + " y=" + event.getY()
+                + " view=" + getWidth() + "x" + getHeight() + " buffer=" + mWidth + "x" + mHeight
+                + " source=" + event.getSource() + " flags=" + event.getFlags());
+        }
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN && getParent() != null)
+            getParent().requestDisallowInterceptTouchEvent(true);
+        if ((event.getActionMasked() == MotionEvent.ACTION_UP || event.getActionMasked() == MotionEvent.ACTION_CANCEL)
+                && getParent() != null)
+            getParent().requestDisallowInterceptTouchEvent(false);
         /* Ref: http://developer.android.com/training/gestures/multi.html */
         int touchDevId = event.getDeviceId();
         final int pointerCount = event.getPointerCount();
@@ -195,8 +231,8 @@ class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
                 case MotionEvent.ACTION_MOVE:
                     for (i = 0; i < pointerCount; i++) {
                         pointerFingerId = event.getPointerId(i);
-                        x = event.getX(i) / mWidth;
-                        y = event.getY(i) / mHeight;
+                        x = TouchCoordinates.normalize(event.getX(i), getWidth(), mWidth);
+                        y = TouchCoordinates.normalize(event.getY(i), getHeight(), mHeight);
                         p = event.getPressure(i);
                         if (p > 1.0f) {
                             // may be larger than 1.0f on some devices
@@ -220,8 +256,8 @@ class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
                     }
 
                     pointerFingerId = event.getPointerId(i);
-                    x = event.getX(i) / mWidth;
-                    y = event.getY(i) / mHeight;
+                    x = TouchCoordinates.normalize(event.getX(i), getWidth(), mWidth);
+                    y = TouchCoordinates.normalize(event.getY(i), getHeight(), mHeight);
                     p = event.getPressure(i);
                     if (p > 1.0f) {
                         // may be larger than 1.0f on some devices
@@ -234,8 +270,8 @@ class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
                 case MotionEvent.ACTION_CANCEL:
                     for (i = 0; i < pointerCount; i++) {
                         pointerFingerId = event.getPointerId(i);
-                        x = event.getX(i) / mWidth;
-                        y = event.getY(i) / mHeight;
+                        x = TouchCoordinates.normalize(event.getX(i), getWidth(), mWidth);
+                        y = TouchCoordinates.normalize(event.getY(i), getHeight(), mHeight);
                         p = event.getPressure(i);
                         if (p > 1.0f) {
                             // may be larger than 1.0f on some devices

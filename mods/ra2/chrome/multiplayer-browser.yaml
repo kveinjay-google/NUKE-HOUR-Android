@@ -1,4 +1,6 @@
 StretchBackground@MULTIPLAYER_PANEL:
+	PosterSurface: true
+	PosterBorder: 6
 	Logic: MultiplayerLogic, IosTouchMenuLogic
 	Background: cc-mp-background
 	PreserveAspectRatio: false
@@ -11,26 +13,26 @@ StretchBackground@MULTIPLAYER_PANEL:
 			Width: PARENT_WIDTH
 			Height: PARENT_HEIGHT
 			Children:
-				Background@SERVER_TABLE_FRAME:
-					Background: cc-mp-control
+				LobbyPosterPanel@SERVER_TABLE_FRAME:
+					Background: lobby-metal-panel
 					ClickThrough: true
 					Width: 1
 					Height: 1
-				Background@SERVER_DETAILS_FRAME:
-					Background: cc-mp-control
+				LobbyPosterPanel@SERVER_DETAILS_FRAME:
+					Background: lobby-metal-panel
 					ClickThrough: true
 					Width: 1
 					Height: 1
-				Button@LOCAL_MODE_BUTTON:
-					Background: cc-mp-control
+				LobbyPosterButton@LOCAL_MODE_BUTTON:
+					Background: lobby-metal-control
 					X: 20
 					Y: 10
 					Width: 110
 					Height: 31
 					Text: button-multiplayer-panel-local
 					Font: Bold
-				Button@ONLINE_MODE_BUTTON:
-					Background: cc-mp-control
+				LobbyPosterButton@ONLINE_MODE_BUTTON:
+					Background: lobby-metal-control
 					X: 135
 					Y: 10
 					Width: 110
@@ -54,28 +56,34 @@ StretchBackground@MULTIPLAYER_PANEL:
 					Children:
 						Label@NAME:
 							X: 5
-							Width: 347
+							Width: 267
 							Height: 25
 							Text: label-container-server
 							Align: Center
 							Font: Bold
 						Label@PLAYERS:
-							X: 382
+							X: 302
 							Width: 85
 							Height: 25
-							Text: label-container-players
+							Text: label-server-browser-players
 							Font: Bold
 						Label@LOCATION:
-							X: 472
+							X: 392
 							Width: 110
 							Height: 25
-							Text: label-container-client-version
+							Text: label-server-browser-compatibility
 							Font: Bold
 						Label@STATUS:
-							X: 587
+							X: 507
 							Width: 50
 							Height: 25
 							Text: label-container-status
+							Font: Bold
+						Label@LATENCY:
+							X: 567
+							Width: 90
+							Height: 25
+							Text: label-server-browser-latency
 							Font: Bold
 				LogicTicker@NOTICE_WATCHER:
 				Background@NOTICE_CONTAINER:
@@ -135,14 +143,14 @@ StretchBackground@MULTIPLAYER_PANEL:
 							EnableChildMouseOver: True
 							Children:
 								LabelWithTooltip@TITLE:
-									ScrollOverflow: true
+									ScrollOverflow: false
 									X: 5
-									Width: 337
+									Width: 257
 									Height: 25
 									TooltipContainer: TOOLTIP_CONTAINER
 									TooltipTemplate: SIMPLE_TOOLTIP
 								Image@PASSWORD_PROTECTED:
-									X: 364
+									X: 284
 									Y: 6
 									Width: 12
 									Height: 13
@@ -151,7 +159,7 @@ StretchBackground@MULTIPLAYER_PANEL:
 									TooltipTemplate: SIMPLE_TOOLTIP
 									TooltipText: image-multiplayer-panel-password-protected-tooltip
 								Image@REQUIRES_AUTHENTICATION:
-									X: 364
+									X: 284
 									Y: 6
 									Width: 12
 									Height: 13
@@ -160,7 +168,7 @@ StretchBackground@MULTIPLAYER_PANEL:
 									TooltipTemplate: SIMPLE_TOOLTIP
 									TooltipText: image-multiplayer-panel-requires-authentication-tooltip
 								LabelWithTooltip@PLAYERS:
-									X: 382
+									X: 302
 									Width: 85
 									Height: 25
 									TooltipContainer: TOOLTIP_CONTAINER
@@ -168,13 +176,19 @@ StretchBackground@MULTIPLAYER_PANEL:
 								LabelWithTooltip@LOCATION:
 									TooltipContainer: TOOLTIP_CONTAINER
 									TooltipTemplate: SIMPLE_TOOLTIP
-									X: 472
+									X: 392
 									Width: 110
 									Height: 25
 								Label@STATUS:
-									X: 587
+									X: 507
 									Width: 50
 									Height: 25
+								LabelWithTooltip@LATENCY:
+									X: 567
+									Width: 90
+									Height: 25
+									TooltipContainer: TOOLTIP_CONTAINER
+									TooltipTemplate: SIMPLE_TOOLTIP
 				Label@PROGRESS_LABEL:
 					X: 20
 					Y: 67 + (PARENT_HEIGHT - 119 - HEIGHT) / 2
@@ -208,6 +222,16 @@ StretchBackground@MULTIPLAYER_PANEL:
 							Align: Center
 							TooltipContainer: TOOLTIP_CONTAINER
 							TooltipTemplate: SIMPLE_TOOLTIP
+						Label@SELECTED_ONLINE_MODE:
+							Width: PARENT_WIDTH
+							Height: 25
+							Font: Regular
+							Align: Center
+						Label@SELECTED_CONNECTION:
+							Width: PARENT_WIDTH
+							Height: 25
+							Font: Regular
+							Align: Center
 						Label@SELECTED_IP:
 							Y: 188
 							Width: PARENT_WIDTH
@@ -236,20 +260,13 @@ StretchBackground@MULTIPLAYER_PANEL:
 							Y: 240
 							Width: PARENT_WIDTH
 							Height: 166
-						Button@JOIN_BUTTON:
-							Background: cc-mp-control
+						LobbyPosterButton@JOIN_BUTTON:
+							Background: lobby-metal-control
 							Key: return
 							Y: 255
 							Width: PARENT_WIDTH
 							Height: 25
-							Text: button-selected-server-join
-							Font: Bold
-						Button@SERVER_INFO_BUTTON:
-							Background: cc-mp-control
-							Y: 255
-							Width: PARENT_WIDTH / 2
-							Height: 25
-							Text: button-server-information
+							Text: button-server-browser-join
 							Font: Bold
 				DropDownButton@FILTERS_DROPDOWNBUTTON:
 					Background: cc-mp-control
@@ -259,8 +276,8 @@ StretchBackground@MULTIPLAYER_PANEL:
 					Height: 25
 					Text: dropdownbutton-multiplayer-panel-filters
 					Font: Bold
-				Button@RELOAD_BUTTON:
-					Background: cc-mp-control
+				LobbyPosterButton@RELOAD_BUTTON:
+					Background: lobby-metal-control
 					X: 182
 					Y: PARENT_HEIGHT - HEIGHT - 20
 					Width: 26
@@ -283,8 +300,16 @@ StretchBackground@MULTIPLAYER_PANEL:
 					Width: 158
 					Height: 25
 					MaxLength: 6
-				Button@ROOM_CODE_BUTTON:
-					Background: cc-mp-control
+					CenterText: True
+					Children:
+						Label@ROOM_CODE_HINT:
+							X: 8
+							Width: PARENT_WIDTH - 16
+							Height: PARENT_HEIGHT
+							Text: label-multiplayer-room-code-hint
+							IgnoreMouseOver: True
+				LobbyPosterButton@ROOM_CODE_BUTTON:
+					Background: lobby-metal-control
 					X: 212
 					Y: PARENT_HEIGHT - HEIGHT - 20
 					Width: 232
@@ -298,24 +323,24 @@ StretchBackground@MULTIPLAYER_PANEL:
 					Height: 25
 					Align: Center
 					Font: Bold
-				Button@DIRECTCONNECT_BUTTON:
-					Background: cc-mp-control
+				LobbyPosterButton@DIRECTCONNECT_BUTTON:
+					Background: lobby-metal-control
 					X: 490
 					Y: PARENT_HEIGHT - HEIGHT - 20
 					Width: 100
 					Height: 25
 					Text: button-multiplayer-panel-directconnect
 					Font: Bold
-				Button@CREATE_BUTTON:
-					Background: cc-mp-control
+				LobbyPosterButton@CREATE_BUTTON:
+					Background: lobby-metal-control
 					X: 595
 					Y: PARENT_HEIGHT - HEIGHT - 20
 					Width: 100
 					Height: 25
 					Text: button-multiplayer-panel-create
 					Font: Bold
-				Button@BACK_BUTTON:
-					Background: cc-mp-control
+				LobbyPosterButton@BACK_BUTTON:
+					Background: lobby-metal-control
 					Key: escape
 					X: PARENT_WIDTH - WIDTH - 20
 					Y: PARENT_HEIGHT - HEIGHT - 20
@@ -358,8 +383,8 @@ ServerInformationModal@SERVER_INFORMATION_PANEL:
 							Font: SettingsRegular
 							WordWrap: true
 							VAlign: Top
-				Button@CLOSE_BUTTON:
-					Background: cc-mp-control
+				LobbyPosterButton@CLOSE_BUTTON:
+					Background: lobby-metal-control
 					Width: PARENT_WIDTH
 					Height: 44
 					Text: button-back

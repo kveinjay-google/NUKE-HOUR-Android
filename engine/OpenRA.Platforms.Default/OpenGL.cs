@@ -16,6 +16,8 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using OpenRA.Support;
+using OpenRA.Graphics;
 using SDL2;
 
 namespace OpenRA.Platforms.Default
@@ -133,6 +135,7 @@ namespace OpenRA.Platforms.Default
 
 		public const int GL_ARRAY_BUFFER = 0x8892;
 		public const int GL_ELEMENT_ARRAY_BUFFER = 0x8893;
+		public const int GL_STREAM_DRAW = 0x88E0;
 		public const int GL_STATIC_DRAW = 0x88E4;
 		public const int GL_DYNAMIC_DRAW = 0x88E8;
 
@@ -517,6 +520,9 @@ namespace OpenRA.Platforms.Default
 
 		public static void Initialize()
 		{
+			pendingDebugError = null;
+			pendingUndefinedBehavior = false;
+			advisoryCount = 0;
 			try
 			{
 				// First set up the bindings we need for error handling
@@ -577,7 +583,14 @@ namespace OpenRA.Platforms.Default
 				}
 				catch (Exception e)
 				{
-					throw new InvalidProgramException("Failed to initialize an OpenGL debug message callback.", e);
+					// Debug instrumentation is optional. Broken KHR_debug bindings must
+					// not prevent a working renderer from starting.
+					Features &= ~GLFeatures.DebugMessagesCallback;
+					GraphicsFailureDiagnostics.AppendLog("GL debug callback unavailable; using glGetError: " + e.Message);
+					// Discard only errors from this optional setup, with a driver-bug bound.
+					for (var i = 0; i < 32 && glGetError() != GL_NO_ERROR; i++) { }
+					pendingDebugError = null;
+					pendingUndefinedBehavior = false;
 				}
 			}
 			#endif
@@ -729,60 +742,99 @@ namespace OpenRA.Platforms.Default
 			return hasValidConfiguration;
 		}
 
+		[ThreadStatic] static bool writingGraphicsLog;
+		[ThreadStatic] static string pendingDebugError;
+		[ThreadStatic] static bool pendingUndefinedBehavior;
+		[ThreadStatic] static int advisoryCount;
+
 		public static void WriteGraphicsLog(string message)
 		{
-			Log.Write("graphics", message);
-			Log.Write("graphics", "");
-			Log.Write("graphics", "OpenGL Information:");
-			var vendor = glGetString(GL_VENDOR);
-			Log.Write("graphics", $"Vendor: {vendor}");
-			if (vendor.Contains("Microsoft"))
+			// Snapshot the original error before disk buffering or further GL queries.
+			// A secondary driver error while gathering capabilities must not replace it.
+			if (writingGraphicsLog)
 			{
-				var msg = "";
-				msg += "Note:  The default driver provided by Microsoft does not include full OpenGL support.\n";
-				msg += "Please install the latest drivers from your graphics card manufacturer's website.\n";
-				Log.Write("graphics", msg);
+				Log.Write("graphics", message);
+				return;
 			}
 
-			Log.Write("graphics", $"Renderer: {glGetString(GL_RENDERER)}");
-			Log.Write("graphics", $"GL Version: {glGetString(GL_VERSION)}");
-			Log.Write("graphics", $"Shader Version: {glGetString(GL_SHADING_LANGUAGE_VERSION)}");
-			Log.Write("graphics", "Available extensions:");
+			GraphicsFailureDiagnostics.BeginError(message);
+			Log.Write("graphics", message);
+			writingGraphicsLog = true;
+			try
+			{
+				Log.Write("graphics", "");
+				Log.Write("graphics", "OpenGL Information:");
+				var vendor = glGetString(GL_VENDOR);
+				WriteGraphicsInformation($"Vendor: {vendor}");
+				if (vendor.Contains("Microsoft"))
+				{
+					var msg = "";
+					msg += "Note:  The default driver provided by Microsoft does not include full OpenGL support.\n";
+					msg += "Please install the latest drivers from your graphics card manufacturer's website.\n";
+					WriteGraphicsInformation(msg);
+				}
 
-			glGetIntegerv(GL_NUM_EXTENSIONS, out var extensionCount);
-			for (var i = 0; i < extensionCount; i++)
-				Log.Write("graphics", glGetStringi(GL_EXTENSIONS, (uint)i));
+				WriteGraphicsInformation($"Renderer: {glGetString(GL_RENDERER)}");
+				WriteGraphicsInformation($"GL Version: {glGetString(GL_VERSION)}");
+				WriteGraphicsInformation($"Shader Version: {glGetString(GL_SHADING_LANGUAGE_VERSION)}");
+				WriteGraphicsInformation($"Profile: {Profile}; features: {Features}");
+				WriteGraphicsInformation("Available extensions:");
+
+				glGetIntegerv(GL_NUM_EXTENSIONS, out var extensionCount);
+				for (var i = 0; i < extensionCount; i++)
+					WriteGraphicsInformation(glGetStringi(GL_EXTENSIONS, (uint)i));
+			}
+			catch (Exception e)
+			{
+				WriteGraphicsInformation($"[graphics information incomplete: {e.GetType().Name}]");
+			}
+			finally
+			{
+				writingGraphicsLog = false;
+			}
 		}
 
-		public static void CheckGLError()
+		static void WriteGraphicsInformation(string line)
+		{
+			GraphicsFailureDiagnostics.AppendInformation(line);
+			Log.Write("graphics", line);
+		}
+
+		public static void CheckGLError(bool optionalOperation = false)
 		{
 			#if IOS && !DEBUG
 			return;
 			#else
 
-			// Let the debug message handler log the errors instead.
-			if ((Features & GLFeatures.DebugMessagesCallback) == GLFeatures.DebugMessagesCallback)
-				return;
-
+			// Always check actual GL errors, even with KHR_debug enabled. Native
+			// callbacks only record evidence; exceptions stay on managed checkpoints.
+			var pending = pendingDebugError;
+			var undefinedBehavior = pendingUndefinedBehavior;
+			pendingDebugError = null;
+			pendingUndefinedBehavior = false;
 			var type = glGetError();
-			if (type == GL_NO_ERROR)
+			if (type == GL_NO_ERROR && pending == null)
 				return;
 
 			var errors = new List<int>();
-			do
+			for (var i = 0; type != GL_NO_ERROR && i < 32; i++)
 			{
 				errors.Add(type);
 				type = glGetError();
 			}
-			while (type != GL_NO_ERROR);
 
 			var stringErrors = string.Join(',', errors.Select(error => ErrorToText.TryGetValue(error, out var errorText) ? errorText : error.ToStringInvariant("X")));
-			WriteGraphicsLog($"GL Errors: {stringErrors}\n{new StackTrace()}");
+			WriteGraphicsLog($"GL Errors: {stringErrors}\n{pending}\n{new StackTrace()}");
 
-			const string exceptionMessage = "OpenGL Error: See graphics.log for details.";
+			var exceptionMessage = $"OpenGL error codes=[{stringErrors}], driver=[{pending}]";
 
 			if (errors.Contains(GL_OUT_OF_MEMORY))
 				throw new OutOfMemoryException(exceptionMessage);
+
+			// Only known rejected operations with a completely drained queue may be skipped.
+			if (optionalOperation && !undefinedBehavior && type == GL_NO_ERROR && errors.Count > 0 &&
+				errors.All(e => e == GL_INVALID_ENUM || e == GL_INVALID_VALUE || e == GL_INVALID_OPERATION))
+				throw new OptionalGraphicsOperationException(exceptionMessage);
 
 			throw new InvalidOperationException(exceptionMessage);
 			#endif
@@ -790,23 +842,32 @@ namespace OpenRA.Platforms.Default
 
 		static void DebugMessageHandler(int source, int type, uint id, int severity, int length, StringBuilder message, IntPtr userparam)
 		{
-			string error;
-
-			switch (severity)
+			// Never throw across the native driver callback, and never query GL
+			// recursively while the driver is notifying us.
+			try
 			{
-				case GL_DEBUG_SEVERITY_HIGH:
-					error = BuildErrorText(source, type, severity, message);
-					WriteGraphicsLog(error);
-					throw new InvalidOperationException("OpenGL Error: See graphics.log for details.");
-
-				case GL_DEBUG_SEVERITY_MEDIUM:
-					error = BuildErrorText(source, type, severity, message);
-					Console.WriteLine(error);
-					break;
+				if (writingGraphicsLog) return;
+				if (type == GL_DEBUG_TYPE_ERROR || type == GL_DEBUG_TYPE_UNDEFINED_BEHAVIOR)
+				{
+					pendingUndefinedBehavior |= type == GL_DEBUG_TYPE_UNDEFINED_BEHAVIOR;
+					if (pendingDebugError == null)
+					{
+						pendingDebugError = BuildErrorText(source, type, id, severity, message);
+						GraphicsFailureDiagnostics.BeginError(pendingDebugError);
+					}
+				}
+				else if (advisoryCount < 16)
+				{
+					advisoryCount++;
+					GraphicsFailureDiagnostics.AppendLog(BuildErrorText(source, type, id, severity, message, false));
+					if (advisoryCount == 16)
+						GraphicsFailureDiagnostics.AppendLog("Further GL advisory messages suppressed for this context.");
+				}
 			}
+			catch (Exception) { /* Diagnostics must not unwind into the native driver. */ }
 		}
 
-		static string BuildErrorText(int source, int type, int severity, StringBuilder message)
+		static string BuildErrorText(int source, int type, uint id, int severity, StringBuilder message, bool includeStack = true)
 		{
 			string sourceText;
 			string typeText;
@@ -815,9 +876,10 @@ namespace OpenRA.Platforms.Default
 			sourceText = DebugSourceToText.TryGetValue(source, out sourceText) ? sourceText : source.ToStringInvariant("X");
 			typeText = DebugTypeToText.TryGetValue(type, out typeText) ? typeText : type.ToStringInvariant("X");
 			severityText = DebugSeverityToText.TryGetValue(severity, out severityText) ? severityText : severity.ToStringInvariant("X");
-			var messageText = message.ToString();
+			var messageText = message.ToString(0, Math.Min(message.Length, 16384));
 
-			return $"{severityText} - GL Debug {sourceText} Output: {typeText} - {messageText}\n{new StackTrace()}";
+			return $"{severityText} - GL Debug {sourceText} Output: {typeText} - {messageText}\n" +
+				$"GL debug ID: {id} (0x{id:X}); source=0x{source:X}; type=0x{type:X}; severity=0x{severity:X}\n" + (includeStack ? new StackTrace().ToString() : string.Empty);
 		}
 	}
 }

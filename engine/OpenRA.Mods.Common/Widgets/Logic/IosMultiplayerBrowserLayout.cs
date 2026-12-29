@@ -46,11 +46,11 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			height = Math.Max(1, height);
 			Window = new WidgetBounds(0, 0, width, height);
 			var headerHeight = Math.Min(height, policy.HeaderHeight);
-			var modeWidth = Math.Min(3 * policy.MinimumTarget, Math.Max(0, (width - 2 * policy.Gap) / 3));
+			var modeWidth = Math.Max(0, (width - policy.Gap) / 2);
 			LocalMode = new WidgetBounds(0, 0, modeWidth, headerHeight);
-			OnlineMode = new WidgetBounds(LocalMode.Right + policy.Gap, 0, modeWidth, headerHeight);
-			var headerX = Math.Min(width, OnlineMode.Right + policy.Gap);
-			Header = new WidgetBounds(headerX, 0, Math.Max(0, width - headerX), headerHeight);
+			OnlineMode = new WidgetBounds(LocalMode.Right + policy.Gap, 0,
+				Math.Max(0, width - LocalMode.Right - policy.Gap), headerHeight);
+			Header = new WidgetBounds(0, 0, width, headerHeight);
 			var footerY = Math.Max(Header.Bottom + policy.Gap, height - policy.FooterHeight);
 			Footer = new WidgetBounds(0, footerY, width, Math.Max(0, height - footerY));
 
@@ -100,6 +100,22 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			return new IosMultiplayerBrowserLayout(width, height, policy, fullScreen);
 		}
 
+		public static void ApplyVisibleFooter(Widget panel, WidgetBounds footer, IosMenuLayoutPolicy policy)
+		{
+			var definitions = new[]
+			{
+				("FILTERS_DROPDOWNBUTTON", 2), ("ROOM_CODE_INPUT", 3), ("ROOM_CODE_BUTTON", 3),
+				("RELOAD_BUTTON", 1), ("PLAYER_COUNT", 2), ("DIRECTCONNECT_BUTTON", 2),
+				("CREATE_BUTTON", 2), ("BACK_BUTTON", 2)
+			};
+			var visible = definitions.Select(d => (Widget: panel.GetOrNull(d.Item1), Weight: d.Item2))
+				.Where(d => d.Widget != null && d.Widget.IsVisible()).ToArray();
+			var cells = WeightedCells(footer.Width, footer.Height, policy.Gap, visible.Select(d => d.Weight).ToArray());
+			for (var i = 0; i < visible.Length; i++)
+				visible[i].Widget.Bounds = new WidgetBounds(footer.X + cells[i].X, footer.Y,
+					cells[i].Width, cells[i].Height);
+		}
+
 		static WidgetBounds Inset(WidgetBounds bounds, int amount)
 		{
 			return new WidgetBounds(bounds.X + amount, bounds.Y + amount,
@@ -130,7 +146,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		{
 			var maximumIconSize = Math.Max(1,
 				(titleColumn.Width - 2 * policy.Gap - 1) / 2);
-			var iconSize = Math.Min(policy.MinimumReadableTextHeight,
+			var iconSize = Math.Min(18,
 				Math.Min(titleColumn.Height, maximumIconSize));
 			var iconY = titleColumn.Y + Math.Max(0, (titleColumn.Height - iconSize) / 2);
 			var password = new WidgetBounds(
@@ -155,7 +171,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		}
 
 		public static void ApplyServerRow(
-			Widget row, WidgetBounds[] columns, int height, IosMenuLayoutPolicy policy)
+			Widget row, WidgetBounds[] columns, int height, IosMenuLayoutPolicy policy, bool tactical = false)
 		{
 			if (row == null || columns == null || columns.Length < 4)
 				return;
@@ -176,14 +192,17 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 			foreach (var (id, index) in new[]
 			{
-				("NAME", 0), ("TITLE", 0), ("PLAYERS", 1), ("LOCATION", 2), ("STATUS", 3)
+				("NAME", 0), ("TITLE", 0), ("PLAYERS", 1), ("LOCATION", 2), ("STATUS", tactical ? 4 : 3), ("LATENCY", tactical ? 3 : 4)
 			})
 			{
 				var child = row.Children.FirstOrDefault(candidate => candidate.Id == id);
-				if (child == null)
+				if (child == null || index >= columns.Length)
 					continue;
 
-				child.Bounds = new WidgetBounds(columns[index].X, 0, columns[index].Width, height);
+				// Keep adjacent map, latency and status text visually separate.
+				var columnPadding = Math.Min(SovietOnlineLayout.Enabled ? 4 : policy.Gap, columns[index].Width / 4);
+				child.Bounds = new WidgetBounds(columns[index].X + columnPadding, 0,
+					Math.Max(1, columns[index].Width - 2 * columnPadding), height);
 				if (child is LabelWidget label)
 				{
 					label.Font = IosMenuLayoutPolicy.TouchFont(label.Font, false, false);
@@ -195,16 +214,47 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 			var titleParts = ServerTitleAndIconBounds(
 				new WidgetBounds(columns[0].X, 0, columns[0].Width, height), policy);
-			SetDirectBounds(row, "TITLE", titleParts[0]);
+			// Hidden lock/authentication icons must not consume the server name.
+			var titleBounds = titleParts[0];
+			var visibleIcons = new[] { "REQUIRES_AUTHENTICATION", "PASSWORD_PROTECTED" }
+				.Select(id => row.Children.FirstOrDefault(child => child.Id == id))
+				.Count(icon => icon != null && icon.IsVisible());
+			if (visibleIcons == 0)
+				titleBounds.Width = columns[0].Width;
+			if (SovietOnlineLayout.Enabled)
+			{
+				if (visibleIcons == 1)
+				{
+					// A single lock or account icon occupies the trailing slot.
+					titleParts[1] = titleParts[2];
+					titleBounds.Width = Math.Max(1, titleParts[2].Left - policy.Gap - titleBounds.X);
+				}
+
+				var inset = Math.Min(10, titleBounds.Width / 4);
+				titleBounds.X += inset;
+				titleBounds.Width -= inset;
+			}
+
+			SetDirectBounds(row, "TITLE", titleBounds);
 			SetDirectBounds(row, "REQUIRES_AUTHENTICATION", titleParts[1]);
 			SetDirectBounds(row, "PASSWORD_PROTECTED", titleParts[2]);
+			var badge = row.GetOrNull<RoomInputModeBadgeWidget>("ROOM_INPUT_MODE");
+			var title = row.GetOrNull<LabelWidget>("TITLE");
+			if (badge != null && title != null)
+				badge.PlaceBeforeTitle(title);
+
 		}
 
-		public static WidgetBounds[] ServerColumnBounds(int width, int minimumTarget)
+		public static WidgetBounds[] ServerColumnBounds(int width, int minimumTarget, bool soviet = false)
 		{
-			var weights = new[] { 5, 2, 2, 2 };
+			// Wide tables can spend more space on room names. On compact screens
+			// reserve room for compatibility, status and the latency unit.
+			var weights = !soviet ? new[] { 46, 13, 15, 14, 12 } :
+				width < 660 ? new[] { 27, 14, 24, 20, 15 } :
+				width < 820 ? new[] { 37, 12, 21, 17, 13 } :
+				new[] { 40, 12, 20, 15, 13 };
 			var minimum = Math.Min(minimumTarget, width / weights.Length);
-			var extra = Math.Max(0, width - minimum * weights.Length);
+			var available = Math.Max(0, width);
 			var columns = new WidgetBounds[weights.Length];
 			var x = 0;
 			var cumulativeWeight = 0;
@@ -212,7 +262,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			{
 				cumulativeWeight += weights[i];
 				var right = i == weights.Length - 1 ? width :
-					(i + 1) * minimum + extra * cumulativeWeight / 11;
+					Math.Clamp(available * cumulativeWeight / 100,
+						x + minimum, width - minimum * (weights.Length - i - 1));
 				columns[i] = new WidgetBounds(x, 0, Math.Max(0, right - x), minimumTarget);
 				x = right;
 			}

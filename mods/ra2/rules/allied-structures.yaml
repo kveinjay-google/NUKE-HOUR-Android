@@ -89,6 +89,8 @@ gacnst:
 gapowr:
 	Inherits: ^BaseBuilding
 	Inherits@DISK: ^DiskDrainable
+	DiskDrainTarget:
+		Mode: Power
 	Inherits@shape: ^2x2Shape
 	Buildable:
 		Queue: Building
@@ -173,15 +175,19 @@ gapile:
 	Exit@0_n1:
 		SpawnOffset: 170,-810,0
 		ExitCell: 0, -1
+		EgressDirection: 0,-1
 	Exit@0_2:
 		SpawnOffset: -900,220,0
 		ExitCell: 0, 2
+		EgressDirection: 0,1
 	Exit@2_n1:
 		SpawnOffset: 900,-220,0
 		ExitCell: 2, -1
+		EgressDirection: 0,-1
 	Exit@2_2:
 		SpawnOffset: -170,810,0
 		ExitCell: 2, 2
+		EgressDirection: 0,1
 	Production:
 		Produces: Infantry
 		RequiresCondition: !build-incomplete
@@ -349,6 +355,7 @@ gaairc:
 		Facing: 896
 	Production:
 		Produces: Aircraft
+		RequiresCondition: !build-incomplete
 	ProductionBar:
 		ProductionType: Aircraft
 	PrimaryBuilding:
@@ -386,7 +393,7 @@ amradr:
 		ChargeInterval: 9000
 		Name: actor-amradr.paratrooperspower-paratroopers-name
 		Description: actor-amradr.paratrooperspower-paratroopers-description
-		DropItems: e1,e1,e1,e1,e1,e1,e1,e1
+		DropItems: e1,e1,e1,e1,e1,e1,e1,e1,e1,e1,e1,e1,e1
 		QuantizedFacings: 8
 		UnitType: pdplane
 		CameraActor: camera
@@ -411,7 +418,7 @@ gaweap:
 		Factions: germany
 	ProvidesPrerequisite@default:
 	Building:
-		Footprint: xxxx= xxxx= xxxx=
+		Footprint: xxxx= xxxx+ xxxx=
 		Dimensions: 5,3
 	Health:
 		HP: 1000
@@ -420,7 +427,7 @@ gaweap:
 	RevealsShroud:
 		Range: 4c0
 	RallyPoint:
-		Path: 5,1
+		Path: 7,1
 		Palette: mouse
 		IsPlayerPalette: false
 		Notification: NewRallyPointEstablished
@@ -429,6 +436,7 @@ gaweap:
 	Exit@1:
 		SpawnOffset: -384,-384,0
 		ExitCell: 4,1
+		EgressDirection: 1,0
 	Production:
 		Produces: Vehicle
 		RequiresCondition: !build-incomplete
@@ -718,6 +726,7 @@ garobo:
 		Actors: e1, e1
 
 gatech:
+	Inherits@force-shield: ^ForceShieldSource
 	Inherits: ^BaseBuilding
 	Inherits@shape: ^3x2Shape
 	Buildable:
@@ -773,6 +782,8 @@ gawall:
 gapill:
 	Inherits: ^SupportBuilding
 	Inherits@AUTOTARGET: ^AutoTargetGround
+	# Defensive/support structures require a base but must not extend it.
+	-GivesBuildableArea:
 	Buildable:
 		Queue: Support
 		BuildPaletteOrder: 20
@@ -813,8 +824,11 @@ gapill:
 		Adjacent: 5
 
 nasam:
+	Inherits@DISK: ^DiskDrainable
 	Inherits: ^VoxelLighting
 	Inherits@AUTOTARGET: ^AutoTargetAir
+	# Defensive/support structures require a base but must not extend it.
+	-GivesBuildableArea:
 	Buildable:
 		Queue: Support
 		BuildPaletteOrder: 30
@@ -840,11 +854,16 @@ nasam:
 		InitialFacing: 896
 		Offset: 550,0,0
 	AttackTurreted:
+		RescanWhileAttacking: true
 		Voice: Attack
 		PauseOnCondition: lowpower
 		RequiresCondition: !build-incomplete
 	Armament:
 		Weapon: RedEye2
+		LocalOffset: 500,200,900, 500,-200,900
+	Armament@INTERCEPTOR:
+		Name: secondary
+		Weapon: RedEye2Interceptor
 		LocalOffset: 500,200,900, 500,-200,900
 	BodyOrientation:
 		QuantizedFacings: 16
@@ -860,6 +879,11 @@ nasam:
 		MinimumScanTimeInterval: 1
 		MaximumScanTimeInterval: 3
 		InitialStance: AttackAnything
+		ScanOnIdle: false
+	AutoTargetPriority@MISSILE:
+		ValidTargets: Missile
+		InvalidTargets: NoAutoTarget
+		Priority: 2
 	Power:
 		Amount: -50
 	GrantConditionOnPowerState@LOWPOWER:
@@ -869,9 +893,12 @@ nasam:
 		Adjacent: 5
 
 gtgcan:
+	Inherits@DISK: ^DiskDrainable
 	Inherits: ^VoxelLighting
 	Inherits@shape: ^2x2Shape
 	Inherits@AUTOTARGET: ^AutoTargetGround
+	# Defensive/support structures require a base but must not extend it.
+	-GivesBuildableArea:
 	Buildable:
 		Queue: Support
 		BuildPaletteOrder: 50
@@ -963,6 +990,8 @@ gaorep:
 gaspysat:
 	Inherits: ^BaseBuilding
 	Inherits@shape: ^2x2Shape
+	# Defensive/support structures require a base but must not extend it.
+	-GivesBuildableArea:
 	Buildable:
 		Queue: Support
 		BuildPaletteOrder: 70
@@ -1003,6 +1032,8 @@ gaspysat:
 
 gagap:
 	Inherits: ^SupportBuilding
+	# Defensive/support structures require a base but must not extend it.
+	-GivesBuildableArea:
 	Valued:
 		Cost: 1000
 	Tooltip:
@@ -1036,10 +1067,12 @@ gagap:
 gaweat:
 	Inherits: ^BaseBuilding
 	Inherits@shape: ^3x3Shape
+	# Defensive/support structures require a base but must not extend it.
+	-GivesBuildableArea:
 	Buildable:
 		Queue: Support
 		BuildPaletteOrder: 90
-		Prerequisites: gatech, ~structures.allies, ~techlevel.unrestricted
+		Prerequisites: gatech, ~structures.allies, ~techlevel.unrestricted, ~!superweapon-ban.weather
 		BuildLimit: 1
 		Description: actor-gaweat.description
 	IsometricSelectable:
@@ -1074,6 +1107,7 @@ gaweat:
 		OrderName: WeatherControlDevice
 		ChargeInterval: 15000
 		Icon: lightningstorm
+		IconLabel: support-power-icon-lightning
 		Name: actor-gaweat.weathercontrolsupportpower-lightningstorm-name
 		Description: actor-gaweat.weathercontrolsupportpower-lightningstorm-description
 		InsufficientPowerSpeechNotification: WeathercontrolDeviceOffline
@@ -1089,19 +1123,45 @@ gaweat:
 		PauseOnCondition: lowpower
 		Cursor: weatherstorm
 		PaletteEffectType: LightningStorm
-	SupportPowerChargeBar:
 	WithSupportPowerChargedOverlay:
 	SpawnSurvivors:
 		DeathTypes: ExplosionDeath, BulletDeath
 		Actors: e1, e1, e1, e1, e1
 
+^ChronospherePower:
+	ChronoshiftPower@chronoshift:
+		OrderName: Chronoshift
+		Icon: chrono
+		IconLabel: support-power-icon-chrono
+		ChargeInterval: 7500
+		Name: actor-gacsph.chronoshiftpower-chronoshift-name
+		Description: actor-gacsph.chronoshiftpower-chronoshift-description
+		# Those sounds don't work: OpenRA/OpenRA#10540
+		# They also want to be played successive
+		#SelectTargetSound: schrlo1.wav, schrlo2a.wav schrlo2b.wav, schrlo2c.wav, schrlo3.wav
+		EndChargeSound: schropen.wav
+		EndChargeSpeechNotification: ChronosphereReady
+		DisplayTimerRelationships: Ally, Neutral, Enemy
+		DisplayRadarPing: True
+		KillCargo: False
+		SelectionCursor: chronosphere
+		TargetCursor: chronosphere
+		TargetOverlayPalette: effect75alpha
+		TargetAnimationImage: chrono
+		TargetAnimationSequence: warpout
+		Dimensions: 3, 3
+		Footprint: xxx xxx xxx
+
 gacsph:
+	Inherits@CHRONOSPHERE: ^ChronospherePower
 	Inherits: ^BaseBuilding
 	Inherits@shape: ^4x3Shape
+	# Defensive/support structures require a base but must not extend it.
+	-GivesBuildableArea:
 	Buildable:
 		Queue: Support
 		BuildPaletteOrder: 80
-		Prerequisites: gatech, ~structures.allies, ~techlevel.unrestricted
+		Prerequisites: gatech, ~structures.allies, ~techlevel.unrestricted, ~!superweapon-ban.chrono
 		Description: actor-gacsph.description
 		BuildLimit: 1
 	IsometricSelectable:
@@ -1137,32 +1197,13 @@ gacsph:
 		TargetTypes: Ground, C4, DetonateAttack, Structure, SpyInfiltrate
 	WithSupportPowerChargedOverlay:
 	ChronoshiftPower@chronoshift:
-		OrderName: Chronoshift
-		Icon: chrono
-		ChargeInterval: 7500
-		Name: actor-gacsph.chronoshiftpower-chronoshift-name
-		Description: actor-gacsph.chronoshiftpower-chronoshift-description
-		# Those sounds don't work: OpenRA/OpenRA#10540
-		# They also want to be played successive
-		#SelectTargetSound: schrlo1.wav, schrlo2a.wav schrlo2b.wav, schrlo2c.wav, schrlo3.wav
-		EndChargeSound: schropen.wav
-		EndChargeSpeechNotification: ChronosphereReady
-		DisplayTimerRelationships: Ally, Neutral, Enemy
-		DisplayRadarPing: True
-		KillCargo: False
-		SelectionCursor: chronosphere
-		TargetCursor: chronosphere
-		TargetOverlayPalette: effect75alpha
-		TargetAnimationImage: chrono
-		TargetAnimationSequence: warpout
 		PauseOnCondition: lowpower
-		Dimensions: 3, 3
-		Footprint: xxx xxx xxx
 	SpawnSurvivors:
 		DeathTypes: ExplosionDeath, BulletDeath
 		Actors: e1, e1, e1, e1, e1
 
 atesla:
+	Inherits@DISK: ^DiskDrainable
 	Inherits: ^SupportBuilding
 	Inherits@AUTOTARGET: ^AutoTargetGround
 	-GivesBuildableArea:
@@ -1264,3 +1305,16 @@ repairpad:
 	Interactable:
 	Tooltip:
 		Name: actor-repairpad-name
+
+script-chronowarp:
+	AlwaysVisible:
+	Inherits: ^ChronospherePower
+	ChronoshiftPower@chronoshift:
+		OrderName: ChronoWarp
+		Name: script-chronowarp-name
+		SourcePower: Chronoshift
+		ChargeInterval: 1500
+		DisplayTimerRelationships: None
+		DisplayRadarPing: False
+		EndChargeSound:
+		EndChargeSpeechNotification:

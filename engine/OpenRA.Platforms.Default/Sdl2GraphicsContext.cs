@@ -16,10 +16,11 @@ using SDL2;
 
 namespace OpenRA.Platforms.Default
 {
-	sealed class Sdl2GraphicsContext : ThreadAffine, IGraphicsContext
+	sealed class Sdl2GraphicsContext : ThreadAffine, IGraphicsContext, IScreenFrameBufferFactory
 	{
 		readonly Sdl2PlatformWindow window;
 		IntPtr context;
+		AndroidDrawState drawState;
 
 		public string GLVersion => OpenGL.Version;
 
@@ -42,6 +43,8 @@ namespace OpenRA.Platforms.Default
 				throw new InvalidOperationException($"Can not bind OpenGL context. (Error: {SDL.SDL_GetError()})");
 
 			OpenGL.Initialize();
+			if (Platform.IsAndroid && OpenGL.Profile == GLProfile.Embedded)
+				drawState = new AndroidDrawState();
 			OpenGL.CheckGLError();
 			OpenGL.glGenVertexArrays(1, out var vao);
 			OpenGL.CheckGLError();
@@ -80,19 +83,27 @@ namespace OpenRA.Platforms.Default
 		public ITexture CreateTexture()
 		{
 			VerifyThreadAffinity();
-			return new Texture();
+			return new Texture(drawState);
 		}
 
 		public IFrameBuffer CreateFrameBuffer(Size s)
 		{
 			VerifyThreadAffinity();
-			return new FrameBuffer(s, new Texture(), Color.FromArgb(0));
+			return new FrameBuffer(s, new Texture(drawState), Color.FromArgb(0));
+		}
+
+		public IFrameBuffer CreateScreenFrameBuffer(Size s, Color clearColor)
+		{
+			VerifyThreadAffinity();
+			// The final Android UI composite never depth-tests. World, model and
+			// post-process framebuffers keep their depth attachments.
+			return new FrameBuffer(s, new Texture(drawState), clearColor, withDepth: drawState == null);
 		}
 
 		public IFrameBuffer CreateFrameBuffer(Size s, Color clearColor)
 		{
 			VerifyThreadAffinity();
-			return new FrameBuffer(s, new Texture(), clearColor);
+			return new FrameBuffer(s, new Texture(drawState), clearColor);
 		}
 
 		public IFrameBuffer CreateFrameBuffer(Size s, ITextureInternal texture, Color clearColor)
@@ -104,7 +115,7 @@ namespace OpenRA.Platforms.Default
 		public IShader CreateShader(IShaderBindings bindings)
 		{
 			VerifyThreadAffinity();
-			return new Shader(bindings);
+			return new Shader(bindings, drawState);
 		}
 
 		public void EnableScissor(int x, int y, int width, int height)
@@ -123,10 +134,11 @@ namespace OpenRA.Platforms.Default
 
 			if (windowSize != surfaceSize)
 			{
-				x = (int)Math.Round(windowScale * x);
-				y = (int)Math.Round(windowScale * y);
-				width = (int)Math.Round(windowScale * width);
-				height = (int)Math.Round(windowScale * height);
+				var scaled = ScissorBounds.Scale(x, y, width, height, windowScale);
+				x = scaled.X;
+				y = scaled.Y;
+				width = scaled.Width;
+				height = scaled.Height;
 			}
 
 			OpenGL.glScissor(x, y, width, height);
@@ -177,11 +189,14 @@ namespace OpenRA.Platforms.Default
 			OpenGL.CheckGLError();
 		}
 
+		internal void EndDrawState() => drawState?.EndFrame();
+
 		Size lastAndroidSurfaceSize;
 
 		public void Clear()
 		{
 			VerifyThreadAffinity();
+			drawState?.BeginFrame();
 			// EGL surface resize does not update GL_VIEWPORT. Set it on the
 			// render thread before offscreen buffers capture the default viewport.
 			if (Platform.IsAndroid && lastAndroidSurfaceSize != window.SurfaceSize)
@@ -302,6 +317,7 @@ namespace OpenRA.Platforms.Default
 		{
 			if (context != IntPtr.Zero)
 			{
+				EndDrawState();
 				#if !IOS
 				SDL.SDL_GL_DeleteContext(context);
 				#endif

@@ -81,12 +81,14 @@ namespace OpenRA
 	/// <summary>Describes what is to be loaded in order to run a mod.</summary>
 	public sealed class Manifest : IDisposable
 	{
+		public const string ClassicYuriStorageVersion = "nukehour-classic-v1";
+		public readonly bool IsClassicYuri;
 		public readonly string Id;
 		public readonly IReadOnlyPackage Package;
 		public readonly ModMetadata Metadata;
 		public readonly string[]
 			Rules, ServerTraits,
-			Sequences, ModelSequences, Cursors, Chrome, ChromeLayout,
+			Sequences, OptionalSequences, ModelSequences, Cursors, Chrome, ChromeLayout,
 			Weapons, Voices, Notifications, Music, FluentMessages, TileSets,
 			ChromeMetrics, MapCompatibility, Missions, Hotkeys;
 
@@ -110,7 +112,7 @@ namespace OpenRA
 		readonly string[] reservedModuleNames =
 		{
 			"Include", "Metadata", "FileSystem", "MapFolders", "Rules",
-			"Sequences", "ModelSequences", "Cursors", "Chrome", "Assemblies", "ChromeLayout", "Weapons",
+			"Sequences", "OptionalSequences", "ModelSequences", "Cursors", "Chrome", "Assemblies", "ChromeLayout", "Weapons",
 			"Voices", "Notifications", "Music", "FluentMessages", "TileSets", "ChromeMetrics", "Missions", "Hotkeys",
 			"ServerTraits", "LoadScreen", "DefaultOrderGenerator", "SupportsMapsFrom", "SoundFormats", "SpriteFormats", "VideoFormats",
 			"RequiresMods", "PackageFormats", "AllowUnusedFluentMessagesInExternalPackages", "FontSheetSize", "CursorSheetSize"
@@ -146,6 +148,12 @@ namespace OpenRA
 			// Merge inherited overrides
 			yaml = new MiniYaml(null, MiniYaml.Merge(new[] { nodes })).ToDictionary();
 
+			// Both InstalledMods and the per-session ModData copy read the package.
+			// Project the same content before resolving rules, AI, art or network identity.
+			IsClassicYuri = modId == "ra2" && Game.UseClassicYuri;
+			if (IsClassicYuri)
+				ApplyClassicYuri();
+
 			Metadata = FieldLoader.Load<ModMetadata>(yaml["Metadata"]);
 
 			// TODO: Use fieldloader
@@ -156,6 +164,7 @@ namespace OpenRA
 
 			Rules = YamlList(yaml, "Rules");
 			Sequences = YamlList(yaml, "Sequences");
+			OptionalSequences = YamlList(yaml, "OptionalSequences");
 			ModelSequences = YamlList(yaml, "ModelSequences");
 			Cursors = YamlList(yaml, "Cursors");
 			Chrome = YamlList(yaml, "Chrome");
@@ -210,6 +219,47 @@ namespace OpenRA
 
 			if (yaml.TryGetValue("CursorSheetSize", out entry))
 				CursorSheetSize = FieldLoader.GetValue<int>("CursorSheetSize", entry.Value);
+		}
+
+		static bool IsNukeHourExpansion(string path)
+		{
+			if (!path.StartsWith("ra2|", StringComparison.Ordinal))
+				return false;
+
+			var relative = path.Substring(4);
+			if (relative.StartsWith("bits/eastasia-pack/", StringComparison.Ordinal) ||
+				relative.StartsWith("bits/longmen/", StringComparison.Ordinal))
+				return true;
+
+			var name = Path.GetFileName(relative);
+			return name.StartsWith("frontier-", StringComparison.Ordinal) ||
+				name.StartsWith("japan-expansion", StringComparison.Ordinal) ||
+				name.StartsWith("jp-", StringComparison.Ordinal) ||
+				name is "eastasia-production.yaml" or "faction-balance.yaml" or "frontiers.yaml" or "frontiers.ftl" or "eastasia.ftl";
+		}
+
+		void ApplyClassicYuri()
+		{
+			if (Package is Mods.ModProfileManifestPackage)
+				throw new InvalidDataException("External profiles require NukeHour MOD.");
+
+			foreach (var key in new[] { "Rules", "Sequences", "OptionalSequences", "ModelSequences", "Weapons",
+				"Chrome", "ChromeMetrics", "Voices", "FluentMessages" })
+				if (yaml.TryGetValue(key, out var section))
+					yaml[key] = section.WithNodes(section.Nodes.Where(n => !IsNukeHourExpansion(n.Key)));
+
+			// Keep shared maps and imported MIX files in place. Save packages may
+			// also include a private map installed under the classic storage key.
+			var folders = yaml["MapFolders"];
+			var classicMaps = "~^SupportDir|maps/ra2/" + ClassicYuriStorageVersion;
+			if (!folders.Nodes.Any(n => n.Key == classicMaps))
+				yaml["MapFolders"] = folders.WithNodesAppended(new[] { new MiniYamlNode(classicMaps, "User") });
+
+			var metadata = yaml["Metadata"];
+			var original = FieldLoader.Load<ModMetadata>(metadata);
+			yaml["Metadata"] = metadata.WithNodes(metadata.Nodes.Where(n => n.Key != "Version" && n.Key != "Compatibility")
+				.Append(new MiniYamlNode("Version", ClassicYuriStorageVersion))
+				.Append(new MiniYamlNode("Compatibility", original.CompatibilityOrVersion + "-classic-yuri-v1")));
 		}
 
 		public void LoadCustomData(ObjectCreator oc)

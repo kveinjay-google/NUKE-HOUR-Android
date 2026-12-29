@@ -39,7 +39,7 @@ namespace OpenRA.Traits
 		public override object Create(ActorInitializer init) { return new ScreenMap(init.World, this); }
 	}
 
-	public class ScreenMap : IWorldLoaded
+	public class ScreenMap : IWorldLoaded, IGameSaveSnapshotPresentation
 	{
 		static readonly IEnumerable<FrozenActor> NoFrozenActors = Array.Empty<FrozenActor>();
 		readonly Func<FrozenActor, bool> frozenActorIsValid = fa => fa.IsValid;
@@ -82,6 +82,9 @@ namespace OpenRA.Traits
 		}
 
 		public void WorldLoaded(World w, WorldRenderer wr) { worldRenderer = wr; }
+
+		GameSaveSnapshotPresentationStage IGameSaveSnapshotPresentation.SnapshotPresentationStage => GameSaveSnapshotPresentationStage.RendererBindings;
+		void IGameSaveSnapshotPresentation.RestoreSnapshotPresentation(World world, WorldRenderer renderer) { worldRenderer = renderer; }
 
 		public void AddOrUpdate(Player viewer, FrozenActor fa)
 		{
@@ -236,7 +239,7 @@ namespace OpenRA.Traits
 				else
 					partitionedMouseActors.Remove(a);
 
-				var screenBounds = a.ScreenBounds(worldRenderer).Union();
+				var screenBounds = a.ScreenBoundsUnion(worldRenderer);
 				if (!screenBounds.Size.IsEmpty)
 				{
 					if (partitionedRenderableActors.Contains(a))

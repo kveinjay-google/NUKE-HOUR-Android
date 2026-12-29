@@ -10,6 +10,7 @@
 #endregion
 
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -25,6 +26,8 @@ namespace OpenRA.Widgets
 		public const int Timestep = 40;
 
 		public static Widget Root = new ContainerWidget();
+
+		public static readonly MouseEdgeScrollState MouseEdgeScroll = new();
 
 		public static TickTime LastTickTime = new(() => Timestep, Game.RunTime);
 
@@ -50,7 +53,9 @@ namespace OpenRA.Widgets
 
 		static readonly Mediator Mediator = new();
 
-		public static void CloseWindow()
+		public static void CloseWindow() => CloseWindow(true);
+
+		static void CloseWindow(bool playSound)
 		{
 			if (WindowList.Count > 0)
 			{
@@ -59,6 +64,8 @@ namespace OpenRA.Widgets
 				if (hidden.LogicObjects != null)
 					foreach (var l in hidden.LogicObjects)
 						l.BecameHidden();
+				if (playSound)
+					PlayMenuSound(MenuSoundForWindow(hidden.Id, true));
 			}
 
 			if (WindowList.Count > 0)
@@ -79,11 +86,35 @@ namespace OpenRA.Widgets
 
 		public static Widget OpenWindow(string id, WidgetArgs args)
 		{
+			var fromStartMenu = CurrentWindow()?.Id == "MAINMENU";
 			var window = Game.ModData.WidgetLoader.LoadWidget(args, Root, id);
 			if (WindowList.Count > 0)
 				Root.HideChild(WindowList.Peek());
 			WindowList.Push(window);
+			PlayMenuSound(MenuSoundForWindow(window.Id, false), completePair: fromStartMenu);
 			return window;
+		}
+
+		internal static string MenuSoundForWindow(string id, bool closing)
+		{
+			if (id == null || !ChromeMetrics.TryGet<string[]>("MenuTransitionWindows", out var windows) || !windows.Contains(id))
+				return null;
+			return ChromeMetrics.TryGet<string>(closing ? "MenuCloseSound" : "MenuOpenSound", out var sound) ? sound : null;
+		}
+
+		internal static string MenuSoundFollowUp(string notification) =>
+			notification == "MenuOpen" || notification == "MenuClose" ? "MenuClose" : null;
+
+		public static bool PlayMenuSound(string notification, bool completePair = false)
+		{
+			if (string.IsNullOrEmpty(notification) || Game.Sound == null || Game.ModData == null)
+				return false;
+			var rules = Game.ModData.DefaultRules;
+			if (rules.Notifications == null || !rules.Notifications.TryGetValue("sounds", out var sounds) ||
+				!sounds.Notifications.ContainsKey(notification))
+				return false;
+			var selected = completePair ? MenuSoundFollowUp(notification) ?? notification : notification;
+			return Game.Sound.PlayNotification(rules, null, "Sounds", selected, null);
 		}
 
 		public static Widget CurrentWindow()
@@ -110,8 +141,11 @@ namespace OpenRA.Widgets
 
 		public static void Draw() { Root.DrawOuter(); }
 
-		public static bool HandleInput(MouseInput mi)
+		public static bool HandleInput(MouseInput mi, bool synthetic = false)
 		{
+			if (!synthetic)
+				MouseEdgeScroll.Update(mi);
+
 			if (mi.Event == MouseInputEvent.Cancel)
 			{
 				var focused = MouseFocusWidget;
@@ -175,17 +209,18 @@ namespace OpenRA.Widgets
 
 		public static void ResetAll()
 		{
+			MouseEdgeScroll.Reset();
 			Root.RemoveChildren();
 
 			while (WindowList.Count > 0)
-				CloseWindow();
+				CloseWindow(false);
 		}
 
 		public static void ResetTooltips()
 		{
 			// Issue a no-op mouse move to force any tooltips to be recalculated
 			HandleInput(new MouseInput(MouseInputEvent.Move, MouseButton.None,
-				Viewport.LastMousePos, int2.Zero, Modifiers.None, 0));
+				Viewport.LastMousePos, int2.Zero, Modifiers.None, 0), synthetic: true);
 		}
 
 		public static void Subscribe<T>(T instance)
@@ -412,7 +447,6 @@ namespace OpenRA.Widgets
 			}
 		}
 
-
 		public virtual bool EventBoundsContains(int2 location)
 		{
 			// PERF: Avoid LINQ.
@@ -633,8 +667,24 @@ namespace OpenRA.Widgets
 			if (IsVisible())
 			{
 				Tick();
-				foreach (var child in Children)
-					child.TickOuter();
+				// A child tick can close or replace a window. Tick the original children
+				// that are still attached, and let newly attached children wait one tick.
+				var count = Children.Count;
+				if (count > 0)
+				{
+					var children = ArrayPool<Widget>.Shared.Rent(count);
+					try
+					{
+						Children.CopyTo(children);
+						for (var i = 0; i < count; i++)
+							if (Children.Contains(children[i]))
+								children[i].TickOuter();
+					}
+					finally
+					{
+						ArrayPool<Widget>.Shared.Return(children, clearArray: true);
+					}
+				}
 
 				if (LogicObjects != null)
 					foreach (var l in LogicObjects)

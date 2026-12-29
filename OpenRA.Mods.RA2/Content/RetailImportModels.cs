@@ -29,7 +29,9 @@ namespace OpenRA.Mods.RA2.Content
 		Incomplete,
 		RedAlert2,
 		CombinedCollection,
-		SteamComplete,
+		SteamComplete, // Legacy value retained; publisher cannot be inferred from archives.
+		CompleteCollection,
+		YuriExpansion,
 	}
 
 	public sealed class RetailContentFileStatus
@@ -108,6 +110,35 @@ namespace OpenRA.Mods.RA2.Content
 		IoFailure,
 	}
 
+	public enum RetailImportFileState
+	{
+		Imported,
+		Skipped,
+		Validated,
+		Failed,
+	}
+
+	public sealed class RetailImportFileResult
+	{
+		public string FileName { get; }
+		public string SourcePath { get; }
+		public RetailImportFileState State { get; }
+		public string Message { get; }
+		public long Bytes { get; }
+		public string Sha256 { get; }
+
+		public RetailImportFileResult(string fileName, string sourcePath, RetailImportFileState state,
+			string message, long bytes = 0, string sha256 = null)
+		{
+			FileName = fileName ?? throw new ArgumentNullException(nameof(fileName));
+			SourcePath = sourcePath ?? string.Empty;
+			State = state;
+			Message = message ?? string.Empty;
+			Bytes = bytes;
+			Sha256 = sha256 ?? string.Empty;
+		}
+	}
+
 	public sealed class RetailImportRequest
 	{
 		public IReadOnlyList<string> SourceFiles { get; }
@@ -132,20 +163,26 @@ namespace OpenRA.Mods.RA2.Content
 		public string Message { get; }
 		public RetailContentStatus Status { get; }
 		public IReadOnlyDictionary<string, string> Hashes { get; }
+		public GameProfile Profile { get; }
+		public IReadOnlyList<RetailImportFileResult> Files { get; }
 
 		public RetailImportResult(
 			bool published,
 			RetailImportError error,
 			string message,
 			RetailContentStatus status,
-			IDictionary<string, string> hashes)
+			IDictionary<string, string> hashes,
+			GameProfile profile = null,
+			IEnumerable<RetailImportFileResult> files = null)
 		{
+			Profile = profile;
 			Published = published;
 			Error = error;
 			Message = message ?? string.Empty;
 			Status = status;
 			Hashes = new ReadOnlyDictionary<string, string>(
 				new Dictionary<string, string>(hashes ?? new Dictionary<string, string>(), StringComparer.OrdinalIgnoreCase));
+			Files = Array.AsReadOnly((files ?? Array.Empty<RetailImportFileResult>()).ToArray());
 		}
 	}
 }

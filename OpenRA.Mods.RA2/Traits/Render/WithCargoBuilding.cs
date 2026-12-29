@@ -93,6 +93,11 @@ namespace OpenRA.Mods.RA2.Traits
 					.ToArray();
 			}
 
+			// Lazy previews change the render bounds after the entry notification.
+			// Refresh the spatial index once their real dimensions are available.
+			if (missing.Count != 0)
+				self.World.ScreenMap.AddOrUpdate(self);
+
 			var i = 0;
 			foreach (var actorPreviews in previews.Values)
 			{

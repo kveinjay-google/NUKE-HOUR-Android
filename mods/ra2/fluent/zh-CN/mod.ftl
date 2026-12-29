@@ -1,6 +1,6 @@
 ## Metadata
 mod-title = NUKE HOUR
-mod-windowtitle = NUKE HOUR
+mod-windowtitle = Nuke Hour
 
 checkbox-touch-production-cancel = 用“取消”替换建造栏箭头
 label-touch-production-cancel-description = 在建造栏内上下滑动即可滚动列表。

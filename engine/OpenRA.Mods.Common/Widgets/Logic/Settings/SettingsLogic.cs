@@ -67,6 +67,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		readonly Dictionary<string, string> panels = new();
 		readonly Dictionary<Widget, WidgetBounds> iosOriginalBounds = new();
 		readonly Dictionary<ScrollPanelWidget, (int TopBottom, int Item, int Scrollbar, ScrollBar Position)> iosOriginalScrollMetrics = new();
+		readonly Dictionary<Widget, bool> settingsSectionVisibility = new();
 		readonly Widget settingsWidget;
 		readonly ContainerWidget panelTemplate;
 		readonly LabelWidget contextLabel;
@@ -192,26 +193,38 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					checkbox.Background = "settings-v2-checkbox";
 					checkbox.VisualHeight = 0;
 				}
+				else if (widget is DropDownButtonWidget dropdown)
+				{
+					dropdown.Background = "settings-form-field";
+					dropdown.VisualHeight = 0;
+					dropdown.ShowSeparator = false;
+					dropdown.TruncateLabel = true;
+				}
 				else if (widget is ButtonWidget button)
 				{
 					button.Background = "settings-v2-control";
 					button.VisualHeight = 0;
+					button.TruncateLabel = true;
 				}
 				else if (widget is TextFieldWidget textField)
-					textField.Background = "settings-v2-control";
+					textField.Background = "settings-form-field";
 				else if (widget is HotkeyEntryWidget hotkeyEntry)
-					hotkeyEntry.Background = "settings-v2-control";
+					hotkeyEntry.Background = "settings-form-field";
 				else if (widget is SliderWidget slider)
 				{
 					slider.Track = "settings-v2-slider-track";
-					slider.Thumb = "settings-v2-control";
+					slider.FillTrack = "settings-approved-slider-fill";
+					slider.Ticks = 0;
+					slider.Thumb = "cc-mp-slider-thumb";
+					slider.ThumbWidth = 16;
+					slider.ThumbHeight = 28;
 					slider.TouchBackground = "settings-v2-control";
 				}
 				else if (widget is ScrollPanelWidget scrollPanel)
 				{
-					scrollPanel.Background = "settings-v2-scrollpanel";
+					scrollPanel.Background = null;
 					scrollPanel.ScrollBarBackground = "settings-v2-scrollpanel";
-					scrollPanel.Button = "settings-v2-control";
+					scrollPanel.Button = "cc-mp-control";
 				}
 			}
 		}
@@ -219,6 +232,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		void CaptureIosOriginalLayout(Widget widget)
 		{
 			iosOriginalBounds.Add(widget, widget.Bounds);
+			if (widget.Id?.EndsWith("SECTION_HEADER", StringComparison.Ordinal) == true || widget.Id?.Contains("SPACER", StringComparison.Ordinal) == true)
+				settingsSectionVisibility[widget] = widget.Visible;
 			if (widget is ScrollPanelWidget scrollPanel)
 				iosOriginalScrollMetrics.Add(scrollPanel,
 					(scrollPanel.TopBottomSpacing, scrollPanel.ItemSpacing, scrollPanel.ScrollbarWidth, scrollPanel.ScrollBar));
@@ -229,6 +244,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 		void RestoreIosOriginalLayout()
 		{
+			foreach (var entry in settingsSectionVisibility)
+				entry.Key.Visible = entry.Value;
 			foreach (var entry in iosOriginalBounds)
 				entry.Key.Bounds = entry.Value;
 
@@ -249,8 +266,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			lastViewportSize = viewport;
 			var snapshot = Platform.UsesMobileLayout ? IosScreenMetrics.SnapshotFor(viewport) : default;
 			var layout = Platform.UsesMobileLayout ?
-				IosSettingsLayout.ForSnapshot(true, snapshot) :
-				IosSettingsLayout.ForPreview(Environment.GetEnvironmentVariable("NUKEHOUR_SETTINGS_PREVIEW"), viewport);
+				IosSettingsLayout.ForSnapshot(true, snapshot, Game.Settings.Game.MenuTheme, compactSidebar: Platform.IsAndroid) :
+				IosSettingsLayout.ForPreview(Environment.GetEnvironmentVariable("NUKEHOUR_SETTINGS_PREVIEW"), viewport, Game.Settings.Game.MenuTheme);
 			lastIosNativePointSize = snapshot.NativePointSize;
 			lastIosSafeBounds = snapshot.SafeBounds;
 			settingsWidget.Bounds = ToWidgetBounds(layout.Window);
@@ -260,11 +277,11 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			title.Bounds = header;
 			title.Align = TextAlign.Left;
 			title.Font = "IosTitle";
-			title.Visible = !layout.IsPhone;
+			title.Visible = false;
 			if (contextLabel != null)
 			{
 				title.Visible = false;
-				contextLabel.Visible = !layout.IsPhone;
+				contextLabel.Visible = false;
 				contextLabel.Bounds = header;
 				contextLabel.Align = TextAlign.Left;
 				contextLabel.Font = "IosTitle";
@@ -275,7 +292,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			for (var i = 0; i < buttons.Count; i++)
 			{
 				buttons[i].Bounds = RelativeTo(layout.TabBounds(i), layout.Tabs);
-				buttons[i].Font = "IosBold";
+				buttons[i].Font = "SettingsBold";
 			}
 
 			panelContainer.Bounds = new WidgetBounds(0, 0, layout.Window.Width, layout.Window.Height);
@@ -283,44 +300,46 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			if (contentWell != null)
 			{
 				contentWell.Bounds = RelativeTo(layout.Content, layout.Window);
-				contentWell.Visible = layout.IsPhone;
+				contentWell.Visible = false;
 			}
 			foreach (var panel in panels.Keys)
 			{
 				var panelWidget = panelContainer.Get(panel);
-				panelWidget.Bounds = RelativeTo(layout.Content, layout.Window);
+				panelWidget.Bounds = RelativeTo(layout.ContentBody, layout.Window);
+				foreach (var content in panelWidget.Children.Where(c => c.Id == panel))
+					content.Bounds = new WidgetBounds(0, 0, panelWidget.Bounds.Width, panelWidget.Bounds.Height);
 				ApplyIosPanelContent(panelWidget, layout);
 			}
 
-			panelTemplate.Bounds = RelativeTo(layout.Content, layout.Window);
+			panelTemplate.Bounds = RelativeTo(layout.ContentBody, layout.Window);
 
 			var reset = settingsWidget.Get<ButtonWidget>("RESET_BUTTON");
 			reset.Bounds = RelativeTo(layout.Reset, layout.Window);
-			reset.Font = "IosBold";
+			reset.Font = "SettingsBold";
 
 			var back = settingsWidget.Get<ButtonWidget>("BACK_BUTTON");
 			back.Bounds = RelativeTo(layout.Back, layout.Window);
-			back.Font = "IosBold";
+			back.Font = "SettingsBold";
 		}
 
 		static IosSettingsLayout TouchLayoutFor(Size viewport) => Platform.UsesMobileLayout ?
-			IosSettingsLayout.ForSnapshot(true, IosScreenMetrics.SnapshotFor(viewport)) :
-			IosSettingsLayout.ForPreview(Environment.GetEnvironmentVariable("NUKEHOUR_SETTINGS_PREVIEW"), viewport);
+			IosSettingsLayout.ForSnapshot(true, IosScreenMetrics.SnapshotFor(viewport), Game.Settings.Game.MenuTheme, compactSidebar: Platform.IsAndroid) :
+			IosSettingsLayout.ForPreview(Environment.GetEnvironmentVariable("NUKEHOUR_SETTINGS_PREVIEW"), viewport, Game.Settings.Game.MenuTheme);
 
 		void ApplyDesktopLayout()
 		{
 			RestoreIosOriginalLayout();
 			lastViewportSize = Game.Renderer.Resolution;
-			var layout = DesktopSettingsLayout.ForViewport(lastViewportSize);
+			var layout = DesktopSettingsLayout.ForViewport(lastViewportSize, Game.Settings.Game.MenuTheme);
 			settingsWidget.Bounds = ToWidgetBounds(layout.Window);
-			panelContainer.Bounds = ToWidgetBounds(layout.Window);
-			panelTemplate.Bounds = ToWidgetBounds(layout.Content);
+			panelContainer.Bounds = new WidgetBounds(0, 0, layout.Window.Width, layout.Window.Height);
+			panelTemplate.Bounds = ToWidgetBounds(layout.ContentBody);
 			tabContainer.Bounds = ToWidgetBounds(layout.Tabs);
 			var title = settingsWidget.Get<LabelWidget>("SETTINGS_LABEL_TITLE");
 			title.Bounds = ToWidgetBounds(layout.Header);
 			title.Bounds.Width /= 2;
 			title.Font = "SettingsTitle";
-			title.Visible = true;
+			title.Visible = false;
 			if (contextLabel != null)
 			{
 				contextLabel.Bounds = ToWidgetBounds(layout.Header);
@@ -328,7 +347,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				contextLabel.Bounds.Width -= layout.Header.Width / 2;
 				contextLabel.Font = "SettingsTitle";
 				contextLabel.Align = TextAlign.Right;
-				contextLabel.Visible = true;
+				contextLabel.Visible = false;
 			}
 			for (var i = 0; i < buttons.Count; i++)
 			{
@@ -338,12 +357,12 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			SetBounds(settingsWidget.Get<ButtonWidget>("RESET_BUTTON"), layout.Reset);
 			SetBounds(settingsWidget.Get<ButtonWidget>("BACK_BUTTON"), layout.Back);
 			var well = settingsWidget.GetOrNull("SETTINGS_CONTENT_WELL");
-			if (well != null) { well.Bounds = ToWidgetBounds(layout.Content); well.Visible = true; }
+			if (well != null) { well.Bounds = ToWidgetBounds(layout.Content); well.Visible = false; }
 
 			foreach (var panelId in panels.Keys)
 			{
 				var panel = panelContainer.Get(panelId);
-				panel.Bounds = ToWidgetBounds(layout.Content);
+				panel.Bounds = ToWidgetBounds(layout.ContentBody);
 				foreach (var content in panel.Children.Where(c => c.Id == panelId))
 					content.Bounds = new WidgetBounds(0, 0, panel.Bounds.Width, panel.Bounds.Height);
 				foreach (var widget in DescendantsAndSelf(panel)) ApplyDesktopFont(widget);
@@ -353,23 +372,15 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				scroll.Bounds = new WidgetBounds(0, 0, panel.Bounds.Width, panel.Bounds.Height);
 				scroll.TopBottomSpacing = 8;
 				scroll.ItemSpacing = 8;
-				if (panelId == "AI_PANEL")
+				if (panelId != "AI_PANEL")
 				{
-					DesktopAiSettingsLayout.Apply(scroll);
+					scroll.Layout = new ApprovedSettingsFormLayout(scroll, panelId, 40, 10, "SettingsRegular");
+					scroll.Layout.AdjustChildren();
 					continue;
 				}
-				var scale = scroll.Bounds.Width / (double)Math.Max(1, OriginalBounds(scroll).Width);
-				foreach (var row in scroll.Children)
-				{
-					DesktopSettingsLayout.ScaleRowFromOriginal(row, OriginalBounds, scale);
-					if (row.Id?.EndsWith("SECTION_HEADER", StringComparison.Ordinal) == true)
-					{
-						row.Bounds.Height = 30;
-						PrepareSectionHeader(row, "SettingsBold", 10);
-					}
-				}
-				scroll.Layout = new ListLayout(scroll);
-				scroll.Layout.AdjustChildren();
+				DesktopAiSettingsLayout.Apply(scroll);
+				continue;
+
 			}
 		}
 
@@ -437,6 +448,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 		static void ConfigureIosTouchWidgets(Widget widget, IosSettingsLayout layout)
 		{
+			if (widget is CheckboxWidget check && layout.IsPhone && !layout.CompactSidebar) check.LabelOnLeft = false;
 			if (widget is DropDownButtonWidget dropdown)
 			{
 				dropdown.PreparePanel = popup => PrepareSettingsDropDownPanel(popup, layout);
@@ -447,7 +459,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			{
 				slider.TouchStep = IosTouchWidgetPolicy.StepForRange(
 					slider.MinimumValue, slider.MaximumValue, slider.Ticks);
-				slider.UseTouchStepControls = true;
+				slider.UseTouchStepControls = layout.IsPhone && !layout.CompactSidebar;
 				slider.TouchFont = "IosBold";
 			}
 			else if (widget is ScrollPanelWidget scrollPanel)
@@ -467,10 +479,10 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 			var rowHeight = layout.Enabled ? layout.MinimumTarget : 32;
 			var inset = layout.Enabled ? layout.Scale(8) : 8;
-			var font = layout.Enabled ? "IosRegular" : "SettingsRegular";
-			panel.Background = "settings-v2-control";
+			var font = layout.Enabled && !layout.CompactSidebar ? "IosRegular" : "SettingsRegular";
+			panel.Background = "settings-form-field";
 			panel.ScrollBarBackground = "settings-v2-scrollpanel";
-			panel.Button = "settings-v2-control";
+			panel.Button = "cc-mp-control";
 			panel.ScrollBar = layout.Enabled && layout.IsPhone ? ScrollBar.Hidden : ScrollBar.Right;
 			panel.ScrollbarWidth = layout.Enabled ? layout.SettingsScrollbarWidth : 24;
 			panel.TopBottomSpacing = 3;
@@ -484,7 +496,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 			foreach (var item in panel.Children.OfType<ScrollItemWidget>())
 			{
-				item.SetBackground("settings-v2-control");
+				item.SetBackground("settings-form-field");
 				item.Font = font;
 				item.Bounds.X = 3;
 				item.Bounds.Width = Math.Max(1, panel.Bounds.Width - panel.ScrollbarWidth - 6);
@@ -525,6 +537,10 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					row.IsVisible = () => false;
 					continue;
 				}
+
+				// AI rows own their dynamic visibility, including read-only parameter summaries.
+				if (row.Id?.StartsWith("AI_", StringComparison.Ordinal) == true)
+					continue;
 
 				var columns = row.Children.Where(ContainsTouchTarget).ToArray();
 				if (columns.Length == 0 || columns.Any(column => column.IsVisible()))
@@ -568,6 +584,37 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			scrollPanel.ScrollBar = layout.IsPhone ? ScrollBar.Hidden : originalMetrics.Position;
 			scrollPanel.TopBottomSpacing = layout.Scale(4);
 			scrollPanel.ItemSpacing = layout.Scale(6);
+			if (layout.CompactSidebar)
+			{
+				if (panel.Id == "AI_PANEL") DesktopAiSettingsLayout.Configure(scrollPanel, layout.MinimumTarget, "SettingsRegular", compactMetadata: true);
+				else
+				{
+					scrollPanel.Layout = new ApprovedSettingsFormLayout(scrollPanel, panel.Id, layout.MinimumTarget, layout.Scale(6), "SettingsRegular", compactColumns: true);
+					scrollPanel.Layout.AdjustChildren();
+				}
+				return;
+			}
+			if (!layout.IsPhone)
+			{
+				if (panel.Id == "AI_PANEL") DesktopAiSettingsLayout.Configure(scrollPanel, layout.MinimumTarget, "SettingsRegular", touchControls: true);
+				else
+				{
+					scrollPanel.Layout = new ApprovedSettingsFormLayout(scrollPanel, panel.Id, layout.Scale(40), layout.Scale(8), "SettingsRegular");
+					scrollPanel.Layout.AdjustChildren();
+				}
+				return;
+			}
+			if (layout.IsPhone && panel.Id == "DISPLAY_PANEL")
+			{
+				scrollPanel.Layout = new ApprovedSettingsFormLayout(scrollPanel, panel.Id, layout.MinimumTarget, layout.Scale(8), "IosRegular");
+				scrollPanel.Layout.AdjustChildren();
+				return;
+			}
+			if (layout.IsPhone && panel.Id == "INPUT_PANEL")
+			{
+				MobileInputSettingsLayout.Apply(scrollPanel, layout);
+				return;
+			}
 			if (layout.IsPhone && panel.Id == "AI_PANEL")
 			{
 				MobileAiSettingsLayout.Apply(scrollPanel, layout);
@@ -576,6 +623,12 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			if (layout.IsPhone && panel.Id == "AUDIO_PANEL")
 			{
 				MobileAudioSettingsLayout.Apply(scrollPanel, layout);
+				return;
+			}
+
+			if (layout.IsPhone && panel.Id == "ADVANCED_PANEL")
+			{
+				ApplyPhoneAdvancedSettings(scrollPanel, layout);
 				return;
 			}
 
@@ -605,6 +658,45 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				scrollPanel.Layout = new ListLayout(scrollPanel);
 			scrollPanel.Layout.AdjustChildren();
 			if (layout.IsPhone) PackPhoneSingleRows(scrollPanel, layout);
+		}
+
+		static void ApplyPhoneAdvancedSettings(ScrollPanelWidget scroll, IosSettingsLayout layout)
+		{
+			var inset = layout.Scale(10);
+			var width = Math.Max(1, scroll.Bounds.Width - 2 * inset);
+			var y = scroll.TopBottomSpacing;
+			foreach (var row in scroll.Children)
+			{
+				if (row.Id == "SPACER") { row.Bounds.Height = 0; continue; }
+				if (!row.IsVisible()) continue;
+				var header = row.Id?.EndsWith("SECTION_HEADER", StringComparison.Ordinal) == true;
+				var height = header ? layout.SectionHeaderHeight : layout.MinimumTarget;
+				row.Bounds = new WidgetBounds(inset, y, width, height);
+				foreach (var child in DescendantsAndSelf(row).Skip(1))
+				{
+					if (child is LabelWidget label)
+					{
+						label.Font = header ? "IosBold" : "IosRegular";
+						label.WordWrap = true;
+						label.Align = TextAlign.Left;
+						var hint = label.Id?.EndsWith("_HINT", StringComparison.Ordinal) == true;
+						var text = WidgetUtils.WrapText(label.GetText(), width, Game.Renderer.Fonts[label.Font]);
+						var labelHeight = Math.Max(layout.Scale(24), Game.Renderer.Fonts[label.Font].Measure(text).Y);
+						label.Bounds = new WidgetBounds(0, hint ? layout.MinimumTarget + layout.Scale(4) : 0, width, labelHeight);
+						height = Math.Max(height, label.Bounds.Bottom);
+					}
+					else
+					{
+						child.Bounds = new WidgetBounds(0, 0, width, layout.MinimumTarget);
+						if (child is CheckboxWidget check) check.Font = "IosRegular";
+						else if (child is ButtonWidget button) button.Font = "IosBold";
+					}
+				}
+				row.Bounds.Height = height;
+				y += height + scroll.ItemSpacing;
+			}
+			scroll.ContentHeight = y + scroll.TopBottomSpacing;
+			scroll.Layout = new ListLayout(scroll);
 		}
 
 		sealed class PhoneSettingsRowsLayout : ILayout
@@ -646,7 +738,10 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					continue;
 				}
 
-				ResizeColumnHorizontally(row, pending == null ? 0 : (width + gap) / 2, (width - gap) / 2);
+				// Use the same inset and column split as the surrounding multi-control rows.
+				var columnBounds = IosSettingsVisibilityPolicy.ColumnBounds(width, 2,
+					pending == null ? 0 : 1, layout.Scale(10), gap);
+				ResizeColumnHorizontally(row, columnBounds.X, columnBounds.Width);
 				var cell = direct == 1 ? row : cells[0];
 				if (cell != row) ResizeColumnHorizontally(cell, 0, row.Bounds.Width);
 				CompactPhoneSettingColumn(cell, layout);
@@ -822,12 +917,14 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 		void ApplyIosHotkeyPanel(Widget panel, IosSettingsLayout layout)
 		{
-			var header = RelativeRectangle(layout.HotkeyHeader, layout.Content);
-			var list = RelativeRectangle(layout.HotkeyList, layout.Content);
-			var footer = RelativeRectangle(layout.HotkeyFooter, layout.Content);
+			var header = RelativeRectangle(layout.HotkeyHeader, layout.ContentBody);
+			var list = RelativeRectangle(layout.HotkeyList, layout.ContentBody);
+			var footer = RelativeRectangle(layout.HotkeyFooter, layout.ContentBody);
 			var gap = layout.Scale(4);
-			var filterLabelWidth = SettingsLabelWidth(panel, "FILTER_INPUT_LABEL", "IosBold", layout.Scale(70), gap);
-			var contextLabelWidth = SettingsLabelWidth(panel, "CONTEXT_DROPDOWN_LABEL", "IosBold", layout.Scale(90), gap);
+			var mouseWidth = layout.CompactSidebar ? layout.Scale(124) : 0;
+			if (layout.CompactSidebar) header = new Rectangle(header.X, header.Y, header.Width - mouseWidth - gap, header.Height);
+			var filterLabelWidth = SettingsLabelWidth(panel, "FILTER_INPUT_LABEL", layout.IsPhone && !layout.CompactSidebar ? "IosBold" : "SettingsBold", layout.Scale(70), gap);
+			var contextLabelWidth = SettingsLabelWidth(panel, "CONTEXT_DROPDOWN_LABEL", layout.IsPhone && !layout.CompactSidebar ? "IosBold" : "SettingsBold", layout.Scale(90), gap);
 			var fieldWidth = Math.Max(layout.MinimumTarget,
 				(header.Width - filterLabelWidth - contextLabelWidth - 3 * gap) / 2);
 
@@ -841,6 +938,22 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			SetBounds(panel.GetOrNull("CONTEXT_DROPDOWN"),
 				new Rectangle(header.Right - fieldWidth, header.Y, fieldWidth, header.Height));
 
+			var mouseSettings = panel.GetOrNull("MOUSE_SETTINGS");
+			if (mouseSettings != null)
+			{
+				var h = layout.MinimumTarget;
+				if (layout.CompactSidebar)
+				{
+					SetBounds(mouseSettings, new Rectangle(header.Right + gap, header.Y, mouseWidth, h));
+					if (mouseSettings is ButtonWidget mouseButton)
+						mouseButton.GetText = () => FluentProvider.GetMessage("button-mouse-settings-compact");
+				}
+				else
+				{
+					SetBounds(mouseSettings, new Rectangle(list.X, list.Y, list.Width, h));
+					list = new Rectangle(list.X, list.Y + h + gap, list.Width, Math.Max(1, list.Height - h - gap));
+				}
+			}
 			var hotkeyList = panel.Get<ScrollPanelWidget>("HOTKEY_LIST");
 			hotkeyList.Bounds = ToWidgetBounds(list);
 			var originalScrollBar = iosOriginalScrollMetrics.TryGetValue(hotkeyList, out var originalMetrics) ?
@@ -857,8 +970,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			SetBounds(panel.GetOrNull("HOTKEY_REMAP_DIALOG"), new Rectangle(0, 0, footer.Width, footer.Height));
 			ApplyIosHotkeyFooter(panel, footer, layout);
 
-			foreach (var child in panel.Children)
-				ApplyIosFontTree(child);
+			foreach (var child in DescendantsAndSelf(panel))
+				if (layout.IsPhone && !layout.CompactSidebar) ApplyIosFont(child); else ApplyDesktopFont(child);
 		}
 
 		static void LayoutIosHotkeyEmptyList(Widget emptyList, Rectangle bounds)
@@ -975,35 +1088,17 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 		static void LayoutDesktopHotkeyList(ScrollPanelWidget list)
 		{
-			const int Gap = 8;
+			const int Gap = 6;
 			var width = Math.Max(1, list.Bounds.Width - list.ScrollbarWidth - Gap);
-			var itemWidth = (width - Gap) / 2;
 			var y = list.TopBottomSpacing;
-			var column = 0;
-			var rowHeight = 0;
 			foreach (var item in list.Children)
 			{
-				var header = item.Id == "HEADER";
-				if (header && column != 0)
-				{
-					y += rowHeight + Gap;
-					column = 0;
-					rowHeight = 0;
-				}
-
-				PrepareDesktopHotkeyItem(item, header ? width : itemWidth, header);
-				item.Bounds.X = column * (itemWidth + Gap);
+				PrepareDesktopHotkeyItem(item, width, item.Id == "HEADER");
+				item.Bounds.X = 0;
 				item.Bounds.Y = y;
-				rowHeight = Math.Max(rowHeight, item.Bounds.Height);
-				if (header || ++column == 2)
-				{
-					y += rowHeight + Gap;
-					column = 0;
-					rowHeight = 0;
-				}
+				y += item.Bounds.Height + Gap;
 			}
-
-			list.ContentHeight = y + (column == 0 ? 0 : rowHeight + Gap) + list.TopBottomSpacing;
+			list.ContentHeight = y + list.TopBottomSpacing;
 		}
 
 		static void PrepareDesktopHotkeyItem(Widget item, int width, bool header)
@@ -1046,7 +1141,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				new Rectangle(0, 0, Math.Max(1, width - buttonWidth - gap), height));
 			SetBounds(item.GetOrNull("HOTKEY"),
 				new Rectangle(width - buttonWidth, 0, buttonWidth, height));
-			ApplyIosFontTree(item);
+			foreach (var child in DescendantsAndSelf(item))
+				if (layout.IsPhone && !layout.CompactSidebar) ApplyIosFont(child); else ApplyDesktopFont(child);
 			PrepareHotkeyFunctionLabel(item, layout.Scale(8));
 		}
 
@@ -1072,7 +1168,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			return Math.Max(minimum, Game.Renderer.Fonts[font].Measure(label.GetText()).X + padding);
 		}
 
-		static void BindWrappedSettingsLabel(LabelWidget label)
+		internal static void BindWrappedSettingsLabel(LabelWidget label)
 		{
 			var original = UnwrappedLabelText.GetValue(label, source => source.GetText);
 			var cache = new CachedTransform<(string Text, int Width, string Font), string>(value =>
@@ -1204,10 +1300,17 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 			tab.Id = id;
 			// Panel labels in chrome YAML are Fluent keys (e.g. button-settings-tab-display).
-			var resolvedLabel = FluentProvider.GetMessage(
-				TouchLayoutFor(Game.Renderer.Resolution).Enabled && id == "INPUT_PANEL" ? "button-settings-tab-touch" : label);
+			var tabLabel = label switch
+			{
+				"button-settings-tab-hotkeys" => "button-settings-tab-hotkeys-short",
+				"ai-settings-tab" => "ai-settings-tab-short",
+				_ => label
+			};
+			var resolvedLabel = FluentProvider.GetMessage(tabLabel);
 			tab.GetText = () => resolvedLabel;
 			tab.IsHighlighted = () => activePanel == id;
+			if (Game.ModData.Manifest.Id == "ra2")
+				tab.ClickSound = "MenuTab";
 			tab.OnClick = () =>
 			{
 				needsRestart |= leavePanelActions[activePanel]();

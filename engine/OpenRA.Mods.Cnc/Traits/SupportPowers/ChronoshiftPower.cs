@@ -33,6 +33,8 @@ namespace OpenRA.Mods.Cnc.Traits
 		[Desc("Ticks until returning after teleportation.")]
 		public readonly int Duration = 750;
 
+		public readonly string SourcePower = null;
+
 		[PaletteReference]
 		public readonly string TargetOverlayPalette = TileSet.TerrainPaletteInternalName;
 
@@ -93,6 +95,39 @@ namespace OpenRA.Mods.Cnc.Traits
 
 	sealed class ChronoshiftPower : SupportPower
 	{
+		const uint SelectSource = 1;
+
+		public override SupportPowerInstance CreateInstance(string key, SupportPowerManager manager)
+		{
+			return new ChronoshiftInstance(key, manager, (ChronoshiftPowerInfo)Info);
+		}
+
+		sealed class ChronoshiftInstance : SupportPowerInstance
+		{
+			public CPos? Source { get; private set; }
+
+			public ChronoshiftInstance(string key, SupportPowerManager manager, ChronoshiftPowerInfo info)
+				: base(key, info, manager) { }
+
+			public override void Activate(Order order)
+			{
+				if (order.ExtraData != SelectSource)
+				{
+					base.Activate(order);
+					return;
+				}
+
+				if (Info is ChronoshiftPowerInfo { SourcePower: null } && Ready &&
+					Instances.Any(p => !p.IsTraitPaused && !p.IsTraitDisabled) &&
+					order.Target.Type == TargetType.Terrain)
+				{
+					var cell = Manager.Self.World.Map.CellContaining(order.Target.CenterPosition);
+					if (Manager.Self.World.Map.Contains(cell) && Manager.Self.Owner.Shroud.IsExplored(cell))
+						Source = cell;
+				}
+			}
+		}
+
 		readonly char[] footprint;
 		readonly CVec dimensions;
 
@@ -105,7 +140,21 @@ namespace OpenRA.Mods.Cnc.Traits
 
 		public override void SelectTarget(Actor self, string order, SupportPowerManager manager)
 		{
-			self.World.OrderGenerator = new SelectChronoshiftTarget(Self.World, order, manager, this);
+			var info = (ChronoshiftPowerInfo)Info;
+			if (info.SourcePower == null)
+				self.World.OrderGenerator = new SelectChronoshiftTarget(Self.World, order, manager, this);
+			else if (FindSourcePower(manager, info.SourcePower)?.Source is { } source)
+				self.World.OrderGenerator = new SelectDestination(Self.World, order, manager, this, source);
+			else
+				base.SelectTarget(self, order, manager);
+		}
+
+		static ChronoshiftInstance FindSourcePower(SupportPowerManager manager, string orderName)
+		{
+			return manager.Powers.Values.OfType<ChronoshiftInstance>()
+				.Where(power => power.Source.HasValue && power.Info?.OrderName == orderName)
+				.OrderBy(power => power.Key, System.StringComparer.Ordinal)
+				.FirstOrDefault();
 		}
 
 		public override void Activate(Actor self, Order order, SupportPowerManager manager)
@@ -114,8 +163,19 @@ namespace OpenRA.Mods.Cnc.Traits
 			PlayLaunchSounds();
 
 			var info = (ChronoshiftPowerInfo)Info;
-			var targetDelta = self.World.Map.CellContaining(order.Target.CenterPosition) - order.ExtraLocation;
-			foreach (var target in UnitsInRange(order.ExtraLocation))
+			var source = order.ExtraLocation;
+			if (info.SourcePower != null)
+			{
+				var sourcePower = FindSourcePower(manager, info.SourcePower);
+				if (sourcePower?.Source is not { } selectedSource)
+					return;
+
+				source = selectedSource;
+				sourcePower.ResetTimer();
+			}
+
+			var targetDelta = self.World.Map.CellContaining(order.Target.CenterPosition) - source;
+			foreach (var target in UnitsInRange(source))
 			{
 				var cs = target.TraitsImplementing<Chronoshiftable>()
 					.FirstEnabledConditionalTraitOrDefault();
@@ -234,10 +294,15 @@ namespace OpenRA.Mods.Cnc.Traits
 			protected override IEnumerable<Order> OrderInner(World world, CPos cell, int2 worldPixel, MouseInput mi)
 			{
 				world.CancelInputMode();
-				if (mi.Button == MouseButton.Left)
-					world.OrderGenerator = new SelectDestination(world, order, manager, power, cell);
+				if (mi.Button != MouseButton.Left || !world.Map.Contains(cell) || !manager.Self.Owner.Shroud.IsExplored(cell))
+					yield break;
 
-				yield break;
+				world.OrderGenerator = new SelectDestination(world, order, manager, power, cell);
+				yield return new Order(order, manager.Self, Target.FromCell(world, cell), false)
+				{
+					ExtraData = SelectSource,
+					SuppressVisualFeedback = true,
+				};
 			}
 
 			protected override void Tick(World world)

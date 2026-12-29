@@ -66,7 +66,7 @@ namespace OpenRA.Server
 						throw new InvalidDataException();
 					if (cachedUid != uid)
 					{
-						cachedBytes = RoomMapArchive.Export(server.ModData.MapCache[uid].Package);
+						cachedBytes = RoomMapArchive.Export(server.ModData.MapCache[uid].Package, server.ModData);
 						cachedHash = RoomMapArchive.Hash(cachedBytes);
 						cachedUid = uid;
 					}
@@ -102,6 +102,7 @@ namespace OpenRA.Server
 					if (!int.TryParse(parts[2], out var offset))
 						throw new InvalidDataException();
 					upload.Append(offset, Convert.FromBase64String(parts[3]));
+					expires = now + 120000;
 					if (!upload.Complete)
 						Send($"ack {uid} {upload.Offset}");
 					else

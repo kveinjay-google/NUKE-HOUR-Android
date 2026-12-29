@@ -44,6 +44,13 @@ namespace OpenRA.Mods.RA2.Widgets
 			return result;
 		}
 
+		public static Rectangle ClassicBackingExtension(int sidebarWidth, int sidebarHeight, int nativeSpriteHeight)
+		{
+			var height = Math.Max(0, sidebarHeight);
+			var top = Math.Clamp(nativeSpriteHeight, 0, height);
+			return new Rectangle(0, top, Math.Max(0, sidebarWidth), height - top);
+		}
+
 		public static Rectangle ClassicControlPanelBounds(int sidebarWidth, int sidebarHeight, bool compactPhone)
 		{
 			var height = compactPhone ? 102 : 78;
@@ -60,7 +67,7 @@ namespace OpenRA.Mods.RA2.Widgets
 		}
 
 		public static HdSidebarLayout Create(Size viewport, bool touch, bool phone, double scale,
-			int safeRight, int safeBottom, bool singleColumn, bool compactColumns = false)
+			int safeRight, int safeBottom, bool singleColumn, bool compactColumns = false, bool doubleColumn = false)
 		{
 			int P(double value) => Math.Max(1, (int)Math.Round(value * scale));
 			var inset = P(18);
@@ -84,13 +91,12 @@ namespace OpenRA.Mods.RA2.Widgets
 			var footer = new Rectangle(inset, viewport.Height - safeBottom - inset - buttonHeight, content, buttonHeight);
 			var palette = new Rectangle(inset, categories.Bottom + P(6), content,
 				Math.Max(1, footer.Top - categories.Bottom - P(12)));
-			// A saved classic single-column preference must not magnify a retail cameo
-			// across the entire HD shell. Pinch still chooses large or compact tiles.
-			var columns = singleColumn || (phone && !compactColumns) ? 2 : 3;
+			// Explicit touch density takes precedence over the automatic device default.
+			var columns = singleColumn ? 1 : doubleColumn || (phone && !compactColumns) ? 2 : 3;
 			var gap = P(4);
 			var cw = Math.Max(1, (content - gap * (columns - 1)) / columns);
-			// At very short heights contain the original 5:4 cameo; never distort it.
-			var ch = Math.Max(1, Math.Min(cw * 4 / 5, palette.Height));
+			// Match the approved 432x256 cards, including their caption strip.
+			var ch = Math.Max(1, Math.Min(cw * 256 / 432, palette.Height));
 			var rows = Math.Max(1, (palette.Height + gap) / (ch + gap));
 			return new HdSidebarLayout
 			{

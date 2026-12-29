@@ -1,5 +1,5 @@
 {
-  "review": "2026-10-05 static graph plus manually reviewed inactive menu/page artwork; no selectable UI family is excluded",
+  "review": "2026-12-04 dependency audit restores the referenced lobby brand mark; remaining reviewed inactive artwork is excluded",
   "exclude_from_package": [
     "mods/ra2/uibits/NUCLEAR-CRISIS-BG-01.png",
     "mods/ra2/uibits/NUCLEAR-CRISIS-BG-02.png",
@@ -9,11 +9,8 @@
     "mods/ra2/uibits/NUCLEAR-CRISIS-BG-08.png",
     "mods/ra2/uibits/NUCLEAR-CRISIS-BG-09.png",
     "mods/ra2/uibits/button-feedback/activation-light.png",
-    "mods/ra2/uibits/button-feedback/active-allies-pot.png",
     "mods/ra2/uibits/button-feedback/active-allies.png",
-    "mods/ra2/uibits/button-feedback/active-soviets-pot.png",
     "mods/ra2/uibits/button-feedback/active-soviets.png",
-    "mods/ra2/uibits/button-feedback/active-yuri-pot.png",
     "mods/ra2/uibits/button-feedback/active-yuri.png",
     "mods/ra2/uibits/button-feedback/classic-light.png",
     "mods/ra2/uibits/cc-introduction-clean-background.png",
@@ -26,7 +23,6 @@
     "mods/ra2/uibits/cc-ranked-phone-leaderboard.png",
     "mods/ra2/uibits/cc-server-information.png",
     "mods/ra2/uibits/cc-soviet-background.png",
-    "mods/ra2/uibits/cc-soviet-brand-mark.png",
     "mods/ra2/uibits/cc-soviet-content-background.png",
     "mods/ra2/uibits/cc-soviet-panel.png",
     "mods/ra2/uibits/cc-soviet-route-buttons-standard.png",

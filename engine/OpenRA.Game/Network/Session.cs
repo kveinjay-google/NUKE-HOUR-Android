@@ -286,7 +286,13 @@ namespace OpenRA.Network
 			public bool EnableSingleplayer;
 			public bool EnableSyncReports;
 			public bool Dedicated;
+			public bool Skirmish;
+
+			// Only a local/skirmish server may explicitly enable single-player cheats.
+			public bool Multiplayer = true;
 			public bool GameSavesEnabled;
+			public bool ReconnectionEnabled;
+			public bool AITakeoverEnabled = true;
 
 			// 120ms network frame interval for 40ms local tick
 			public int NetFrameInterval = 3;

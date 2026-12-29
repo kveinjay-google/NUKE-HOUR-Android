@@ -7,6 +7,7 @@ caoild:
 		Footprint: xx xx
 		Dimensions: 2, 2
 	InstantlyRepairable:
+	Ra2OilIncome:
 	CashTrickler:
 		Interval: 100
 		Amount: 20
@@ -74,7 +75,7 @@ caslab:
 	Health:
 		HP: 1000
 	Armor:
-		Type: Concrete
+		Type: Steel
 	SecretLab:
 	WithIdleOverlay@flag:
 		Sequence: flag
@@ -156,7 +157,7 @@ caairp:
 		ChargeInterval: 9000
 		Name: actor-caairp.paratrooperspower-allies-name
 		Description: actor-caairp.paratrooperspower-allies-description
-		DropItems: e1,e1,e1,e1,e1,e1
+		DropItems: e1,e1,e1,e1,e1,e1,e1,e1,e1,e1,e1
 		QuantizedFacings: 8
 		UnitType: pdplane
 		CameraActor: camera
@@ -168,7 +169,7 @@ caairp:
 		ChargeInterval: 9000
 		Name: actor-caairp.paratrooperspower-soviets-name
 		Description: actor-caairp.paratrooperspower-soviets-description
-		DropItems: e2,e2,e2,e2,e2,e2,e2,e2,e2
+		DropItems: e2,e2,e2,e2,e2,e2,e2,e2,e2,e2,e2,e2,e2,e2
 		QuantizedFacings: 8
 		UnitType: pdplane
 		CameraActor: camera
@@ -218,6 +219,8 @@ cahosp:
 		Offset: 0,-500,2520
 	SpawnActorOnDeath:
 		Actor: cahosp.rubble
+	ProvidesPrerequisite@HOSPITAL:
+		Prerequisite: tech-hospital
 
 cahosp.rubble:
 	Inherits: ^Rubble
@@ -361,3 +364,30 @@ capowr.buildable:
 		Cost: 1000
 	RenderSprites:
 		Image: capowr
+
+capars01.buildable:
+	Inherits: capars01
+	Inherits@expansion: ^BuildableTechExpansion
+	Inherits@AUTOTARGET: ^AutoTargetGround
+	-MapEditorData:
+	Buildable:
+		BuildPaletteOrder: 183
+		Description: actor-capars01-buildable.description
+	Valued:
+		Cost: 5000
+	RenderSprites:
+		Image: capars01
+	Power:
+		Amount: -300
+	Armament:
+		Weapon: BuildableEiffelBolt
+		LocalOffset: 0,0,6144
+	AttackOmni:
+		PauseOnCondition: lowpower
+	AutoTarget:
+	GrantConditionOnPowerState@LOWPOWER:
+		Condition: lowpower
+		ValidPowerStates: Low, Critical
+	WithRangeCircle:
+		Range: 30c0
+		Type: teslacoil

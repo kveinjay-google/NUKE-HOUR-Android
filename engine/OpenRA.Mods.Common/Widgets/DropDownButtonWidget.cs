@@ -36,6 +36,7 @@ namespace OpenRA.Mods.Common.Widgets
 		public bool PreferPopupAbove;
 
 		Widget panel;
+		public bool IsOpen => panel != null;
 		MaskWidget fullscreenMask;
 		Widget panelRoot;
 		Widget previousKeyboardFocus;
@@ -133,8 +134,8 @@ namespace OpenRA.Mods.Common.Widgets
 		public void AttachPanel(Widget p) { AttachPanel(p, null); }
 		public void AttachPanel(Widget p, Action onCancel)
 		{
-			if (panel != null)
-				throw new InvalidOperationException("Attempted to attach a panel to an open dropdown");
+			if (IsOpen)
+				return;
 			PreparePanel?.Invoke(p);
 			panel = p;
 
@@ -219,6 +220,9 @@ namespace OpenRA.Mods.Common.Widgets
 		public void ShowDropDown<T>(
 			string panelTemplate, int maxHeight, IEnumerable<T> options, Func<T, ScrollItemWidget, ScrollItemWidget> setupItem)
 		{
+			if (IsOpen)
+				return;
+
 			var substitutions = new Dictionary<string, int>() { { "DROPDOWN_WIDTH", Bounds.Width } };
 			var panel = (ScrollPanelWidget)Ui.LoadWidget(panelTemplate, null, new WidgetArgs() { { "substitutions", substitutions } });
 			var snapshot = Platform.UsesMobileLayout ? IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution) : default;
@@ -261,6 +265,9 @@ namespace OpenRA.Mods.Common.Widgets
 			string panelTemplate, int height, Dictionary<string, IEnumerable<T>> groups,
 			Func<T, ScrollItemWidget, ScrollItemWidget> setupItem, IosDropDownLayout iosLayout)
 		{
+			if (IsOpen)
+				return;
+
 			var substitutions = new Dictionary<string, int>() { { "DROPDOWN_WIDTH", Bounds.Width } };
 			var panel = (ScrollPanelWidget)Ui.LoadWidget(panelTemplate, null, new WidgetArgs() { { "substitutions", substitutions } });
 			var snapshot = Platform.UsesMobileLayout ? IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution) : default;

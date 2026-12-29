@@ -89,6 +89,11 @@ namespace OpenRA
 		void PrepareExternalFrame();
 	}
 
+	public interface IScreenFrameBufferFactory
+	{
+		IFrameBuffer CreateScreenFrameBuffer(Size size, Color clearColor);
+	}
+
 	public interface IGraphicsContext : IDisposable
 	{
 		IVertexBuffer<T> CreateVertexBuffer<T>(int size) where T : struct;
@@ -131,9 +136,24 @@ namespace OpenRA
 		void SetData(T[] vertices, int offset, int start, int length);
 	}
 
+	// Optional fast path only for a dedicated scratch buffer. Every upload
+	// replaces its complete contents and changes its live size to length.
+	// Do not mix this mode with partial SetData calls on the same instance.
+	public interface IStreamingVertexBuffer<T> where T : struct
+	{
+		void UploadBatch(T[] vertices, int length);
+	}
+
 	public interface IIndexBuffer : IDisposable
 	{
 		void Bind();
+	}
+
+	// Optional fast path. Implementations snapshot caller-owned uniforms before returning.
+	public interface IModelDrawShader
+	{
+		bool TryDrawModel(IVertexBuffer<ModelVertex> vertices, ITexture texture, int first, int count,
+			float color, float normals, float[] transform, float[] direction, float[] ambient, float[] diffuse);
 	}
 
 	public interface IShader

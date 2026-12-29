@@ -16,6 +16,7 @@ using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Common.Warheads;
+using OpenRA.Mods.RA2.Traits;
 using OpenRA.Primitives;
 using OpenRA.Traits;
 
@@ -59,22 +60,11 @@ namespace OpenRA.Mods.RA2.Warheads
 				throw new YamlException($"Airstrike actor '{UnitType}' requires AttackBomber.");
 		}
 
-		public override void DoImpact(in Target target, WarheadArgs args)
+		// Guidance and recharge are owned by the attack activity, not weapon reload.
+		public override void DoImpact(in Target target, WarheadArgs args) { }
+
+		public void SpawnFlight(Actor firedBy, in Target target, BorisAirstrike controller, int count)
 		{
-			if (target.Type == TargetType.Invalid)
-				return;
-
-			var firedBy = args.SourceActor;
-			if (target.Type == TargetType.Actor && !IsValidAgainst(target.Actor, firedBy))
-				return;
-
-			if (target.Type == TargetType.FrozenActor && !IsValidAgainst(target.FrozenActor, firedBy))
-				return;
-
-			// Boris calls the strike on an identified structure, not arbitrary terrain.
-			if (target.Type == TargetType.Terrain)
-				return;
-
 			var world = firedBy.World;
 			var targetPosition = target.CenterPosition;
 			var facing = new WAngle(1024 * world.SharedRandom.Next(QuantizedFacings) / QuantizedFacings);
@@ -86,15 +76,14 @@ namespace OpenRA.Mods.RA2.Warheads
 			var finishEdge = airborneTarget + (world.Map.DistanceToEdge(airborneTarget, delta) + Cordon).Length * delta / 1024;
 			var aircraft = new List<(Actor Actor, WVec SpawnOffset)>();
 
-			for (var i = -SquadSize / 2; i <= SquadSize / 2; i++)
+			for (var i = -count / 2; i <= count / 2; i++)
 			{
 				// Even-sized formations leave the center lane empty.
-				if (i == 0 && (SquadSize & 1) == 0)
+				if (i == 0 && (count & 1) == 0)
 					continue;
 
 				// Includes the 90 degree rotation between body and world coordinates.
 				var spawnOffset = new WVec(i * SquadOffset.Y, -Math.Abs(i) * SquadOffset.X, 0).Rotate(attackRotation);
-				var targetOffset = new WVec(i * SquadOffset.Y, 0, 0).Rotate(attackRotation);
 				var bomber = world.CreateActor(false, UnitType, new TypeDictionary
 				{
 					new CenterPositionInit(startEdge + spawnOffset),
@@ -102,7 +91,8 @@ namespace OpenRA.Mods.RA2.Warheads
 					new FacingInit(facing),
 				});
 
-				bomber.Trait<AttackBomber>().SetTarget(airborneTarget + targetOffset);
+				bomber.Trait<AttackBomber>().SetTarget(targetPosition);
+				bomber.Trait<BorisAirstrikeAircraft>().Bind(controller, finishEdge + spawnOffset);
 				aircraft.Add((bomber, spawnOffset));
 			}
 

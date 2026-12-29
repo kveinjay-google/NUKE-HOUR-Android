@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using OpenRA.FileFormats;
@@ -39,6 +40,8 @@ namespace OpenRA
 		public IReadOnlyDictionary<string, SpriteFont> Fonts;
 
 		internal IPlatformWindow Window { get; }
+		public GraphicsBackend GraphicsBackend => (Window as INativeGraphicsWindow)?.GraphicsBackend ?? GraphicsBackend.OpenGL;
+		public bool IsExternalFrameReady => (Window as INativeGraphicsWindow)?.IsFrameReady ?? true;
 		internal IGraphicsContext Context { get; }
 
 		internal int SheetSize { get; }
@@ -49,6 +52,7 @@ namespace OpenRA
 		readonly IIndexBuffer quadIndexBuffer;
 		readonly Stack<Rectangle> scissorState = new();
 		readonly ITexture worldBufferSnapshot;
+		readonly OptionalGraphicsOperation optionalWorldSnapshot = new();
 		readonly int minimumWorldDownscaleFactor;
 
 		IFrameBuffer screenBuffer;
@@ -66,10 +70,21 @@ namespace OpenRA
 		/// <summary>
 		/// Copies and returns the currently rendered world state as a temporary texture.
 		/// </summary>
-		public ITexture WorldBufferSnapshot()
+		private ITexture WorldBufferSnapshot()
 		{
 			worldBufferSnapshot.SetDataFromReadBuffer(new Rectangle(int2.Zero, worldSheet.Size));
 			return worldBufferSnapshot;
+		}
+
+		public bool TryWorldBufferSnapshot(out ITexture texture)
+		{
+			texture = null;
+			var limit = OperatingSystem.IsAndroid() ? 64L * 1024 * 1024 : long.MaxValue;
+			if (!optionalWorldSnapshot.TryRun(() => WorldBufferSnapshot(), worldSheet.Size.Width, worldSheet.Size.Height, limit))
+				return false;
+
+			texture = worldBufferSnapshot;
+			return true;
 		}
 
 		SheetBuilder fontSheetBuilder;
@@ -128,6 +143,20 @@ namespace OpenRA
 			Window.SetScaleModifier(scale);
 		}
 
+		// CPU-only glyph rasterization; the caller owns and disposes the font.
+		public IFont CreateRasterFont(byte[] data) => platform.CreateFont(data);
+
+		// Shared touch fonts are authored in native points. Android renders in a
+		// larger logical framebuffer, so their metrics must follow the controls.
+		public static int ScaleMobileFontMetric(bool android, string name, int metric, double logicalPerPoint)
+		{
+			if (!android || !(name.StartsWith("Ios", StringComparison.Ordinal) || name.StartsWith("Settings", StringComparison.Ordinal)))
+				return metric;
+			if (!double.IsFinite(logicalPerPoint) || logicalPerPoint <= 0)
+				return metric;
+			return (int)Math.Clamp(Math.Ceiling(metric * logicalPerPoint), 0, 512);
+		}
+
 		public void InitializeFonts(ModData modData)
 		{
 			if (Fonts != null)
@@ -137,10 +166,24 @@ namespace OpenRA
 			{
 				fontSheetBuilder?.Dispose();
 				fontSheetBuilder = new SheetBuilder(SheetType.BGRA, modData.Manifest.FontSheetSize);
-				Fonts = modData.Manifest.Get<Fonts>().FontList.ToDictionary(x => x.Key,
+				var sharedFontScale = IosScreenMetrics.SnapshotFor(Resolution).LogicalPerPoint;
+				var fonts = modData.Manifest.Get<Fonts>().FontList.ToDictionary(x => x.Key,
 					x => new SpriteFont(
 						platform, x.Value.Font, modData.DefaultFileSystem.Open(x.Value.Font).ReadAllBytes(),
-						x.Value.Size, x.Value.Ascender, Window.EffectiveWindowScale, fontSheetBuilder));
+						ScaleMobileFontMetric(Platform.IsAndroid, x.Key, x.Value.Size, sharedFontScale),
+						ScaleMobileFontMetric(Platform.IsAndroid, x.Key, x.Value.Ascender, sharedFontScale),
+						Window.EffectiveWindowScale, fontSheetBuilder));
+				if (Platform.IsAndroid)
+				{
+					var pointScale = IosScreenMetrics.SnapshotFor(Resolution).LogicalPerPoint;
+					foreach (var (source, points) in new[] { ("SettingsRegular", 18), ("SettingsBold", 19) })
+						if (fonts.TryGetValue(source, out var face))
+						{
+							var size = Math.Clamp((int)Math.Ceiling(points * pointScale), 1, 512);
+							fonts.Add("Android" + source, face.CreateSizeVariant(size, (int)Math.Round(size * 14d / 18)));
+						}
+				}
+				Fonts = fonts;
 			}
 
 			Window.OnWindowScaleChanged += (oldNative, oldEffective, newNative, newEffective) =>
@@ -170,6 +213,12 @@ namespace OpenRA
 			depthMargin = mapGrid == null || !mapGrid.EnableDepthBuffer ? 0 : mapGrid.TileSize.Height * mapGrid.MaximumTerrainHeight;
 		}
 
+		// Only the final UI composite can use the native Android surface. World
+		// snapshots and post-processing retain their power-of-two contract.
+		public static Size CalculateScreenBufferSize(Size surface, PlatformType platform, GLProfile profile) =>
+			platform == PlatformType.Android && profile == GLProfile.Embedded && surface.Width > 0 && surface.Height > 0
+				? surface : surface.NextPowerOf2();
+
 		void BeginFrame()
 		{
 			// The previous iOS shared drawable may still be sampled by Metal. Only
@@ -179,14 +228,18 @@ namespace OpenRA
 				Context.Clear();
 
 			var surfaceSize = Window.SurfaceSize;
-			var surfaceBufferSize = surfaceSize.NextPowerOf2();
+			var surfaceBufferSize = CalculateScreenBufferSize(surfaceSize, Platform.CurrentPlatform, GLProfile);
 
 			if (screenSprite == null || screenSprite.Sheet.Size != surfaceBufferSize)
 			{
-				screenBuffer?.Dispose();
-
-				// Render the screen into a frame buffer to simplify reading back screenshots
-				screenBuffer = Context.CreateFrameBuffer(surfaceBufferSize, Color.FromArgb(0xFF, 0, 0, 0));
+				// Keep screenshot readback and the previous surface valid if allocation fails.
+				var clearColor = Color.FromArgb(0xFF, 0, 0, 0);
+				var previous = screenBuffer;
+				screenBuffer = Context is IScreenFrameBufferFactory factory
+					? factory.CreateScreenFrameBuffer(surfaceBufferSize, clearColor)
+					: Context.CreateFrameBuffer(surfaceBufferSize, clearColor);
+				screenSprite = null;
+				previous?.Dispose();
 			}
 
 			if (screenSprite == null || surfaceSize.Width != screenSprite.Bounds.Width || -surfaceSize.Height != screenSprite.Bounds.Height)
@@ -211,35 +264,43 @@ namespace OpenRA
 			}
 		}
 
+		public static Size CalculateWorldBufferSize(Size size, Size surfaceSize, bool depthEnabled, bool ios)
+		{
+			if (ios)
+			{
+				// A 4096-square color/depth target is already up to 96 MiB. Observer
+				// zoom must not promote it to an 8192-square allocation (384 MiB).
+				// BeginWorld scales the raster to fit while retaining world coordinates.
+				return new Size(Math.Clamp(size.Width, 1, 4096), Math.Clamp(size.Height, 1, 4096)).NextPowerOf2();
+			}
+
+			return depthEnabled ? size.NextPowerOf2() :
+				new Size(Math.Min(size.Width, 2 * surfaceSize.Width), Math.Min(size.Height, 2 * surfaceSize.Height)).NextPowerOf2();
+		}
+
 		public void SetMaximumViewportSize(Size size)
 		{
-			// Aim to render the world into a framebuffer at 1:1 scaling which is then up/downscaled using a custom
-			// filter to provide crisp scaling and avoid rendering glitches when the depth buffer is used and samples don't match.
-			// This approach does not scale well to large sizes, first saturating GPU fill rate and then crashing when
-			// reaching the framebuffer size limits (typically 16k). We therefore clamp the maximum framebuffer size to
-			// twice the window surface size, which strikes a reasonable balance between rendering quality and performance.
-			// Mods that use the depth buffer must instead limit their artwork resolution or maximum zoom-out levels.
-			Size worldBufferSize;
-			if (depthMargin == 0)
+			var worldBufferSize = CalculateWorldBufferSize(size, Window.SurfaceSize, depthMargin != 0, Platform.UsesMobileLayout);
+			if (worldSheet == null || worldSheet.Size != worldBufferSize)
 			{
-				var surfaceSize = Window.SurfaceSize;
-				worldBufferSize = new Size(Math.Min(size.Width, 2 * surfaceSize.Width), Math.Min(size.Height, 2 * surfaceSize.Height)).NextPowerOf2();
-			}
-			else
-				worldBufferSize = size.NextPowerOf2();
+				// Keep the working target alive until its replacement is ready.
+				var replacement = Context.CreateFrameBuffer(worldBufferSize);
+				try
+				{
+					replacement.Texture.ScaleFilter = TextureScaleFilter.Linear;
+					var replacementSheet = new Sheet(SheetType.BGRA, replacement.Texture);
+					var previous = worldBuffer;
+					worldBuffer = replacement;
+					worldSheet = replacementSheet;
+					previous?.Dispose();
+				}
+				catch
+				{
+					if (worldBuffer != replacement)
+						replacement.Dispose();
+					throw;
+				}
 
-			if (worldSprite == null || worldSheet.Size != worldBufferSize)
-			{
-				worldBuffer?.Dispose();
-
-				// If enableWorldFrameBufferDownscale and the world is more than twice the size of the final output size do we allow it to be downsampled!
-				worldBuffer = Context.CreateFrameBuffer(worldBufferSize);
-
-				// Pixel art scaling mode is a customized bilinear sampling
-				worldBuffer.Texture.ScaleFilter = TextureScaleFilter.Linear;
-				worldSheet = new Sheet(SheetType.BGRA, worldBuffer.Texture);
-
-				// Invalidate cached state to force a shader update
 				lastWorldViewport = Rectangle.Empty;
 				worldSprite = null;
 			}
@@ -298,10 +359,10 @@ namespace OpenRA
 				// Render the world buffer into the UI buffer
 				screenBuffer.Bind();
 
-				var scale = Window.EffectiveWindowScale;
+				var compositeSize = WorldCompositeSize;
 				var bufferScale = new float3(
-					(int)(screenSprite.Bounds.Width / scale) / worldSprite.Size.X,
-					(int)(-screenSprite.Bounds.Height / scale) / worldSprite.Size.Y,
+					compositeSize.Width / worldSprite.Size.X,
+					compositeSize.Height / worldSprite.Size.Y,
 					1f);
 
 				SpriteRenderer.EnablePixelArtScaling(true);
@@ -338,11 +399,17 @@ namespace OpenRA
 				r.SetPalette(palette);
 		}
 
-		public void EndFrame(IInputHandler inputHandler)
+		public static bool ShouldPresent(PlatformType platform, bool suspended) =>
+			platform != PlatformType.Android || !suspended;
+
+		public void EndFrame(IInputHandler inputHandler) => EndFrame(inputHandler, false);
+
+		public RenderFrameTimings EndFrame(IInputHandler inputHandler, bool measure)
 		{
 			if (renderType != RenderType.UI)
 				throw new InvalidOperationException($"EndFrame called with renderType = {renderType}, expected RenderType.UI.");
 
+			var composeStart = measure ? Stopwatch.GetTimestamp() : 0;
 			Flush();
 
 			screenBuffer.Unbind();
@@ -354,10 +421,17 @@ namespace OpenRA
 				new float3(lastBufferSize.Width / screenSprite.Size.X, -lastBufferSize.Height / screenSprite.Size.Y, 1f));
 			Flush();
 
+			var inputStart = measure ? Stopwatch.GetTimestamp() : 0;
 			Window.PumpInput(inputHandler);
-			Context.Present();
+			var presentStart = measure ? Stopwatch.GetTimestamp() : 0;
+			// SDL may have detached the EGL surface inside PumpInput.
+			if (ShouldPresent(Platform.CurrentPlatform, WindowIsSuspended))
+				Context.Present();
+			var presentEnd = measure ? Stopwatch.GetTimestamp() : 0;
 
 			renderType = RenderType.None;
+			return measure ? new RenderFrameTimings(inputStart - composeStart, presentStart - inputStart,
+				presentEnd - presentStart, presentEnd) : default;
 		}
 
 		public void DrawBatch<T>(IVertexBuffer<T> vertices, IShader shader,
@@ -372,7 +446,10 @@ namespace OpenRA
 
 		public void DrawQuadBatch(ref Vertex[] vertices, IShader shader, int numVertices)
 		{
-			tempVertexBuffer.SetData(ref vertices, numVertices);
+			if (tempVertexBuffer is IStreamingVertexBuffer<Vertex> stream)
+				stream.UploadBatch(vertices, numVertices);
+			else
+				tempVertexBuffer.SetData(ref vertices, numVertices);
 			DrawQuadBatch(tempVertexBuffer, quadIndexBuffer, shader, numVertices / 4 * 6, 0);
 		}
 
@@ -393,6 +470,22 @@ namespace OpenRA
 
 		public Size Resolution => Window.EffectiveWindowSize;
 		public Size NativeResolution => Window.NativeWindowSize;
+		internal Size WorldCompositeSize
+		{
+			get
+			{
+				var surface = Window.SurfaceSize;
+				var scale = Window.EffectiveWindowScale;
+				return new Size(Math.Max(1, (int)(surface.Width / scale)), Math.Max(1, (int)(surface.Height / scale)));
+			}
+		}
+
+		// BeginFrame quantizes the UI viewport to whole units. At fractional
+		// scales its projection differs slightly from the SDL scissor scale.
+		public float UiRasterScaleX => lastBufferSize.Width > 0
+			? screenSprite.Sheet.Size.Width / (float)lastBufferSize.Width : WindowScale;
+		public float UiRasterScaleY => lastBufferSize.Height > 0
+			? screenSprite.Sheet.Size.Height / (float)lastBufferSize.Height : WindowScale;
 		public float WindowScale => Window.EffectiveWindowScale;
 		public float NativeWindowScale => Window.NativeWindowScale;
 		public GLProfile GLProfile => Window.GLProfile;
@@ -531,6 +624,39 @@ namespace OpenRA
 		public void ReleaseWindowMouseFocus()
 		{
 			Window.ReleaseWindowMouseFocus();
+		}
+
+		public byte[] CaptureBattlefieldThumbnail(int width, int height)
+		{
+			if (worldSprite == null || width <= 0 || height <= 0 || width > 512 || height > 512 ||
+				(long)worldSheet.Size.Width * worldSheet.Size.Height > 16 * 1024 * 1024)
+				return null;
+
+			var view = worldSprite.Bounds;
+			var pixels = worldBuffer.Texture.GetData();
+			if (pixels.Length < (long)worldSheet.Size.Width * view.Height * 4 || view.Width < 1 || view.Height < 1)
+				return null;
+
+			// Sample the same upright viewport used by BeginUI, before the HUD is composited.
+			var scale = Math.Min(view.Width / (double)width, view.Height / (double)height);
+			var left = (view.Width - width * scale) / 2;
+			var top = (view.Height - height * scale) / 2;
+			var result = new byte[width * height * 4];
+			for (var y = 0; y < height; y++)
+			{
+				var row = (int)(top + (y + .5) * scale) * worldSheet.Size.Width;
+				for (var x = 0; x < width; x++)
+				{
+					var source = 4 * (row + (int)(left + (x + .5) * scale));
+					var target = 4 * (y * width + x);
+					result[target] = pixels[source];
+					result[target + 1] = pixels[source + 1];
+					result[target + 2] = pixels[source + 2];
+					result[target + 3] = 255;
+				}
+			}
+
+			return result;
 		}
 
 		public void SaveScreenshot(string path)

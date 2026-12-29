@@ -23,6 +23,98 @@ Container@INPUT_PANEL:
 							Font: Bold
 							Align: Center
 							Text: label-input-section-header
+				Container@TOUCH_TRAILS_CONTAINER:
+					Width: PARENT_WIDTH - 24
+					Height: 30
+					Children:
+						Checkbox@TOUCH_TRAILS_CHECKBOX:
+							X: 10
+							Width: PARENT_WIDTH - 20
+							Height: 25
+							Font: Regular
+							Text: checkbox-touch-trails
+				Container@TOUCH_PAN_SPEED_CONTAINER:
+					Width: PARENT_WIDTH - 24
+					Height: 50
+					Children:
+						Label@TOUCH_PAN_SPEED_LABEL:
+							X: 10
+							Width: PARENT_WIDTH - 80
+							Height: 20
+							Font: Regular
+							Text: label-touch-pan-speed
+						Label@TOUCH_PAN_SPEED_VALUE:
+							X: PARENT_WIDTH - 70
+							Width: 60
+							Height: 20
+							Align: Right
+						Slider@TOUCH_PAN_SPEED_SLIDER:
+							X: 10
+							Y: 25
+							Width: PARENT_WIDTH - 20
+							Height: 25
+							Ticks: 6
+							MinimumValue: 0.5
+							MaximumValue: 3
+				Container@TOUCH_JOYSTICK_SPEED_CONTAINER:
+					Width: PARENT_WIDTH - 24
+					Height: 50
+					Children:
+						Label@TOUCH_JOYSTICK_SPEED_LABEL:
+							X: 10
+							Width: PARENT_WIDTH - 80
+							Height: 20
+							Font: Regular
+							Text: label-touch-joystick-speed
+						Label@TOUCH_JOYSTICK_SPEED_VALUE:
+							X: PARENT_WIDTH - 70
+							Width: 60
+							Height: 20
+							Align: Right
+						Slider@TOUCH_JOYSTICK_SPEED_SLIDER:
+							X: 10
+							Y: 25
+							Width: PARENT_WIDTH - 20
+							Height: 25
+							Ticks: 6
+							MinimumValue: 0.5
+							MaximumValue: 3
+				Container@TOUCH_JOYSTICK_AXES_CONTAINER:
+					Width: PARENT_WIDTH - 24
+					Height: 64
+					Children:
+						Checkbox@TOUCH_JOYSTICK_INVERT_X:
+							X: 10
+							Y: 0
+							Width: PARENT_WIDTH - 20
+							Height: 30
+							Font: Regular
+							Text: checkbox-touch-joystick-invert-x
+						Checkbox@TOUCH_JOYSTICK_INVERT_Y:
+							X: 10
+							Y: 32
+							Width: PARENT_WIDTH - 20
+							Height: 30
+							Font: Regular
+							Text: checkbox-touch-joystick-invert-y
+				Container@TOUCH_PAN_AXES_CONTAINER:
+					Width: PARENT_WIDTH - 24
+					Height: 64
+					Children:
+						Checkbox@TOUCH_PAN_INVERT_X:
+							X: 10
+							Y: 0
+							Width: PARENT_WIDTH - 20
+							Height: 30
+							Font: Regular
+							Text: checkbox-touch-pan-invert-x
+						Checkbox@TOUCH_PAN_INVERT_Y:
+							X: 10
+							Y: 32
+							Width: PARENT_WIDTH - 20
+							Height: 30
+							Font: Regular
+							Text: checkbox-touch-pan-invert-y
 				Container@TOUCH_JOYSTICK_SIZE_CONTAINER:
 					Width: PARENT_WIDTH - 24
 					Height: 50
@@ -51,6 +143,23 @@ Container@INPUT_PANEL:
 							Font: Regular
 							Text: label-touch-production-layout-container
 						DropDownButton@TOUCH_PRODUCTION_LAYOUT_DROPDOWN:
+							ShowSeparator: false
+							X: 10
+							Y: 25
+							Width: PARENT_WIDTH - 20
+							Height: 25
+							Font: Regular
+				Container@TOUCH_HANDED_MODE_CONTAINER:
+					Width: PARENT_WIDTH - 24
+					Height: 50
+					Children:
+						Label@TOUCH_HANDED_MODE_LABEL:
+							X: 10
+							Width: PARENT_WIDTH - 20
+							Height: 20
+							Font: Regular
+							Text: label-touch-handed-mode
+						DropDownButton@TOUCH_HANDED_MODE_DROPDOWN:
 							ShowSeparator: false
 							X: 10
 							Y: 25

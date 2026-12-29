@@ -44,6 +44,10 @@ e2:
 		Start: 292
 	icon:
 		Filename: e2icon.shp
+	garrison-muzzle:
+		Filename: uccons.shp
+		Length: *
+		Tick: 80
 
 flakt:
 	Inherits: ^ArmedInfantry

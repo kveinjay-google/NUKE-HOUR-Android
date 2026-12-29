@@ -21,6 +21,7 @@ namespace OpenRA.Graphics
 		readonly int size;
 		readonly SheetBuilder builder;
 		readonly IFont font;
+		readonly bool ownsFont = true;
 		readonly Cache<char, GlyphInfo> glyphs;
 		readonly Cache<(char C, int Radius), Sprite> contrastGlyphs;
 		readonly Cache<int, float[]> dilationElements;
@@ -51,6 +52,28 @@ namespace OpenRA.Graphics
 			TopOffset = size - ascender;
 		}
 
+		// Renderer-owned variants share the font face but cache glyphs at their own size.
+		// The source must outlive its variants; Renderer disposes the whole font collection together.
+		public SpriteFont CreateSizeVariant(int size, int ascender)
+		{
+			if (size < 1 || size > 512 || ascender < 0 || ascender > size)
+				throw new ArgumentOutOfRangeException(nameof(size));
+			return new SpriteFont(this, size, ascender);
+		}
+
+		SpriteFont(SpriteFont source, int size, int ascender)
+		{
+			font = source.font;
+			ownsFont = false;
+			builder = source.builder;
+			deviceScale = source.deviceScale;
+			this.size = size;
+			TopOffset = size - ascender;
+			glyphs = new Cache<char, GlyphInfo>(CreateGlyph);
+			contrastGlyphs = new Cache<(char, int), Sprite>(CreateContrastGlyph);
+			dilationElements = new Cache<int, float[]>(CreateCircularWeightMap);
+		}
+
 		public void SetScale(float scale)
 		{
 			deviceScale = scale;
@@ -58,7 +81,20 @@ namespace OpenRA.Graphics
 			contrastGlyphs.Clear();
 		}
 
-		void DrawTextContrast(string text, float2 location, Color contrastColor, int contrastOffset)
+		// Keep the original atlas. Weak final rows can disappear during blending
+		// on dark terrain. Only the caption outline uses this shorter view.
+		Sprite ContrastSprite(char ch, GlyphInfo glyph, int radius, bool caption)
+		{
+			var full = contrastGlyphs[(ch, radius)];
+			if (!caption || glyph.InkRows <= 0 || glyph.InkRows >= glyph.Sprite.Bounds.Height)
+				return full;
+
+			var rect = full.Bounds;
+			return glyph.CaptionOutline ??= new Sprite(full.Sheet,
+				new Rectangle(rect.X, rect.Y, rect.Width, glyph.InkRows + 2 * radius), full.Channel);
+		}
+
+		void DrawTextContrast(string text, float2 location, Color contrastColor, int contrastOffset, bool caption = false)
 		{
 			// Offset from the baseline position to the top-left of the glyph for rendering
 			location += new float2(0, size);
@@ -82,7 +118,7 @@ namespace OpenRA.Graphics
 				// Convert screen coordinates back to UI coordinates for drawing
 				if (g.Sprite != null)
 				{
-					var contrastSprite = contrastGlyphs[(s, screenContrast)];
+					var contrastSprite = ContrastSprite(s, g, screenContrast, caption);
 					Game.Renderer.RgbaSpriteRenderer.DrawSprite(contrastSprite,
 						(screen + g.Offset - contrastVector) / deviceScale,
 						1f / deviceScale,
@@ -175,6 +211,91 @@ namespace OpenRA.Graphics
 				}
 
 				p += new float2(g.Advance / deviceScale, 0);
+			}
+		}
+
+		float2 FittedLabelScale(int2 bounds, float width, float height)
+		{
+			var sx = Math.Min(1f, width / Math.Max(1, bounds.X));
+			var sy = Math.Min(height / size, Math.Min(1f, sx + 0.18f));
+			return new float2(sx, sy);
+		}
+
+		// Physical pixels from the label centre to the last occupied row
+		// (exclusive). Retain subpixel precision until the final placement.
+		public float FittedLabelBottomPixels(string text, float width, float height, bool outlined)
+		{
+			if (string.IsNullOrEmpty(text) || width <= 0 || height <= 0)
+				return 0;
+
+			var bounds = Measure(text);
+			var fits = bounds.X <= width && bounds.Y <= height;
+			var sy = fits ? 1f : FittedLabelScale(bounds, width, height).Y;
+			var stroke = outlined ? Math.Max(1, (int)deviceScale) : 0;
+			var descent = int.MinValue;
+			foreach (var ch in text)
+			{
+				var g = glyphs[ch];
+				if (g.InkRows > 0)
+					descent = Math.Max(descent, g.Offset.Y + g.InkRows);
+			}
+
+			return descent == int.MinValue ? 0 : (0.5f * size * deviceScale + descent + stroke) * sy;
+		}
+
+		// Only squeeze long labels. Preserve the pixel-aligned path for text that already fits.
+		public void DrawFittedLabel(string text, float2 center, float width, float height, Color fg, Color bg) =>
+			DrawFittedLabel(text, center, width, height, fg, bg, false);
+
+		public void DrawFittedCaption(string text, float2 center, float width, float height, Color fg, Color bg) =>
+			DrawFittedLabel(text, center, width, height, fg, bg, true);
+
+		void DrawFittedLabel(string text, float2 center, float width, float height, Color fg, Color bg, bool caption)
+		{
+			if (string.IsNullOrEmpty(text) || width <= 0 || height <= 0)
+				return;
+
+			var bounds = Measure(text);
+			// A caption at fractional scale is already anchored to the physical
+			// cell edge. Let the GPU rasterize that position without a second
+			// round to nominal window coordinates.
+			if ((!caption || deviceScale == (int)deviceScale) && bounds.X <= width && bounds.Y <= height)
+			{
+				var origin = center - 0.5f * bounds.ToFloat2();
+				if (bg.A != 0)
+					DrawTextContrast(text, origin, bg, 1, caption);
+
+				DrawText(text, origin, fg);
+				return;
+			}
+
+			var fit = FittedLabelScale(bounds, width, height);
+			var sx = fit.X;
+			var sy = fit.Y;
+			var scale = new float3(sx / deviceScale, sy / deviceScale, 1f);
+			var outline = Math.Max(1, (int)deviceScale);
+			var start = center + new float2(-0.5f * sx * bounds.X, 0.5f * sy * size);
+			for (var pass = bg.A == 0 ? 1 : 0; pass < 2; pass++)
+			{
+				var color = pass == 0 ? bg : fg;
+				var tint = new float3(color.R / 255f, color.G / 255f, color.B / 255f);
+				var pen = start;
+				foreach (var ch in text)
+				{
+					var g = glyphs[ch];
+					if (g.Sprite != null)
+					{
+						var sprite = pass == 0 ? ContrastSprite(ch, g, outline, caption) : g.Sprite;
+						var border = pass == 0 ? outline : 0;
+						var location = pen + new float2((g.Offset.X - border) * scale.X, (g.Offset.Y - border) * scale.Y);
+						var tl = new float3(location.X, location.Y, 0);
+						var right = new float3(sprite.Size.X * scale.X, 0, 0);
+						var down = new float3(0, sprite.Size.Y * scale.Y, 0);
+						Game.Renderer.RgbaSpriteRenderer.DrawSprite(sprite, tl, tl + right, tl + right + down, tl + down, tint, 1f);
+					}
+
+					pen += new float2(g.Advance * scale.X, 0);
+				}
 			}
 		}
 
@@ -314,6 +435,11 @@ namespace OpenRA.Graphics
 					var p = glyph.Data[j * glyph.Size.Width + i];
 					if (p != 0)
 					{
+						// Ignore faint antialiasing fringes when anchoring captions.
+						// Keep every original texel in the foreground glyph.
+						if (p >= 48)
+							g.InkRows = j + 1;
+
 						var q = destStride * (j + s.Bounds.Top) + 4 * (i + s.Bounds.Left);
 						dest[q] = p;
 						dest[q + 1] = p;
@@ -452,12 +578,14 @@ namespace OpenRA.Graphics
 
 		public void Dispose()
 		{
-			font.Dispose();
+			if (ownsFont) font.Dispose();
 		}
 	}
 
 	sealed class GlyphInfo
 	{
+		public int InkRows;
+		public Sprite CaptionOutline;
 		public float Advance;
 		public int2 Offset;
 		public Sprite Sprite;

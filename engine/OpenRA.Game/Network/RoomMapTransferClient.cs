@@ -43,14 +43,15 @@ namespace OpenRA.Network
 					download = null;
 					pending = null;
 				}
-				upload = RoomMapArchive.Export(Game.ModData.MapCache[uid].Package);
+				upload = RoomMapArchive.Export(Game.ModData.MapCache[uid].Package, Game.ModData);
 				uploadUid = uid;
 				uploadOffset = 0;
 				expires = Environment.TickCount64 + 120000;
 				Queue($"offer {uid} {RoomMapArchive.Hash(upload)} {upload.Length}");
 			}
-			catch (Exception)
+			catch (Exception e)
 			{
+				Log.Write("client", "[MAP] Room map export failed: " + e);
 				upload = null;
 				uploadUid = null;
 				// Maps with custom scripts/assets still work when preinstalled by the administrator.
@@ -82,6 +83,16 @@ namespace OpenRA.Network
 			download = null;
 			pending = null;
 		}
+
+        // User cancellation is sticky for this map until Retry; it does not disconnect the room.
+        public void PauseDownload()
+        {
+            var uid=requestedUid;
+            failedUid=uid;
+            if(uid!=null && Game.ModData!=null)
+                Game.ModData.MapCache[uid].RoomDownloadFailed();
+            Cancel();
+        }
 
 		public bool Retry(string uid)
 		{
@@ -154,6 +165,7 @@ namespace OpenRA.Network
 					var count = Math.Min(RoomMapArchive.ChunkBytes, upload.Length - offset);
 					Queue($"put {uploadUid} {offset} {Convert.ToBase64String(upload, offset, count)}");
 					uploadOffset += count;
+					expires = Environment.TickCount64 + 120000;
 				}
 				else if (parts.Length == 6 && parts[0] == "data" && parts[1] == requestedUid &&
 					requestedUid == manager.LobbyInfo.GlobalSettings.Map)
@@ -164,6 +176,7 @@ namespace OpenRA.Network
 					if (download.Length != total || download.Sha256 != parts[2])
 						throw new InvalidDataException();
 					download.Append(offset, Convert.FromBase64String(parts[5]));
+					expires = Environment.TickCount64 + 120000;
 					Game.ModData.MapCache[requestedUid].RoomDownloadProgress(download.Offset, total);
 					if (download.Complete)
 					{

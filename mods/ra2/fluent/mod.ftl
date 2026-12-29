@@ -7,7 +7,7 @@ notification-room-map-transfer-failed = Map transfer failed. Rejoin to retry, or
 notification-room-map-manual-install = This map requires manual installation on the server and all players' devices.
 
 mod-title = NUKE HOUR
-mod-windowtitle = NUKE HOUR
+mod-windowtitle = Nuke Hour
 
 ## LogoStripeLoadScreen
 loadscreen-loading = Carving wooden nickels..., Preparing paratroopers..., Welcoming you to Texas..., Optimizing helium mix..., Receiving thoughts..., Igniting boosters...

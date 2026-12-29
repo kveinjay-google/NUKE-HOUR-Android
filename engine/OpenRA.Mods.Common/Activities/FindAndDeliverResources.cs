@@ -102,6 +102,10 @@ namespace OpenRA.Mods.Common.Activities
 
 				QueueChild(new MoveToDock(self, dockLineColor: dockClient.DockLineColor));
 				hasDeliveredLoad = true;
+
+				// A delivery can relocate the actor (e.g. a Chrono Miner). Search for the next
+				// field only after unloading, using the actor's new position.
+				return false;
 			}
 
 			// After a failed search, wait and sit still for a bit before searching again.
@@ -164,6 +168,9 @@ namespace OpenRA.Mods.Common.Activities
 			moveCooldownHelper.NotifyMoveQueued();
 			QueueChild(new HarvestResource(self, closestHarvestableCell.Value));
 			lastHarvestedCell = closestHarvestableCell.Value;
+			// The explicit order directs the first harvest. Subsequent searches retain
+			// this field as their preference, but must check reachability from the actor.
+			orderLocation = null;
 			hasHarvestedCell = true;
 			return false;
 		}
@@ -218,9 +225,9 @@ namespace OpenRA.Mods.Common.Activities
 				searchRadius,
 				harvInfo.SearchEntireMapOnFailure))
 			{
-				var searchSources = searchRadiusSquared.HasValue
-					? new[] { searchFromLoc, self.Location }
-					: new[] { self.Location };
+				// The previous field defines the search radius, never a path origin. It may
+				// now be across impassable terrain after teleportation or transport.
+				var searchSources = new[] { self.Location };
 
 				var path = mobile.PathFinder.FindPathToTargetCellByPredicate(
 					self,

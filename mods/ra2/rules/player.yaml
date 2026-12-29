@@ -1,6 +1,9 @@
 ^BasePlayer:
 	AlwaysVisible:
 	Shroud:
+		FogCheckboxEnabled: false
+		FogCheckboxLocked: true
+		FogCheckboxVisible: false
 	PlayerResources:
 		DefaultCashDropdownLabel: dropdown-starting-cash.label
 		DefaultCashDropdownDescription: dropdown-starting-cash.description
@@ -12,6 +15,48 @@ EditorPlayer:
 	Inherits: ^BasePlayer
 
 Player:
+	LobbyPrerequisiteCheckbox@AI_0:
+		ID: ai-repair-buildings
+		Label: checkbox-ai-repair-buildings.label
+		Description: checkbox-ai-repair-buildings.description
+		Enabled: True
+		DisplayOrder: 11
+		Prerequisites: global-ai-repair-buildings
+	GrantConditionOnPrerequisite@AI_0:
+		Prerequisites: global-ai-repair-buildings
+		Condition: ai-repair-buildings
+	LobbyPrerequisiteCheckbox@AI_1:
+		ID: ai-capture-tech
+		Label: checkbox-ai-capture-tech.label
+		Description: checkbox-ai-capture-tech.description
+		Enabled: True
+		DisplayOrder: 12
+		Prerequisites: global-ai-capture-tech
+	GrantConditionOnPrerequisite@AI_1:
+		Prerequisites: global-ai-capture-tech
+		Condition: ai-capture-tech
+	LobbyPrerequisiteCheckbox@AI_2:
+		ID: ai-superweapons
+		Label: checkbox-ai-superweapons.label
+		Description: checkbox-ai-superweapons.description
+		Enabled: True
+		DisplayOrder: 13
+		Prerequisites: global-ai-superweapons
+	GrantConditionOnPrerequisite@AI_2:
+		Prerequisites: global-ai-superweapons
+		Condition: ai-superweapons
+	LobbyPrerequisiteCheckbox@AI_3:
+		ID: ai-expand-base
+		Label: checkbox-ai-expand-base.label
+		Description: checkbox-ai-expand-base.description
+		Enabled: True
+		DisplayOrder: 14
+		Prerequisites: global-ai-expand-base
+	GrantConditionOnPrerequisite@AI_3:
+		Prerequisites: global-ai-expand-base
+		Condition: ai-expand-base
+	BridgeRepairBotModule:
+	RetailKeyboardCommands:
 	GrantConditionOnPrerequisite@NATIVE_SNIPE:
 		Prerequisites: radar, ~infantry.england
 		Condition: native-snipe
@@ -61,6 +106,10 @@ Player:
 		Prerequisite: can-build-gtgcan
 		RequiresCondition: native-gtgcan
 	Ra2GameRules:
+	Ra2CratePurchase:
+	SuperweaponBans:
+	SkirmishHeroUnlocks:
+	SkirmishEliteProductionOptions:
 	Inherits: ^BasePlayer
 	TechTree:
 	ClassicProductionQueue@Building:
@@ -204,6 +253,7 @@ Player:
 		Prerequisites: techlevel.infonly, techlevel.low, techlevel.medium, techlevel.unrestricted
 		Id: unrestricted
 	GrantConditionOnPrerequisiteManager:
+	DebugEliteProductionIconOverlay:
 	ProductionIconOverlayManager:
 		Image: cameo-chevron
 		Sequence: idle

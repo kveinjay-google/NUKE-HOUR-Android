@@ -12,7 +12,7 @@ yhvr:
 	UpdatesPlayerStatistics:
 		AddToArmyValue: true
 	DeliversCash:
-		Payload: 250
+		Payload: 900
 		PlayerExperience: 25
 		Voice: Move
 	Tooltip:
@@ -20,9 +20,9 @@ yhvr:
 	Selectable:
 		Bounds: 1544, 2509, 0, -289
 	Health:
-		HP: 400
+		HP: 300
 	Armor:
-		Type: Light
+		Type: Heavy
 	Mobile:
 		Speed: 110
 		TurnSpeed: 24
@@ -56,13 +56,28 @@ yhvr:
 	HitShape:
 	WithCargoPipsDecoration:
 		Position: BottomLeft
-		RequiresSelection: true
+		PipCount: 12
+		RequiresSelection: false
 		Palette: pips
 		CustomPipSequences:
 			blue: pip-blue
 			yellow: pip-yellow
 			green: pip-green
 			red: pip-red
+	# Retail Trainable=no: no ranks, rank bonuses or veterancy crate eligibility.
+	-GainsExperience:
+	-FirepowerMultiplier@VETERAN:
+	-FirepowerMultiplier@ELITE:
+	-DamageMultiplier@VETERAN:
+	-DamageMultiplier@ELITE:
+	-SpeedMultiplier@VETERAN:
+	-SpeedMultiplier@ELITE:
+	-ReloadDelayMultiplier@VETERAN:
+	-ReloadDelayMultiplier@ELITE:
+	-ChangesHealth@ELITE:
+	-InaccuracyMultiplier@ELITE:
+	-WithDecoration@VETERAN:
+	-WithDecoration@ELITE:
 
 bsub:
 	Inherits: ^Ship
@@ -78,13 +93,13 @@ bsub:
 	Valued:
 		Cost: 2000
 	DeliversCash:
-		Payload: 1000
+		Payload: 2000
 		PlayerExperience: 100
 		Voice: Move
 	Tooltip:
 		Name: actor-bsub.name
 	Health:
-		HP: 800
+		HP: 1200
 	Armor:
 		Type: Heavy
 	Mobile:
@@ -135,6 +150,7 @@ bsub:
 		InitialStance: Defend
 		InitialStanceAI: AttackAnything
 	MissileSpawnerMaster:
+		ArmamentNames: secondary
 		Actors: bmisl, bmisl
 		SpawnAllAtOnce: true
 		RespawnTicks: 300

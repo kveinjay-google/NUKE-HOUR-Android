@@ -68,7 +68,7 @@ sealed class StartupCopy
         ViewLicense = "重要声明与许可证",
         Acknowledgements = "鸣谢",
         Close = "关闭",
-        Supporters = "支持者\n\n美食\n北海\n小杰\n美食4\n姜\nLonely\n龙华力宏\n许\nZzz77zzZ\nYung\n\n社区贡献\n\nOpenRA Contributors",
+        Supporters = "支持者\n\nzh c\nG\n深秋\n海阔天空\nzc\nxm\n灯火楼台\n雨季小水\n1111\n大哥\nLucky譚\n入戏太深\nLonely\n舒克\nYung\nFreedoom\n💰峰轻云淡\n艾力哥\n萌新\nZsn\n贺儿\n哇哒西蛙\n美食\n北海\n小杰\n美食4\n姜\n龙华力宏\n许\nZzz77zzZ\n\n社区贡献\n\nOpenRA Contributors",
         Imported = "已导入",
         NotImported = "未导入",
         EnterGame = "进入游戏",
@@ -98,7 +98,7 @@ sealed class StartupCopy
         ViewLicense = "Important Notice & Licenses",
         Acknowledgements = "Acknowledgements",
         Close = "Close",
-        Supporters = "SUPPORTERS\n\n美食\n北海\n小杰\n美食4\n姜\nLonely\n龙华力宏\n许\nZzz77zzZ\nYung\n\nCOMMUNITY CONTRIBUTORS\n\nOpenRA Contributors",
+        Supporters = "SUPPORTERS\n\nzh c\nG\n深秋\n海阔天空\nzc\nxm\n灯火楼台\n雨季小水\n1111\n大哥\nLucky譚\n入戏太深\nLonely\n舒克\nYung\nFreedoom\n💰峰轻云淡\n艾力哥\n萌新\nZsn\n贺儿\n哇哒西蛙\n美食\n北海\n小杰\n美食4\n姜\n龙华力宏\n许\nZzz77zzZ\n\nCOMMUNITY CONTRIBUTORS\n\nOpenRA Contributors",
         Imported = "Imported",
         NotImported = "Not imported",
         EnterGame = "Enter Game",
@@ -126,7 +126,7 @@ sealed class StartupCopy
     Label = "NUKE HOUR",
     MainLauncher = true,
     Theme = "@android:style/Theme.Black.NoTitleBar.Fullscreen",
-    ScreenOrientation = ScreenOrientation.Landscape,
+    ScreenOrientation = ScreenOrientation.SensorLandscape,
     LaunchMode = LaunchMode.SingleTask,
     ConfigurationChanges = ConfigChanges.Orientation
         | ConfigChanges.ScreenSize
@@ -143,6 +143,7 @@ public sealed partial class MainActivity : Activity
     const string Tag = "OpenRA.Android";
     const int ImportTreeRequest = 1101;
     const int ImportFilesRequest = 1102;
+    const int SaveImportRequest = 1112;
     const int ExportFailureRequest = 1103;
     internal AndroidFailureDiagnostics? FailureDiagnostics;
     internal AndroidRuntimePerformanceController? RuntimePerformance;
@@ -154,7 +155,7 @@ public sealed partial class MainActivity : Activity
     bool returnToGame;
     WifiManager.MulticastLock? multicastLock;
     readonly RetailContentCatalog retailCatalog = new();
-    AlertDialog? importDialog;
+    Dialog? importDialog;
     FrameLayout? rootLayout;
     internal View? GameSurface { get; private set; }
     View? startupOverlay;
@@ -167,9 +168,27 @@ public sealed partial class MainActivity : Activity
     string ContentRoot => Path.Combine(SupportPath, "Content");
     string RetailContentDir => Path.Combine(ContentRoot, "ra2");
 
+    RetailContentStatus InspectInstalledContent()
+    {
+        var retailFiles = Directory.Exists(RetailContentDir)
+            ? Directory.EnumerateFiles(RetailContentDir, "*", SearchOption.AllDirectories) : Enumerable.Empty<string>();
+        // Admission publishes complete packages directly into this mounted directory.
+        // Pending/rejected candidates are under a separate Content directory and cannot count here.
+        var mapRoot = Path.Combine(SupportPath, "maps", "ra2", "nukehour-storage-v1");
+        var mapFiles = Directory.Exists(mapRoot)
+            ? Directory.EnumerateFiles(mapRoot, "*", SearchOption.TopDirectoryOnly)
+                .Take(4096).Where(path => Path.GetExtension(path).Equals(".oramap", StringComparison.OrdinalIgnoreCase)
+                    && (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0)
+            : Enumerable.Empty<string>();
+        return retailCatalog.Inspect(retailFiles.Concat(mapFiles));
+    }
+
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        StartMouseConnectionMonitor();
+        ConfigureStartupMemory();
+        VolumeControlStream = global::Android.Media.Stream.Music;
         RefreshNativeLanguage();
         if (Intent?.GetBooleanExtra("nukehour-keystore-selftest", false) == true)
             System.Threading.ThreadPool.QueueUserWorkItem(_ =>
@@ -184,7 +203,7 @@ public sealed partial class MainActivity : Activity
         ALog.Info(Tag, $"FilesDir: {FilesDir?.AbsolutePath}");
         ALog.Info(Tag, "Device: " + $"{Build.Manufacturer} {Build.Model} (api {Build.VERSION.SdkInt}, abi {Build.SupportedAbis?[0]})");
 
-        RequestedOrientation = ScreenOrientation.Landscape;
+        ApplyScreenOrientation();
 
         Window?.AddFlags(WindowManagerFlags.KeepScreenOn);
         Window?.AddFlags(WindowManagerFlags.Fullscreen);
@@ -263,34 +282,19 @@ public sealed partial class MainActivity : Activity
     internal void OpenContentManagement()
     {
         RefreshNativeLanguage();
-        returnToGame = hostStarted;
-        if (startupOverlay == null)
-            ShowStartupNotice();
+        ShowImportManagement();
     }
 
     void RefreshNativeLanguage()
     {
-        var preference = LanguageSelectionPolicy.SystemPreference;
-        try
-        {
-            var settingsPath = Path.Combine(SupportPath, "settings.yaml");
-            if (File.Exists(settingsPath))
-            {
-                var root = new MiniYaml(string.Empty, MiniYaml.FromFile(settingsPath));
-                preference = root.NodeWithKeyOrDefault("Game")?.Value
-                    .NodeWithKeyOrDefault("Language")?.Value.Value ?? preference;
-            }
-        }
-        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is YamlException)
-        {
-            ALog.Warn(Tag, "Unable to read native language preference: " + e.GetType().Name);
-        }
         var systemLanguage = Resources?.Configuration?.Locales?.Get(0)?.ToLanguageTag() ?? CultureInfo.CurrentUICulture.Name;
-        StartupCopy.EffectiveLanguage = LanguageSelectionPolicy.Resolve(preference, systemLanguage);
+        StartupCopy.EffectiveLanguage = LanguageSelectionPolicy.Resolve(LanguageSelectionPolicy.SystemPreference, systemLanguage);
     }
 
     void CloseContentManagement()
     {
+        CloseNativePage();
+        importManagementVisible = false;
         if (startupOverlay != null)
             rootLayout?.RemoveView(startupOverlay);
         startupOverlay = null;
@@ -382,97 +386,21 @@ public sealed partial class MainActivity : Activity
 
     void ShowStartupNotice()
     {
-        var copy = StartupCopy.Current;
-        var overlay = CreateArtPage("cc-soviet-subpage-import.png");
-        var outline = new global::Android.Graphics.Drawables.GradientDrawable();
-        outline.SetColor(global::Android.Graphics.Color.Transparent);
-        outline.SetCornerRadius(Dp(14));
-        outline.SetStroke(Dp(2), global::Android.Graphics.Color.Rgb(151, 55, 39));
-        overlay.Foreground = outline;
-        overlay.LayoutChange += (_, _) => ApplySafeMargins(overlay, 12);
-        var rootScroll = new ScrollView(this) { FillViewport = true };
-        var content = new LinearLayout(this) { Orientation = Orientation.Vertical };
-        content.Background = PanelBackground(236, 10, 1);
-        content.SetPadding(Dp(18), Dp(18), Dp(18), Dp(18));
-        rootScroll.AddView(content, new FrameLayout.LayoutParams(-1, -2));
-        var scrollFrame = new FrameLayout.LayoutParams(-1, -1);
-        scrollFrame.SetMargins(Dp(18), Dp(18), Dp(18), Dp(48));
-        overlay.AddView(rootScroll, scrollFrame);
-
-        importStatusLabel = NoticeText(string.Empty, 22, Gold);
-        importStatusLabel.SetTypeface(global::Android.Graphics.Typeface.Create("sans-serif", global::Android.Graphics.TypefaceStyle.Normal),
-            global::Android.Graphics.TypefaceStyle.Normal);
-        var statusParams = new LinearLayout.LayoutParams(-1, -2);
-        statusParams.BottomMargin = Dp(12);
-        content.AddView(importStatusLabel, statusParams);
-
-        var fileCard = new LinearLayout(this) { Orientation = Orientation.Vertical };
-        fileCard.Background = PanelBackground(236, 10, 1);
-        fileCard.SetPadding(Dp(IsNativeTablet ? 12 : 10), 0, Dp(IsNativeTablet ? 12 : 10), Dp(10));
-        var details = NativeButton(StartupCopy.IsChinese ? "资源文件状态 · 查看全部" : "Resource Status · View All", ShowContentDetails);
-        details.SetTextColor(Gold);
-        details.SetTypeface(details.Typeface, global::Android.Graphics.TypefaceStyle.Normal);
-        details.SetTextSize(ComplexUnitType.Sp, 15);
-        details.Background = null;
-        fileCard.AddView(details, new LinearLayout.LayoutParams(-1, Dp(IsNativeTablet ? 42 : 36)));
-        resourceStatusList = new LinearLayout(this) { Orientation = Orientation.Vertical };
-        resourceStatusScroll = new ScrollView(this) { FillViewport = true };
-        resourceStatusScroll.AddView(resourceStatusList, new FrameLayout.LayoutParams(-1, -2));
-        fileCard.AddView(resourceStatusScroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        var resourceParams = new LinearLayout.LayoutParams(-1, Dp(IsNativeTablet ? 150 : 128));
-        resourceParams.BottomMargin = Dp(12);
-        content.AddView(fileCard, resourceParams);
-        var spacer = new View(this);
-        content.AddView(spacer, new LinearLayout.LayoutParams(-1, 0, 1));
-        content.AddView(CreateActionGrid(copy), new LinearLayout.LayoutParams(-1, Dp((IsNativeTablet ? 56 : 48) * 2 + 12)));
-        rootScroll.LayoutChange += (_, _) =>
+        CloseNativePage();
+        RefreshNativeLanguage();
+        if (launcherHomeVisible)
         {
-            var minimumFileHeight = Dp(IsNativeTablet ? 150 : 82);
-            var actionHeight = Dp((IsNativeTablet ? 56 : 48) * 2 + 12);
-            var fixedHeight = Dp(36 + 24) + importStatusLabel.MeasuredHeight + actionHeight;
-            var cardHeight = Math.Max(rootScroll.Height, fixedHeight + minimumFileHeight);
-            content.SetMinimumHeight(cardHeight);
-            var desired = Math.Max(minimumFileHeight, cardHeight - fixedHeight);
-            if (!IsNativeTablet) desired = Math.Min(Dp(128), desired);
-            if (resourceParams.Height != desired)
-            {
-                resourceParams.Height = desired;
-                fileCard.LayoutParameters = resourceParams;
-            }
-        };
-
-        var versionLabel = NoticeText(ProductVersionText(), 13, Muted);
-        versionLabel.Gravity = GravityFlags.End | GravityFlags.CenterVertical;
-        var versionParams = new FrameLayout.LayoutParams(-1, Dp(24), GravityFlags.Bottom);
-        versionParams.SetMargins(Dp(18), 0, Dp(18), Dp(18));
-        overlay.AddView(versionLabel, versionParams);
-
+            ShowLauncherHome();
+            return;
+        }
+        if (startupOverlay != null) rootLayout?.RemoveView(startupOverlay);
+        var overlay = NewImporterPage();
+        var panel = AddImporterShell(overlay, ShellCopy("资源管理", "Resources"), "resources");
+        PopulateResourceHome(panel, false);
         startupOverlay = overlay;
-        rootLayout?.AddView(overlay, new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MatchParent,
-            ViewGroup.LayoutParams.MatchParent));
+        rootLayout?.AddView(overlay, new FrameLayout.LayoutParams(-1, -1));
         RefreshStartupNotice();
     }
-
-	View CreateActionGrid(StartupCopy copy)
-	{
-		var grid = new LinearLayout(this) { Orientation = Orientation.Vertical };
-		var firstRow = new LinearLayout(this) { Orientation = Orientation.Horizontal };
-		var secondRow = new LinearLayout(this) { Orientation = Orientation.Horizontal };
-
-		var importButton = NativeButton(copy.ImportFiles, ChooseImportSource);
-		var licenseButton = NativeButton(copy.ViewLicense, ShowLicenseAndNotice);
-		var acknowledgementsButton = NativeButton(copy.Acknowledgements, ShowAcknowledgements);
-		enterGameButton = NativeButton(returnToGame ? (StartupCopy.IsChinese ? "返回游戏" : "Return to game") : copy.EnterGame, EnterGame);
-
-		AddActionRow(firstRow, importButton, licenseButton);
-		AddActionRow(secondRow, acknowledgementsButton, enterGameButton);
-		grid.AddView(firstRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1));
-		var secondRowParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1);
-		secondRowParams.SetMargins(0, Dp(12), 0, 0);
-		grid.AddView(secondRow, secondRowParams);
-		return grid;
-	}
 
 	void AddActionRow(LinearLayout row, Button left, Button right)
 	{
@@ -506,37 +434,37 @@ public sealed partial class MainActivity : Activity
 
     void RefreshStartupNotice(string? message = null)
     {
-        var status = retailCatalog.Inspect(RetailContentDir);
+        if (importManagementVisible)
+        {
+            RefreshImportManagement(message);
+            return;
+        }
+        var status = InspectInstalledContent();
+        var canCheckMaps = CanValidatePendingMaps(status);
         var missing = string.Join(", ", status.MissingBaseFiles.Concat(status.MissingAudioFiles));
         if (importStatusLabel != null)
-            importStatusLabel.Text = ReadyStatusLine(status, message ?? (status.CanEnterGame
-				? StartupCopy.Current.Ready
+            importStatusLabel.Text = message ?? (status.CanEnterGame
+				? ShellCopy("资源已就绪", "Resources ready")
+				: canCheckMaps
+					? (StartupCopy.IsChinese ? "地图待引擎验证；进入游戏检查后，只有通过的地图才会显示。" : "Maps await engine validation. Enter the game to check them; only accepted maps will appear.")
 				: status.CanLaunchBaseGame
 					? StartupCopy.Current.MissingMaps
-					: StartupCopy.Current.Missing + missing));
+					: StartupCopy.Current.Missing + missing);
 
-		if (resourceStatusList != null)
-		{
-			resourceStatusList.RemoveAllViews();
-			foreach (var file in status.Files)
-			{
-				var imported = file.Imported;
-				var line = NoticeText(
-					$"●  {file.FileName} — {FilePurpose(file.FileName)} · " +
-					(imported ? StartupCopy.Current.Imported : StartupCopy.Current.NotImported),
-					15,
-					imported
-						? global::Android.Graphics.Color.Rgb(91, 201, 126)
-						: global::Android.Graphics.Color.Rgb(154, 166, 178));
-				line.SetMinHeight(Dp(IsNativeTablet ? 28 : 24));
-                line.SetPadding(0, 0, 0, Dp(5));
-				resourceStatusList.AddView(line, new LinearLayout.LayoutParams(
-					ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
-			}
-		}
+        RefreshResourceRows(status);
 
         if (enterGameButton != null)
-            enterGameButton.Enabled = returnToGame || status.CanEnterGame;
+        {
+            enterGameButton.Enabled = launcherHomeVisible || returnToGame || status.CanEnterGame || canCheckMaps;
+            if (launcherHomeVisible)
+            {
+                enterGameButton.Text = status.CanEnterGame || canCheckMaps || returnToGame
+                    ? ShellCopy("进入游戏", "Enter game") : ShellCopy("导入游戏", "Import game");
+                return;
+            }
+            enterGameButton.Text = returnToGame ? (StartupCopy.IsChinese ? "返回游戏" : "Return to game")
+                : canCheckMaps ? (StartupCopy.IsChinese ? "进入游戏并检查地图" : "Enter Game & Check Maps") : StartupCopy.Current.EnterGame;
+        }
     }
 
 	static string ReadyStatusLine(RetailContentStatus status, string message)
@@ -546,10 +474,11 @@ public sealed partial class MainActivity : Activity
 		{
 			RetailContentProfile.RedAlert2 => chinese ? "红警 2 兼容资源" : "Red Alert 2 compatible",
 			RetailContentProfile.CombinedCollection => chinese ? "红警 2 + 尤里的复仇兼容资源" : "RA2 + Yuri's Revenge compatible",
-			RetailContentProfile.SteamComplete => chinese ? "Steam 完整合集兼容资源" : "Steam complete collection compatible",
+			RetailContentProfile.SteamComplete or RetailContentProfile.CompleteCollection => chinese ? "完整资源合集（本体＋尤里＋地图／影音）" : "Complete resource collection (RA2 + Yuri + maps/media)",
+            RetailContentProfile.YuriExpansion => chinese ? "尤里复仇资源（还需红警 2 本体）" : "Yuri expansion resources (RA2 base still required)",
 			_ => chinese ? "资源不完整" : "Incomplete content",
 		};
-		return $"NUKE HOUR  ·  {message}\n{(chinese ? "识别到的内容" : "Detected content")}: {profile}";
+		return $"{message}\n{(chinese ? "识别到的内容" : "Detected content")}: {profile}";
 	}
 
 	static string FilePurpose(string fileName)
@@ -593,16 +522,14 @@ public sealed partial class MainActivity : Activity
             CloseContentManagement();
             return;
         }
-        var status = retailCatalog.Inspect(RetailContentDir);
-		if (!status.CanEnterGame)
+        var status = InspectInstalledContent();
+		if (!status.CanEnterGame && !CanValidatePendingMaps(status))
         {
             RefreshStartupNotice();
             return;
         }
 
-        if (startupOverlay != null)
-            rootLayout?.RemoveView(startupOverlay);
-        startupOverlay = null;
+        ShowGameStartupProgress();
         StartHost();
     }
 
@@ -622,31 +549,29 @@ public sealed partial class MainActivity : Activity
         }
     }
 
-    void ShowImportFailure(string? detail = null)
+    void ShowImportFailure(string? detail = null, AndroidFailureReport? report = null)
     {
+        report ??= CaptureImportFailure(new InvalidDataException(detail ?? StartupCopy.Current.ImportFailed), "selection or transfer");
+        var captured = report;
         new AlertDialog.Builder(this)
             .SetTitle(StartupCopy.Current.ImportFailedTitle)
-            .SetMessage(string.IsNullOrWhiteSpace(detail)
-				? StartupCopy.Current.ImportFailed
-				: StartupCopy.Current.ImportFailed + "\n\n" + detail)
+            .SetNeutralButton(StartupCopy.IsChinese ? "导出导入日志…" : "Export import report…", (_, _) => ExportFailureReport(captured))
+            .SetMessage(string.IsNullOrWhiteSpace(detail) ? StartupCopy.Current.ImportFailed : detail)
             .SetPositiveButton("OK", (_, _) => RefreshStartupNotice())
             .Show();
     }
 
     void ChooseImportSource()
     {
-        var chinese = StartupCopy.IsChinese;
-        new AlertDialog.Builder(this)
-            .SetTitle(StartupCopy.Current.ImportFiles)
-            .SetItems(chinese ? new[] { "选择游戏文件夹", "选择资源文件（可多选）", "从电脑导入（同一 Wi-Fi）" } :
-                new[] { "Choose game folder", "Choose resource files (multiple)", "Import from computer (same Wi-Fi)" },
-                (_, args) => { if (args.Which == 2) ShowLanImport(); else LaunchImportPicker(args.Which == 0); })
-            .SetNegativeButton(StartupCopy.Current.Close, (_, _) => { })
-            .Show();
+        if (System.Threading.Volatile.Read(ref importBusy) == 0)
+            ShowImportManagement();
     }
 
-    void LaunchImportPicker(bool folder)
+    void LaunchImportPicker(bool folder, bool savesOnly = false)
     {
+        importDiagnosticInventory = "not scanned";
+        importDiagnosticProgress = "picker launch";
+        importDiagnosticMode = folder ? "folder picker" : "multiple file picker";
         try
         {
             externalActivityInProgress = true;
@@ -658,18 +583,30 @@ public sealed partial class MainActivity : Activity
                 intent.AddCategory(Intent.CategoryOpenable);
                 intent.PutExtra(Intent.ExtraAllowMultiple, true);
             }
-            StartActivityForResult(intent, folder ? ImportTreeRequest : ImportFilesRequest);
+            StartDocumentPicker(intent, savesOnly ? SaveImportRequest : folder ? ImportTreeRequest : ImportFilesRequest);
         }
-        catch (ActivityNotFoundException)
+        catch (ActivityNotFoundException e)
         {
             externalActivityInProgress = false;
-            ShowImportFailure();
+            ShowImportFailure(e.Message, CaptureImportFailure(e, "file picker launch"));
         }
     }
 
     protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
     {
         base.OnActivityResult(requestCode, resultCode, data);
+        if (requestCode == ModImportRequest)
+        {
+            externalActivityInProgress = false;
+            HandleModImportSelection(resultCode, data);
+            return;
+        }
+        if (requestCode == MapImportRequest)
+        {
+            externalActivityInProgress = false;
+            HandleMapImportSelection(resultCode, data);
+            return;
+        }
         if (requestCode == ExportFailureRequest)
         {
             var text = pendingFailureExport;
@@ -682,11 +619,11 @@ public sealed partial class MainActivity : Activity
                     using var writer = new StreamWriter(output);
                     writer.Write(text);
                 }
-                catch (Exception) { Toast.MakeText(this, StartupCopy.IsChinese ? "导出失败，请复制诊断日志。" : "Export failed. Copy the report instead.", ToastLength.Long)?.Show(); }
+                catch (Exception) { Toast.MakeText(this, StartupCopy.IsChinese ? "导出失败，请重试并选择其他保存位置。" : "Export failed. Retry with another save location.", ToastLength.Long)?.Show(); }
             }
             return;
         }
-        if (requestCode != ImportTreeRequest && requestCode != ImportFilesRequest)
+        if (requestCode != ImportTreeRequest && requestCode != ImportFilesRequest && requestCode != SaveImportRequest)
             return;
 
         externalActivityInProgress = false;
@@ -698,7 +635,10 @@ public sealed partial class MainActivity : Activity
         }
 
         if (requestCode == ImportTreeRequest && data.Data is { } tree)
-            BeginImport(staging => EnumerateTreeRecursive(tree, DocumentsContract.GetTreeDocumentId(tree), staging));
+        {
+            KeepReadGrant(tree);
+            BeginImport(staging => EnumerateTreeRecursive(tree, DocumentsContract.GetTreeDocumentId(tree), staging), resumable: true);
+        }
         else
         {
             var selection = new System.Collections.Generic.List<AndroidUri>();
@@ -706,20 +646,40 @@ public sealed partial class MainActivity : Activity
                 for (var i = 0; i < clips.ItemCount; i++)
                     if (clips.GetItemAt(i)?.Uri is { } uri) selection.Add(uri);
             if (selection.Count == 0 && data.Data is { } file) selection.Add(file);
-            BeginImport(staging =>
-            {
-                CopyImportSources(selection.Select(ReadImportSource), staging);
-            });
+            foreach (var selected in selection) KeepReadGrant(selected);
+            BeginImport(staging => CopyImportSources(ReadSelectedImportSources(selection), staging), resumable: true,
+                savesOnly: requestCode == SaveImportRequest);
         }
     }
 
-    void BeginImport(Action<string> stageFiles, Action<string?>? completed = null)
+    void BeginImport(Action<string> stageFiles, Action<string?>? completed = null, bool resumable = false, bool savesOnly = false)
     {
+        if (System.Threading.Interlocked.CompareExchange(ref importBusy, 1, 0) != 0) return;
+        lock (importFileEvents) importFileEvents.Clear();
+        importDiagnosticInventory = "not scanned";
+        importDiagnosticProgress = "prepare";
+        importDiagnosticMode = resumable ? "Android file picker / resumable" : "LAN";
+        importCancellation = new System.Threading.CancellationTokenSource(TimeSpan.FromMinutes(30));
+        ImportTransferService.CancelTransfer = () => importCancellation?.Cancel();
+        try
+        {
+            var service = new Intent(this, typeof(ImportTransferService));
+            if (OperatingSystem.IsAndroidVersionAtLeast(26)) StartForegroundService(service); else StartService(service);
+            if (OperatingSystem.IsAndroidVersionAtLeast(33) && CheckSelfPermission("android.permission.POST_NOTIFICATIONS") != Permission.Granted)
+                RequestPermissions(new[] { "android.permission.POST_NOTIFICATIONS" }, 1104);
+        }
+        catch (Exception e)
+        {
+            System.Threading.Interlocked.Exchange(ref importBusy, 0);
+            importCancellation.Dispose(); importCancellation = null;
+            ImportTransferService.CancelTransfer = null;
+            ShowImportFailure(e.Message, CaptureImportFailure(e, "foreground service")); return;
+        }
         importDialog?.Dismiss();
         ShowImportProgress();
 
         var contentRoot = ContentRoot;
-        var staging = Path.Combine(CacheDir!.AbsolutePath, "ra2-import-" + Guid.NewGuid().ToString("N"));
+        var staging = resumable ? ImportIntake : Path.Combine(CacheDir!.AbsolutePath, "ra2-import-" + Guid.NewGuid().ToString("N"));
         var importPhase = "prepare";
         System.Threading.ThreadPool.QueueUserWorkItem(_ =>
         {
@@ -730,64 +690,127 @@ public sealed partial class MainActivity : Activity
                 importPhase = "read selected files";
                 stageFiles(staging);
 
-                var files = Directory.EnumerateFiles(staging, "*", SearchOption.AllDirectories).ToArray();
+                var files = Directory.EnumerateFiles(staging, "*", SearchOption.AllDirectories)
+                    .Where(PublicContentSafetyPolicy.IsSupportedDataFileName).ToArray();
+                if (savesOnly && (files.Length == 0 || !files.All(GameSavePackage.IsCandidate)))
+                    throw new InvalidDataException(ShellCopy("请选择 .orasav 存档或分享的存档 ZIP 包。", "Choose an .orasav save or a shared save ZIP package."));
                 ALog.Info(Tag, "Retail import: staged " + files.Length + " files");
                 importPhase = "validate and publish";
                 Directory.CreateDirectory(contentRoot);
                 // Android mounts its writable data separately from the read-only root filesystem.
                 var availableBytes = new global::Android.OS.StatFs(contentRoot).AvailableBytes;
                 ReportImportProgress(StartupCopy.IsChinese ? "2/3  校验并保存资源" : "2/3  Verifying and saving resources", 0, 0);
+                var resourcePhase = StartupCopy.IsChinese ? "2/3  校验并保存资源" : "2/3  Verifying and saving resources";
                 var result = new RetailContentImporter().ImportAsync(
-                    new RetailImportRequest(files, contentRoot, availableBytes), default, (done, total) =>
-                        ReportImportProgress(StartupCopy.IsChinese ? "2/3  校验并保存资源" : "2/3  Verifying and saving resources", done, total))
+                    new RetailImportRequest(files, contentRoot, availableBytes), importCancellation.Token, (done, total) =>
+                        ReportImportProgress(resourcePhase, done, total), phase =>
+                        {
+                            resourcePhase = phase;
+                            ReportImportProgress(resourcePhase, 0, 0);
+                        })
                     .GetAwaiter().GetResult();
                 ALog.Info(Tag, "Retail import result: " + result.Error + "; " + result.Message);
 
-                Directory.Delete(staging, true);
+                if (result.Published)
+                {
+                    SaveSuccessfulImportReport(staging, result);
+                    // Publication is already committed; cleanup errors cannot turn success into failure.
+                    try { Directory.Delete(staging, true); if (resumable) File.Delete(ResumeRecipe); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+                WriteImportJournal(result.Published ? "published" : "validation", result.Error + ": " + result.Message);
+                if (!result.Published) CaptureImportInventory(staging);
+                var validationReport = result.Published ? null : CaptureImportFailure(
+                    new InvalidDataException(result.Error + ": " + result.Message), importPhase);
 
                 RunOnUiThread(() =>
                 {
+                    if (IsDestroyed) return;
                     importDialog?.Dismiss();
                     completed?.Invoke(result.Published ? null : result.Message);
                     if (!result.Published)
                     {
-                        ShowImportFailure(result.Message);
+                        ShowImportFailure((StartupCopy.IsChinese ? "校验未通过，原有资源未替换。\n" : "Validation failed; installed resources were preserved.\n") + result.Error + ": " + result.Message, validationReport);
                         return;
                     }
 
-                    if (result.Status?.CanEnterGame != true || engineFailed)
+                    void FinishPublishedImport()
                     {
-                        RefreshStartupNotice();
+                        if (IsDestroyed) return;
+                        CloseNativePage();
+                        if (!InspectInstalledContent().CanEnterGame || engineFailed)
+                        {
+                            RefreshStartupNotice();
+                            return;
+                        }
+
+                        // First import starts normally. An existing host must unmount old
+                        // archives and rebuild its map cache on its own engine thread.
+                        CloseContentManagement();
+                        if (hostStarted)
+                            openRaHost?.ReloadImportedContent();
+                        else
+                            StartHost();
+                    }
+
+                    var rejected = result.Files.Where(file => file.State == RetailImportFileState.Failed).ToArray();
+                    if (rejected.Length > 0)
+                    {
+                        var saved = result.Files.Count(file => file.State == RetailImportFileState.Imported);
+                        var message = StartupCopy.IsChinese
+                            ? $"已保存 {saved} 个有效文件，{rejected.Length} 个文件未导入。有效资源已保留。"
+                            : $"Saved {saved} valid files; {rejected.Length} files were not imported. Valid resources were retained.";
+                        message += "\n\n" + string.Join("\n", rejected.Take(8).Select(file =>
+                            Path.GetFileName(file.FileName) + ": " + (file.Message.Length > 240 ? file.Message[..240] + "…" : file.Message)));
+                        if (rejected.Length > 8)
+                            message += StartupCopy.IsChinese ? "\n更多结果请查看导入报告。" : "\nSee the import report for remaining results.";
+                        new AlertDialog.Builder(this)
+                            .SetTitle(StartupCopy.IsChinese ? "部分文件已导入" : "Some files were imported")
+                            .SetMessage(message)
+                            .SetCancelable(false)
+                            .SetPositiveButton(StartupCopy.IsChinese ? "继续" : "Continue", (_, _) => FinishPublishedImport())
+                            .Show();
                         return;
                     }
 
-                    // First import starts normally. An existing host must unmount old
-                    // archives and rebuild its map cache on its own engine thread.
-                    CloseContentManagement();
-                    if (hostStarted)
-                        openRaHost?.ReloadImportedContent();
-                    else
-                        StartHost();
+                    if (savesOnly)
+                    {
+                        new AlertDialog.Builder(this)
+                            .SetTitle(ShellCopy("存档导入成功", "Saves imported"))
+                            .SetMessage(ShellCopy("进入游戏后，在“读取存档”中选择。分享包中的原地图会一并导入；单独的 .orasav 需要已有对应地图。",
+                                "Enter the game and choose Load Game. Shared packages include the exact map; standalone .orasav files require the matching map."))
+                            .SetPositiveButton(ShellCopy("好", "OK"), (_, _) => FinishPublishedImport())
+                            .Show();
+                        return;
+                    }
+
+                    FinishPublishedImport();
                 });
             }
             catch (Exception e)
             {
-                try
-                {
-                    Directory.Delete(staging, true);
-                }
-                catch
-                {
-                    // best effort
-                }
-
                 ALog.Error(Tag, "Retail import failed at " + importPhase + ": " + e);
+                WriteImportJournal(importPhase, e.ToString());
+                CaptureImportInventory(staging);
+                var failedReport = CaptureImportFailure(e, importPhase);
                 RunOnUiThread(() =>
                 {
+                    if (IsDestroyed) return;
                     importDialog?.Dismiss();
                     completed?.Invoke(e.Message);
-                    ShowImportFailure(importPhase + ": " + e.GetType().Name + " — " + e.Message);
+                    var hint = StartupCopy.IsChinese
+                        ? "原有资源已保留。文件导入可选择“继续上次文件导入”；如读取权限失效，请重新选择同一文件夹。"
+                        : "Installed resources are preserved. Resume the previous file import; if access expired, reselect the same folder.";
+                    ShowImportFailure(importPhase + ": " + e.Message + "\n\n" + hint, failedReport);
                 });
+            }
+            finally
+            {
+                ImportTransferService.CancelTransfer = null;
+                StopService(new Intent(this, typeof(ImportTransferService)));
+                importCancellation?.Dispose(); importCancellation = null;
+                System.Threading.Interlocked.Exchange(ref importBusy, 0);
             }
         });
     }
@@ -799,8 +822,10 @@ public sealed partial class MainActivity : Activity
         CopyImportSources(sources, destDirectory);
     }
 
-    void CollectImportSources(AndroidUri treeUri, string documentId, System.Collections.Generic.List<ImportSource> sources)
+    void CollectImportSources(AndroidUri treeUri, string documentId, System.Collections.Generic.List<ImportSource> sources, int depth = 0)
     {
+        if (depth > 32 || sources.Count > 4096) throw new IOException("Selected directory exceeds import limits; select the game folder directly.");
+        importCancellation?.Token.ThrowIfCancellationRequested();
         var childrenUri = DocumentsContract.BuildChildDocumentsUriUsingTree(treeUri, documentId);
         using var cursor = ContentResolver?.Query(childrenUri,
             new[] { DocumentsContract.Document.ColumnDocumentId, DocumentsContract.Document.ColumnMimeType,
@@ -811,10 +836,18 @@ public sealed partial class MainActivity : Activity
             var childId = cursor.GetString(0);
             var name = cursor.GetString(2);
             if (cursor.GetString(1) == DocumentsContract.Document.MimeTypeDir)
-                CollectImportSources(treeUri, childId, sources);
-            else if (!string.IsNullOrEmpty(name) && PublicContentSafetyPolicy.IsSupportedDataFileName(name))
-                sources.Add(new ImportSource(DocumentsContract.BuildDocumentUriUsingTree(treeUri, childId),
-                    Path.GetFileName(name).ToLowerInvariant(), cursor.IsNull(3) ? -1 : cursor.GetLong(3)));
+                CollectImportSources(treeUri, childId, sources, depth + 1);
+            else if (!string.IsNullOrEmpty(name))
+            {
+                var size = cursor.IsNull(3) ? -1 : cursor.GetLong(3);
+                var accepted = PublicContentSafetyPolicy.IsSupportedDataFileName(name);
+                var selectedRootId = DocumentsContract.GetTreeDocumentId(treeUri);
+                var relative = childId.StartsWith(selectedRootId + "/", StringComparison.Ordinal)
+                    ? childId[(selectedRootId.Length + 1)..].Replace("/", " > ") : name;
+                ImportFileEvent("SCAN name=" + name + "; relativeLocation=" + relative + "; declaredBytes=" + size + "; " + (accepted ? "CANDIDATE" : "SKIPPED: unsupported extension (not imported)"));
+                if (accepted) sources.Add(new ImportSource(DocumentsContract.BuildDocumentUriUsingTree(treeUri, childId),
+                    Path.GetFileName(name).ToLowerInvariant(), size));
+            }
         }
     }
 
@@ -839,6 +872,10 @@ public sealed partial class MainActivity : Activity
     protected override void OnResume()
     {
         base.OnResume();
+        OpenRA.Game.NotifyLocalSessionActivated();
+        OpenRA.Game.NotifyApplicationForegrounded();
+        MouseConnectionListener.Refresh();
+        ApplyScreenOrientation();
         CallBridge("resumeManagedHost");
         HangDiagnostics.Resume();
         NearbyGameNetworking.Resume();
@@ -867,12 +904,23 @@ public sealed partial class MainActivity : Activity
 
     public override void OnBackPressed()
     {
+        if (ReadBridgeBool("isTextInputShown"))
+        {
+            CallBridge("dismissTextInput");
+            return;
+        }
+
         if (nativeDetailPage != null)
         {
             CloseNativePage();
             return;
         }
 
+        if (importManagementVisible)
+        {
+            if (System.Threading.Volatile.Read(ref importBusy) == 0) LeaveImportManagement();
+            return;
+        }
         if (returnToGame)
         {
             CloseContentManagement();
@@ -892,6 +940,8 @@ public sealed partial class MainActivity : Activity
     protected override void OnPause()
     {
         base.OnPause();
+        OpenRA.Game.NotifyLocalSessionInactive();
+        OpenRA.Game.NotifyApplicationBackgrounded();
         updateActivityResumed = false;
         ReleaseLanDiscoveryLock();
         HangDiagnostics.Pause();
@@ -929,26 +979,50 @@ public sealed partial class MainActivity : Activity
 
     void ExportFailureReport(AndroidFailureReport report)
     {
-        pendingFailureExport = report.Text;
+        ExportDiagnosticText(report.Text, "nukehour-diagnostic-" + report.Id + ".txt");
+    }
+
+    void ExportDiagnosticText(string text, string fileName)
+    {
+        pendingFailureExport = text;
         try
         {
             var intent = new Intent(Intent.ActionCreateDocument);
             intent.AddCategory(Intent.CategoryOpenable);
             intent.SetType("text/plain");
-            intent.PutExtra(Intent.ExtraTitle, "nukehour-diagnostic-" + report.Id + ".txt");
+            intent.PutExtra(Intent.ExtraTitle, fileName);
             StartActivityForResult(intent, ExportFailureRequest);
         }
         catch (ActivityNotFoundException)
         {
             pendingFailureExport = null;
-            Toast.MakeText(this, StartupCopy.IsChinese ? "无法导出，请复制诊断日志。" : "Export unavailable. Copy the report instead.", ToastLength.Long)?.Show();
+            Toast.MakeText(this, StartupCopy.IsChinese ? "无法打开文件保存器，请重试或检查系统文件应用。" : "Cannot open the file picker. Retry or check the system Files app.", ToastLength.Long)?.Show();
         }
     }
 
     protected override void OnDestroy()
     {
         ALog.Info(Tag, "OnDestroy");
+        FinishGameStartupProgress();
+        StopMouseConnectionMonitor();
+        importCancellation?.Cancel();
         StopLanImport();
+        nativeMapCatalogCancellation?.Cancel();
+        nativeMapCatalogCancellation?.Dispose();
+        nativeMapCatalogCancellation = null;
+        launcherHomeBitmap?.Dispose();
+        launcherNavigationArtwork?.Dispose();
+        launcherShellArtwork?.Dispose();
+        launcherControlsArtwork?.Dispose();
+        launcherIconsArtwork?.Dispose();
+        importerHeaderBitmap?.Dispose();
+        importerHeaderBitmap = null;
+        importerBodyBitmap?.Dispose();
+        importerBodyBitmap = null;
+        importerButtonAtlas?.Dispose();
+        importerButtonAtlas = null;
+        importerSupporterPanel?.Dispose();
+        importerSupporterPanel = null;
         ReleaseLanDiscoveryLock();
         multicastLock?.Dispose();
         multicastLock = null;

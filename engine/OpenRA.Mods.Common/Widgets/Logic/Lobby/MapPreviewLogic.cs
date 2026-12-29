@@ -93,7 +93,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				var titleLabel = parent.Get<LabelWithTooltipWidget>("MAP_TITLE");
 				titleLabel.IsVisible = () => getMap().Map != MapCache.UnknownMap;
 				var titleCache = ResponsiveTextCache.WithTooltip(titleLabel);
-				titleLabel.GetText = () => titleCache.Update(getMap().Map.Title, titleLabel.Bounds.Width,
+				titleLabel.GetText = () => titleCache.Update(modData.Manifest.Get<ReplayMapTitleCatalog>().DisplayTitle(getMap().Map), titleLabel.Bounds.Width,
 					Game.Renderer.Fonts[titleLabel.Font]);
 
 				return parent;

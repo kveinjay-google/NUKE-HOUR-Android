@@ -18,6 +18,7 @@
 
 	<ApplicationTitle>NUKE HOUR</ApplicationTitle>
     <ApplicationId>com.openra.android.personal</ApplicationId>
+    <AndroidManifestPlaceholders>$(AndroidManifestPlaceholders);diagnosticAuthority=$(ApplicationId).diagnostics;saveShareAuthority=$(ApplicationId).saves</AndroidManifestPlaceholders>
     <Version>$(NukeHourProductVersion)</Version>
     <VersionCode>$(NukeHourBuildNumber)</VersionCode>
     <AndroidVersionName>$(NukeHourProductVersion)</AndroidVersionName>
@@ -73,51 +74,20 @@
     <AndroidNativeLibrary Include="native/arm64-v8a/libnukehour_video_pixels.so" />
   </ItemGroup>
 
-  <ItemGroup Condition="'$(PublicClean)' != 'true'">
-    <AndroidAsset Include="../../engine/VERSION">
-      <Link>runtime/engine/VERSION</Link>
-    </AndroidAsset>
-    <!-- Engine runtime assets (from the OpenRA engine archive, not retail):
-         the global mix database maps retail mix entry ids to names. It is
-         embedded in the APK and copied to openra/engine on first launch with
-         an explicit state check (see AndroidOpenRaHost). -->
-    <AndroidAsset Include="../../engine/global mix database.dat">
-      <Link>runtime/global mix database.dat</Link>
-    </AndroidAsset>
-
-    <!-- Plain-APK runtime content: the whole engine/RA2 runtime tree that a
-         release install must be able to provision by itself. Copied to the
-         app support dir on first launch (see AndroidOpenRaHost); only the
-         retail RA2 content is imported by the user later. -->
-    <AndroidAsset Include="../../engine/glsl/**/*">
-      <Link>runtime/engine/glsl/%(RecursiveDir)%(Filename)%(Extension)</Link>
-    </AndroidAsset>
-    <AndroidAsset Include="../../engine/mods/common/**/*">
-      <Link>runtime/engine/mods/common/%(RecursiveDir)%(Filename)%(Extension)</Link>
-    </AndroidAsset>
-    <AndroidAsset Include="../../engine/mods/common-content/**/*">
-      <Link>runtime/engine/mods/common-content/%(RecursiveDir)%(Filename)%(Extension)</Link>
-    </AndroidAsset>
-    <AndroidAsset Include="../../engine/mods/ts/**/*">
-      <Link>runtime/engine/mods/ts/%(RecursiveDir)%(Filename)%(Extension)</Link>
-    </AndroidAsset>
-    <AndroidAsset Include="../../engine/mods/ts-content/**/*">
-      <Link>runtime/engine/mods/ts-content/%(RecursiveDir)%(Filename)%(Extension)</Link>
-    </AndroidAsset>
-    <AndroidAsset Include="../../mods/ra2/**/*">
-      <Link>runtime/mods/ra2/%(RecursiveDir)%(Filename)%(Extension)</Link>
-    </AndroidAsset>
-    <AndroidAsset Include="../../mods/ra2-content/**/*">
-      <Link>runtime/mods/ra2-content/%(RecursiveDir)%(Filename)%(Extension)</Link>
-    </AndroidAsset>
-  </ItemGroup>
-
-  <!-- Public exports use an explicit, independently audited file inventory.
-       Generate it before evaluation; never fall back to broad source globs. -->
-  <Import Project="$(NukeHourAndroidAssetsProps)" Condition="'$(PublicClean)' == 'true' and Exists('$(NukeHourAndroidAssetsProps)')" />
-  <Target Name="RequireAndroidCleanAssetInventory" BeforeTargets="PrepareForBuild" Condition="'$(PublicClean)' == 'true'">
+  <!-- Every personal/public package uses reviewed assets. Compile-only checks
+       may omit the inventory, but cannot produce any APK or app bundle. -->
+  <Import Project="$(NukeHourAndroidAssetsProps)" Condition="Exists('$(NukeHourAndroidAssetsProps)')" />
+  <Target Name="RequireAndroidCleanAssetInventory" BeforeTargets="PrepareForBuild" Condition="'$(NukeHourCompileOnly)' != 'true'">
+    <Error Condition="'$(PublicClean)' != 'true'" Text="All Android packages require PublicClean=true; broad runtime asset packaging is disabled." />
     <Error Condition="'$(NukeHourAndroidAssetsProps)' == '' or !Exists('$(NukeHourAndroidAssetsProps)')"
-           Text="PublicClean requires the generated Android resource whitelist." />
+           Text="All Android packages require the generated Android resource whitelist. Run clean_runtime_assets.py prepare first." />
+  </Target>
+  <Target Name="PreflightAndroidResourceDependencies" BeforeTargets="PrepareForBuild" DependsOnTargets="RequireAndroidCleanAssetInventory" Condition="'$(NukeHourCompileOnly)' != 'true'">
+    <Exec Command="python3 &quot;$(MSBuildProjectDirectory)/../../packaging/audit_resource_dependencies.py&quot; --inventory &quot;$([System.IO.Path]::GetDirectoryName('$(NukeHourAndroidAssetsProps)'))/runtime-assets.json&quot; --source-root &quot;$(MSBuildProjectDirectory)/../..&quot; --platform android --report &quot;$(IntermediateOutputPath)resource-dependencies-preflight.json&quot;" />
+  </Target>
+  <Target Name="RequireAndroidPackageInventory" BeforeTargets="_CreateBaseApk;_BuildApkEmbed;BuildApk;PackageForAndroid;SignAndroidPackage;_BuildAppBundle;_BuildApkSet">
+    <Error Condition="'$(NukeHourCompileOnly)' == 'true'" Text="NukeHourCompileOnly cannot create or sign Android packages; use /t:Compile only." />
+    <CallTarget Targets="RequireAndroidCleanAssetInventory;PreflightAndroidResourceDependencies" />
   </Target>
 
   <ItemGroup>
@@ -127,4 +97,7 @@
     <ProjectReference Include="../../OpenRA.Mods.RA2/OpenRA.Mods.RA2.csproj" />
     <ProjectReference Include="../OpenRA.Platforms.Android/OpenRA.Platforms.Android.csproj" />
   </ItemGroup>
+  <Target Name="CheckExistingUnitInventory" BeforeTargets="CoreCompile">
+    <Exec Command="python3 &quot;$(MSBuildProjectDirectory)/../../packaging/check_unit_inventory.py&quot;" />
+  </Target>
 </Project>

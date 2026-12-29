@@ -1,6 +1,6 @@
 StretchBackground@MULTIPLAYER_HUB:
 	Logic: MultiplayerHubLogic
-	Background: cc-mp-surface
+	Background: cc-ranked-dossier-steel
 	PreserveAspectRatio: true
 	ClickThrough: false
 	CompactPhoneSurface: true
@@ -30,12 +30,6 @@ StretchBackground@MULTIPLAYER_HUB:
 					ClickThrough: true
 					Width: PARENT_WIDTH
 					Height: PARENT_HEIGHT
-				Label@TITLE:
-					Text: label-ranked-hub-title
-					Width: PARENT_WIDTH
-					Height: 48
-					Align: Center
-					Font: BigBold
 				Button@RANKED_BUTTON:
 					X: PARENT_WIDTH / 2
 					Y: 0
@@ -237,7 +231,7 @@ StretchBackground@MULTIPLAYER_HUB:
 					Font: SettingsBold
 StretchBackground@RANKED_MATCH_PANEL:
 	Logic: RankedMatchLogic
-	Background: cc-mp-surface
+	Background: cc-ranked-dossier-steel
 	PreserveAspectRatio: true
 	ClickThrough: false
 	CompactPhoneSurface: true
@@ -289,6 +283,89 @@ StretchBackground@RANKED_MATCH_PANEL:
 					Width: PARENT_WIDTH * 52 / 100
 					Height: PARENT_HEIGHT * 70 / 100
 					ClickThrough: true
+				Background@REGISTRATION_FRAME:
+					Background: cc-ranked-armor-panel
+					ClickThrough: true
+					Children:
+						StretchBackground@COMMAND_INTERIOR:
+							Background: cc-ranked-dossier-steel
+							X: 8
+							Y: 8
+							Width: PARENT_WIDTH - 16
+							Height: PARENT_HEIGHT - 16
+							ClickThrough: true
+				Background@RECOVERY_FRAME:
+					Background: cc-ranked-armor-panel
+					ClickThrough: true
+					Children:
+						StretchBackground@COMMAND_INTERIOR:
+							Background: cc-ranked-dossier-steel
+							X: 8
+							Y: 8
+							Width: PARENT_WIDTH - 16
+							Height: PARENT_HEIGHT - 16
+							ClickThrough: true
+				Background@ACCOUNT_TITLE_FRAME:
+					Background: cc-ranked-armor-panel
+					ClickThrough: true
+				Background@ACCOUNT_FORM_FRAME:
+					Background: cc-ranked-armor-panel
+					ClickThrough: true
+					Children:
+						StretchBackground@COMMAND_INTERIOR:
+							Background: cc-ranked-dossier-steel
+							X: 8
+							Y: 8
+							Width: PARENT_WIDTH - 16
+							Height: PARENT_HEIGHT - 16
+							ClickThrough: true
+				Background@ACCOUNT_GUIDE:
+					Background: cc-ranked-armor-panel
+					ClickThrough: true
+					Children:
+						StretchBackground@GUIDE_SCENE:
+							Background: cc-ranked-account-season-scene
+							X: PARENT_WIDTH * 2 / 100
+							Y: PARENT_HEIGHT * 2 / 100
+							Width: PARENT_WIDTH * 96 / 100
+							Height: PARENT_HEIGHT * 38 / 100
+							PreserveAspectRatio: true
+							ClickThrough: true
+						Label@GUIDE_TITLE:
+							X: PARENT_WIDTH * 7 / 100
+							Y: PARENT_HEIGHT * 41 / 100
+							Width: PARENT_WIDTH * 86 / 100
+							Height: PARENT_HEIGHT * 10 / 100
+							Text: label-ranked-guide-title
+							Font: BigBold
+							TextColor: E8E8E8
+						Label@GUIDE_INTRO:
+							X: PARENT_WIDTH * 7 / 100
+							Y: PARENT_HEIGHT * 51 / 100
+							Width: PARENT_WIDTH * 86 / 100
+							Height: PARENT_HEIGHT * 19 / 100
+							Text: label-ranked-guide-intro
+							Font: SettingsRegular
+							WordWrap: true
+							TextColor: E8E8E8
+						Label@GUIDE_RULES_TITLE:
+							X: PARENT_WIDTH * 7 / 100
+							Y: PARENT_HEIGHT * 72 / 100
+							Width: PARENT_WIDTH * 86 / 100
+							Height: PARENT_HEIGHT * 8 / 100
+							Text: label-ranked-guide-rules-title
+							Font: SettingsBold
+							TextColor: E8E8E8
+						Label@GUIDE_RULES:
+							X: PARENT_WIDTH * 7 / 100
+							Y: PARENT_HEIGHT * 81 / 100
+							Width: PARENT_WIDTH * 86 / 100
+							Height: PARENT_HEIGHT * 17 / 100
+							Text: label-ranked-guide-rules
+							Font: SettingsRegular
+							WordWrap: true
+							TextColor: E8E8E8
+
 				Label@TITLE:
 					X: PARENT_WIDTH * 5 / 100
 					Y: PARENT_HEIGHT * 32 / 100
@@ -307,6 +384,12 @@ StretchBackground@RANKED_MATCH_PANEL:
 					TextColor: E8E8E8
 				StretchBackground@MATCH_SIGNAL:
 					Background: cc-ranked-armor-online-icon
+					Width: 96
+					Height: 96
+					PreserveAspectRatio: true
+					ClickThrough: true
+				StretchBackground@MATCH_BADGE:
+					Background: cc-ranked-armor-ranked-icon
 					Width: 96
 					Height: 96
 					PreserveAspectRatio: true
@@ -356,6 +439,25 @@ StretchBackground@RANKED_MATCH_PANEL:
 					Background: cc-mp-field
 					Font: SettingsRegular
 
+				Label@RECOVERY_CODE_LABEL:
+					Width: 120
+					Height: 44
+					Text: label-ranked-recover-code
+					Font: SettingsBold
+				PasswordField@RECOVERY_CODE:
+					Width: 300
+					Height: 44
+					MaxLength: 64
+					Background: cc-mp-field
+					Font: SettingsRegular
+				Button@RECOVER_BUTTON:
+					Width: 220
+					Height: 30
+					Background: cc-ranked-desktop-secondary
+					StretchBackground: true
+					PreserveBackgroundAspectRatio: true
+					Text: button-ranked-recover
+					Font: SettingsRegular
 				Button@LOGIN_BUTTON:
 					X: PARENT_WIDTH * 32 / 100
 					Y: PARENT_HEIGHT * 60 / 100
@@ -490,7 +592,7 @@ StretchBackground@RANKED_MATCH_PANEL:
 					Font: SettingsBold
 StretchBackground@RANKED_LEADERBOARD_PANEL:
 	Logic: RankedLeaderboardLogic
-	Background: cc-mp-surface
+	Background: cc-ranked-dossier-steel
 	PreserveAspectRatio: true
 	ClickThrough: false
 	CompactPhoneSurface: true
@@ -626,6 +728,10 @@ StretchBackground@RANKED_LEADERBOARD_PANEL:
 									Font: SettingsRegular
 									Align: Center
 									TextColor: E8E1D4
+				StretchBackground@ARCHIVE_EMBLEM:
+					Background: cc-ranked-armor-leaderboard-icon
+					PreserveAspectRatio: true
+					ClickThrough: true
 				Button@BACK_BUTTON:
 					X: PARENT_WIDTH - WIDTH - PARENT_WIDTH / 20
 					Y: PARENT_HEIGHT * 90 / 100
@@ -637,9 +743,19 @@ StretchBackground@RANKED_LEADERBOARD_PANEL:
 					Text: button-back
 					Key: escape
 					Font: SettingsBold
+				Button@RETRY_BUTTON:
+					X: PARENT_WIDTH / 20
+					Y: PARENT_HEIGHT * 90 / 100
+					Width: PARENT_WIDTH / 5
+					Height: PARENT_HEIGHT * 7 / 100
+					Background: cc-ranked-desktop-primary
+					StretchBackground: true
+					Text: button-ranked-leaderboard-retry
+					Font: SettingsBold
+					Visible: false
 StretchBackground@RANKED_RESULT_PANEL:
 	Logic: RankedResultLogic
-	Background: cc-mp-surface
+	Background: cc-ranked-dossier-steel
 	PreserveAspectRatio: true
 	ClickThrough: false
 	CompactPhoneSurface: true
@@ -655,6 +771,22 @@ StretchBackground@RANKED_RESULT_PANEL:
 			Width: 760
 			Height: 560
 			Children:
+				StretchBackground@RESULT_FRAME:
+					Background: cc-ranked-desktop-leaderboard
+					TabletBackground: cc-ranked-tablet-leaderboard
+					TabletWideBackground: cc-ranked-tablet-wide-leaderboard
+					PhoneBackground: cc-ranked-phone-leaderboard-v6
+					TabletFillViewport: false
+					PreserveAspectRatio: true
+					ClickThrough: true
+					Width: PARENT_WIDTH
+					Height: PARENT_HEIGHT
+				StretchBackground@RESULT_EMBLEM:
+					Background: cc-ranked-armor-ranked-icon
+					PreserveAspectRatio: true
+					ClickThrough: true
+					Width: 48
+					Height: 48
 				Label@TITLE:
 					Y: 36
 					Width: PARENT_WIDTH
@@ -700,7 +832,8 @@ StretchBackground@RANKED_RESULT_PANEL:
 					Y: PARENT_HEIGHT - HEIGHT - 32
 					Width: 220
 					Height: 52
-					Background: cc-ranked-armor-secondary
+					Background: cc-ranked-desktop-secondary
+					StretchBackground: true
 					Key: escape
 					Text: button-ranked-result-continue
 					Font: SettingsBold

@@ -10,7 +10,24 @@ Container@ADVANCED_PANEL:
 			TopBottomSpacing: 8
 			ItemSpacing: 12
 			Children:
-				Background@RESOURCE_SECTION_HEADER:
+				Container@REPLAY_RECORDING_ROW:
+					Width: PARENT_WIDTH - 24
+					Height: 86
+					Children:
+						Checkbox@RECORD_REPLAYS:
+							X: 16
+							Y: 4
+							Width: PARENT_WIDTH - 32
+							Height: 40
+							Text: replay-recording-option
+						Label@REPLAY_RECORDING_HINT:
+							X: 16
+							Y: 48
+							Width: PARENT_WIDTH - 32
+							Height: 30
+							Font: Tiny
+							Text: replay-recording-hint
+				Background@SKIRMISH_SECTION_HEADER:
 					X: 5
 					Width: PARENT_WIDTH - 34
 					Height: 28
@@ -22,19 +39,24 @@ Container@ADVANCED_PANEL:
 							Height: PARENT_HEIGHT
 							Font: Bold
 							Align: Center
-							Text: label-settings-resource-section
-				Container@RESOURCE_ROW:
+							Text: label-settings-skirmish-section
+				Container@SKIRMISH_HEROES_ROW:
 					Width: PARENT_WIDTH - 24
-					Height: 60
+					Height: 86
 					Children:
-						Button@RESOURCE_MANAGEMENT_BUTTON:
+						Checkbox@UNLOCK_SKIRMISH_HEROES:
 							X: 16
-							Y: 6
+							Y: 4
 							Width: PARENT_WIDTH - 32
-							Height: 48
-							VisualHeight: 0
-							Text: button-main-menu-content
-							Font: Bold
+							Height: 40
+							Text: skirmish-heroes-label
+						Label@SKIRMISH_HEROES_HINT:
+							X: 16
+							Y: 48
+							Width: PARENT_WIDTH - 32
+							Height: 30
+							Font: Tiny
+							Text: skirmish-heroes-settings-hint
 				Container@SPACER:
 					Height: 4
 				Background@NETWORK_SECTION_HEADER:

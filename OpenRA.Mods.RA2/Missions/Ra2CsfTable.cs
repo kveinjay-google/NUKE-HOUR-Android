@@ -91,7 +91,9 @@ namespace OpenRA.Mods.RA2.Missions
 			for (var i = 0; i < encoded.Length; i++)
 				encoded[i] = (byte)~encoded[i];
 
-			var value = Encoding.Unicode.GetString(encoded);
+			// Some legacy Mod editors leave fixed-buffer padding in the stored length.
+			// These noncharacters have no display meaning and render as missing glyphs.
+			var value = Encoding.Unicode.GetString(encoded).TrimEnd('\0', '\uffff', '\ufffe');
 			if (hasExtra)
 				ReadExactly(reader, reader.ReadUInt32());
 

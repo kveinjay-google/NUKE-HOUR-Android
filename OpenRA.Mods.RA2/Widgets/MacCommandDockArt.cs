@@ -35,22 +35,20 @@ namespace OpenRA.Mods.RA2.Widgets
 			skin = next;
 			Accent = skin == "soviets" ? Color.FromArgb(241, 128, 106) :
 				skin == "yuri" ? Color.FromArgb(205, 158, 246) : Color.FromArgb(137, 190, 242);
-			var sheet = ChromeProvider.GetImage("mac-dock-icons-" + skin, "atlas");
-			var activeSheet = ChromeProvider.GetImage("mac-dock-icons-" + skin + "-active", "atlas");
-			for (var i = 0; i < Names.Length; i++)
+			foreach (var name in Names)
 			{
-				var x = sheet.Bounds.X + sheet.Bounds.Width * (i % 5) / 5;
-				var y = sheet.Bounds.Y + sheet.Bounds.Height * (i / 5) / 5;
-				var right = sheet.Bounds.X + sheet.Bounds.Width * (i % 5 + 1) / 5;
-				var bottom = sheet.Bounds.Y + sheet.Bounds.Height * (i / 5 + 1) / 5;
-				icons[Names[i]] = new Sprite(sheet.Sheet, new Rectangle(x + 2, y + 2, right - x - 4, bottom - y - 4), sheet.Channel);
-				activeIcons[Names[i]] = new Sprite(activeSheet.Sheet,
-					new Rectangle(activeSheet.Bounds.X + x - sheet.Bounds.X + 2, activeSheet.Bounds.Y + y - sheet.Bounds.Y + 2,
-						right - x - 4, bottom - y - 4), activeSheet.Channel);
+				icons[name] = ChromeProvider.GetImage("mac-dock-clean-icons-" + skin, name);
+				activeIcons[name] = icons[name];
 			}
 
-			icons["AUTO_REPAIR"] = ChromeProvider.GetImage("mac-dock-auto-repair-" + skin, "normal");
-			activeIcons["AUTO_REPAIR"] = ChromeProvider.GetImage("mac-dock-auto-repair-" + skin + "-active", "normal");
+			for (var group = 1; group <= 5; group++)
+				icons["GROUP_0" + group] = ChromeProvider.GetImage("mac-dock-squads-" + skin, "GROUP_0" + group);
+
+			icons["BUY_CRATE"] = ChromeProvider.GetImage("commandbar-round-" + skin, "buy-crate");
+			icons["COLLAPSE"] = ChromeProvider.GetImage("mac-dock-collapse-arrows-v2", skin + "-down");
+			icons["EXPAND"] = ChromeProvider.GetImage("mac-dock-collapse-arrows-v2", skin + "-up");
+			icons["AUTO_REPAIR"] = ChromeProvider.GetImage("commandbar-round-" + skin, "auto-repair");
+			activeIcons["AUTO_REPAIR"] = ChromeProvider.GetImage("commandbar-round-" + skin + "-highlighted", "auto-repair");
 
 			var panel = ChromeProvider.GetImage("mac-dock-panel-" + skin, "panel");
 			var b = panel.Bounds;
@@ -77,11 +75,16 @@ namespace OpenRA.Mods.RA2.Widgets
 
 		public void DrawIcon(string id, Rectangle rect, bool disabled, bool activated = false)
 		{
-			var name = id.StartsWith("GROUP_", StringComparison.Ordinal) ? "GROUP" : id;
-			var icon = activated && !disabled ? activeIcons[name] : icons[name];
-			WidgetUtils.DrawSprite(icon, new float2(rect.X, rect.Y), new float2(rect.Width, rect.Height));
+			var name = id;
+			var icon = activated && !disabled && activeIcons.TryGetValue(name, out var lit) ? lit : icons[name];
+			// Fade the sprite itself; a black rectangle also darkens transparent pixels
+			// and leaves a conspicuous square on the continuous rail.
+			var opacity = disabled ? 0.5f : 1f;
+			Game.Renderer.RgbaSpriteRenderer.DrawSprite(icon,
+				new float3(rect.Left, rect.Top, 0), new float3(rect.Right, rect.Top, 0),
+				new float3(rect.Right, rect.Bottom, 0), new float3(rect.Left, rect.Bottom, 0),
+				new float3(opacity, opacity, opacity), opacity);
 			if (activated && !disabled) ButtonActivationOverlayWidget.DrawLight(rect, skin);
-			if (disabled) WidgetUtils.FillRectWithColor(rect, Color.FromArgb(150, 0, 0, 0));
 		}
 	}
 }

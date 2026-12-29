@@ -24,8 +24,8 @@ namespace OpenRA.Mods.RA2.Traits
 	public sealed class SecretLab : ITechTreePrerequisite, INotifyCreated, INotifyOwnerChanged, ISync, IGameSaveTraitData
 	{
 		internal static readonly string[] UnitPool = { "snipe", "terror", "deso", "yuri", "tnkd", "ttnk", "dtruck", "gtgcan" };
-		static readonly HashSet<string> AlliedFactions = new() { "america", "germany", "england", "france", "korea" };
-		static readonly HashSet<string> SovietFactions = new() { "cuba", "libya", "iraq", "russia" };
+		static readonly HashSet<string> AlliedFactions = new() { "america", "germany", "england", "france", "korea", "india", "turkey" };
+		static readonly HashSet<string> SovietFactions = new() { "cuba", "libya", "iraq", "russia", "vietnam", "mongolia" };
 		static readonly HashSet<string> AlliedUnits = new() { "snipe", "tnkd", "gtgcan" };
 
 		// The existing `yuri` actor is the Soviet Psi-Corps unit, not Yuri faction's `yurix`.

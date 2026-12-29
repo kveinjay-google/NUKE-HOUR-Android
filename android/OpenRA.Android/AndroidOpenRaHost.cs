@@ -13,6 +13,7 @@ using OpenRA.Platforms.Default;
 using OpenRA.Network;
 using OpenRA.Support;
 using OpenRA.Mods.RA2.Content;
+using OpenRA.Mods.Common.Widgets.Logic;
 
 namespace OpenRA.Android;
 
@@ -118,6 +119,8 @@ public sealed class AndroidOpenRaHost
             // embedded as Android assets. An APK upgrade refreshes all bundled
             // files, while saves, settings, maps, and retail content remain
             // outside the bundled tree and are left untouched.
+            if (activity is MainActivity preparingActivity)
+                preparingActivity.ReportGameStartupProgress(StartupCopy.IsChinese ? "正在检查游戏资源" : "Checking game resources");
             EnsureRuntimeContent(supportPath);
 
             // The current mod loads maps exclusively from writable SupportDir.
@@ -136,7 +139,11 @@ public sealed class AndroidOpenRaHost
             Platform.OverrideHostPlatform(PlatformType.Android);
             RankedCredentialStoreFactory.RegisterPlatformFactory(() => new AndroidRankedCredentialStore());
             if (activity is MainActivity versionHost)
+            {
                 AppDomain.CurrentDomain.SetData(ModMetadata.HostProductVersionKey, versionHost.ProductVersionText());
+                ReleaseEditionPolicy.Configure(versionHost.PackageName ?? "", true,
+                    versionHost.InstalledUpdateBuild().ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
             HangDiagnostics.Start(supportPath);
             HangDiagnostics.Resume();
             RuntimeResourceSampler.ThermalStateProvider = () =>
@@ -173,6 +180,23 @@ public sealed class AndroidOpenRaHost
                     }
                     activity.RunOnUiThread(nativeActivity.OpenContentManagement);
                 };
+                GameSaveBrowserLogic.PresentSaveShare = nativeActivity.ShareGameSaveAsync;
+                Game.ReportUpdateMenuState = nativeActivity.ReportUpdateMenuState;
+                Game.OpenUpdateCheck = () =>
+                {
+                    if (Game.OrderManager?.World is { Type: not WorldType.Shellmap })
+                    {
+                        activity.RunOnUiThread(() => global::Android.Widget.Toast.MakeText(activity,
+                            StartupCopy.IsChinese ? "请返回主菜单后检查更新。" : "Return to the main menu to check for updates.",
+                            global::Android.Widget.ToastLength.Long)?.Show());
+                        return;
+                    }
+                    activity.RunOnUiThread(nativeActivity.ShowUpdateStatus);
+                };
+                Game.OpenMouseSettings = () => activity.RunOnUiThread(nativeActivity.ShowMouseSettings);
+                Game.OpenScreenOrientation = () => activity.RunOnUiThread(nativeActivity.ShowScreenOrientation);
+                Game.GetScreenOrientation = nativeActivity.SavedOrientationMode;
+                Game.OpenRecommendedProject = url => activity.RunOnUiThread(() => nativeActivity.OpenOfficialPage(url));
                 Game.OpenSpecialThanks = () => activity.RunOnUiThread(nativeActivity.ShowAcknowledgements);
                 Game.OpenSupportPage = () => activity.RunOnUiThread(() => nativeActivity.OpenOfficialPage("https://nukehour.com/supporters#support"));
                 Game.OpenSupportersPage = () => activity.RunOnUiThread(() => nativeActivity.OpenOfficialPage("https://nukehour.com/supporters"));
@@ -187,6 +211,8 @@ public sealed class AndroidOpenRaHost
                 // FindClass returns a cached global reference owned by the Android runtime.
             };
             OpenRA.Graphics.Sheet.PlatformBgraDecoder = AndroidSheetDecoder.Decode;
+            if (activity is MainActivity loadingActivity)
+                loadingActivity.ReportGameStartupProgress(StartupCopy.IsChinese ? "正在初始化游戏" : "Initializing game");
             ALog.Info(Tag, "BEGIN: Game.InitializeAndRun");
             Game.InitializeAndRun(launchArgs.ToArray());
             ALog.Info(Tag, "END: Game.InitializeAndRun returned");

@@ -29,7 +29,7 @@ class VersionManifest:
 
 FIELDS = {"schema", "platform", "version", "build", "channel"}
 PLATFORM_NAMES = {"ios": "iOS", "macos": "macOS", "android": "Android"}
-SEMVER = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
+SEMVER = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?$")
 STORAGE_VERSION = "nukehour-storage-v1"
 COMPATIBILITY_PREFIX = "nukehour-core-sha256-"
 
@@ -119,38 +119,6 @@ def compatibility_digest(root: Path) -> str:
     return digest.hexdigest()
 
 
-def compatibility_identity(root: Path) -> str:
-    """Preserve a verified published identity only for its exact gameplay source."""
-    root = Path(root)
-    digest = compatibility_digest(root)
-    path = root / "packaging/nukehour-compatibility-release.json"
-    if not path.exists():
-        return COMPATIBILITY_PREFIX + digest
-    fields = {"schema", "source_digest", "published_compatibility", "evidence_file", "evidence_sha256"}
-    try:
-        pin = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(pin, dict) or set(pin) != fields or pin["schema"] != 1:
-            raise ValueError("invalid release identity schema")
-        for key in ("source_digest", "evidence_sha256"):
-            if not isinstance(pin[key], str) or not re.fullmatch(r"[0-9a-f]{64}", pin[key]):
-                raise ValueError("invalid release fingerprint")
-        identity = pin["published_compatibility"]
-        if not isinstance(identity, str) or not re.fullmatch(COMPATIBILITY_PREFIX + r"[0-9a-f]{64}", identity):
-            raise ValueError("invalid published compatibility identity")
-        name = pin["evidence_file"]
-        if not isinstance(name, str) or not re.fullmatch(r"[a-zA-Z0-9_-]+\.json", name):
-            raise ValueError("release evidence must be a packaging JSON filename")
-        evidence = (path.parent / name).read_bytes()
-        if hashlib.sha256(evidence).hexdigest() != pin["evidence_sha256"]:
-            raise ValueError("release evidence fingerprint mismatch")
-        proof = json.loads(evidence)
-        if proof.get("source_digest") != pin["source_digest"] or proof.get("published_compatibility") != identity:
-            raise ValueError("release evidence identity mismatch")
-    except (OSError, ValueError, TypeError, AttributeError) as error:
-        raise VersionError(f"Invalid published release identity: {error}") from error
-    return identity if digest == pin["source_digest"] else COMPATIBILITY_PREFIX + digest
-
-
 def _props(manifest: VersionManifest) -> str:
     return (
         '<Project>\n'
@@ -196,7 +164,7 @@ def _project_map_folders(source: str) -> str:
 def expected_projections(root: Path) -> dict[Path, str]:
     root = Path(root)
     manifest = load_manifest(root)
-    compatibility = compatibility_identity(root)
+    compatibility = COMPATIBILITY_PREFIX + compatibility_digest(root)
     projections = {root / "packaging/nukehour-version.props": _props(manifest)}
     mod_path = root / "mods/ra2/mod.yaml"
     projected_mod = _project_metadata(mod_path.read_text(encoding="utf-8"), {
@@ -242,6 +210,23 @@ def apply(root: Path) -> dict[str, str]:
     return {str(path): content for path, content in projections.items()}
 
 
+def check_compatibility(root: Path, mod: Path | None = None) -> None:
+    """Reject stale source or signed-bundle identities without changing release metadata."""
+    mod = mod if mod is not None else root / "mods/ra2/mod.yaml"
+    expected = COMPATIBILITY_PREFIX + compatibility_digest(root)
+    try:
+        source = mod.read_text(encoding="utf-8")
+    except OSError as error:
+        raise VersionError(f"Cannot read {mod}: {error}") from error
+    metadata = re.search(r"(?m)^Metadata:\n((?:[ \t].*\n|\n)*)", source + "\n")
+    identities = re.findall(r"(?m)^\tCompatibility:\s*(\S+)[ \t]*$",
+                            metadata.group(1) if metadata else "")
+    if identities != [expected]:
+        raise VersionError(f"Stale core compatibility in {mod}: {identities}; expected {expected}. "
+                           "Run python3 packaging/nukehour_version.py apply at the source root, "
+                           "then rebuild all multiplayer clients and the server from the matching inputs.")
+
+
 def check(root: Path) -> None:
     stale = []
     for path, expected in expected_projections(root).items():
@@ -269,6 +254,8 @@ def main(argv: list[str] | None = None) -> int:
     subcommands.add_parser("show")
     subcommands.add_parser("apply")
     subcommands.add_parser("check")
+    compatibility = subcommands.add_parser("check-compatibility")
+    compatibility.add_argument("--mod", type=Path)
     bump = subcommands.add_parser("bump")
     bump.add_argument("part", choices=("patch",))
     args = parser.parse_args(argv)
@@ -276,11 +263,13 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "show":
             manifest = load_manifest(args.root)
             print(display_version(manifest))
-            print(compatibility_identity(args.root))
+            print(COMPATIBILITY_PREFIX + compatibility_digest(args.root))
         elif args.command == "apply":
             apply(args.root)
         elif args.command == "check":
             check(args.root)
+        elif args.command == "check-compatibility":
+            check_compatibility(args.root, args.mod)
         else:
             bump_patch(args.root)
     except VersionError as error:

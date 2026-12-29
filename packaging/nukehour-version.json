@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "platform": "android",
-  "version": "0.0.31",
-  "build": 31,
+  "version": "1.0",
+  "build": 233,
   "channel": "stable"
 }

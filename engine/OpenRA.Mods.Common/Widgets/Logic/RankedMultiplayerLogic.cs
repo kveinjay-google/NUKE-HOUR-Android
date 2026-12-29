@@ -17,7 +17,6 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using OpenRA.Network;
-using OpenRA.Graphics;
 using OpenRA.Primitives;
 using OpenRA.Support;
 using OpenRA.Widgets;
@@ -27,6 +26,26 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 	public static class RankedPanelLayout
 	{
 		public const int PhoneBorderPoints = 2;
+
+		public static string WrapGuideText(string text, int width, Func<string, int> measure)
+		{
+			var lines = SettingsLogic.WrapSettingsText(text, Math.Max(1, width), measure).Split('\n').ToList();
+			for (var i = 1; i < lines.Count; i++)
+				if (lines[i].Length > 0 && "。，、；：！？）】》".Contains(lines[i][0]) && lines[i - 1].Length > 1)
+				{
+					var starts = StringInfo.ParseCombiningCharacters(lines[i - 1]);
+					var last = starts[starts.Length - 1];
+					var moved = lines[i - 1][last..] + lines[i];
+					var rewrapped = SettingsLogic.WrapSettingsText(moved, Math.Max(1, width), measure).Split('\n');
+					lines[i - 1] = lines[i - 1][..last];
+					lines[i] = rewrapped[0];
+					if (rewrapped.Length > 1)
+						lines.InsertRange(i + 1, rewrapped.Skip(1));
+				}
+
+			return string.Join("\n", lines);
+		}
+
 
 		public static bool CanLeaveMatch(RankedClientState state, bool busy) =>
 			!busy && state is not (RankedClientState.Accepted or RankedClientState.Assigned);
@@ -50,39 +69,62 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				Math.Max(1, safe.Height - 2 * border));
 		}
 
+		public static WidgetBounds DesktopArtworkBounds(Size viewport, Size artwork)
+		{
+			var fit = ButtonWidget.AspectFitBounds(new Rectangle(0, 0, viewport.Width, viewport.Height), artwork);
+			return new WidgetBounds(fit.X, fit.Y, fit.Width, fit.Height);
+		}
+
+		internal static bool ScreenChanged(ref IosScreenSnapshot previous)
+		{
+			var next = SovietOnlineLayout.Screen(Game.Renderer.Resolution);
+			if (next.EffectiveSize == previous.EffectiveSize && next.NativePointSize == previous.NativePointSize &&
+				next.SafeBounds == previous.SafeBounds)
+				return false;
+			previous = next;
+			return true;
+		}
+
 		public static void Apply(Widget root, int maximumWidth = 820, int maximumHeight = 620)
 		{
 			var content = root.GetOrNull("RANKED_CONTENT");
 			if (content == null)
 				return;
 			var size = Game.Renderer.Resolution;
-			if (Platform.UsesMobileLayout)
-				content.Bounds = ContentBounds(IosScreenMetrics.SnapshotFor(size), maximumWidth, maximumHeight);
-			else
-				content.Bounds = new WidgetBounds(0, 0, size.Width, size.Height);
-
-			var snapshot = IosScreenMetrics.SnapshotFor(size);
-			var phone = IosMenuLayoutPolicy.Create(Platform.UsesMobileLayout, snapshot).IsPhone;
-			if (Platform.UsesMobileLayout && !phone && content.GetOrNull("FULL_ART") != null)
+			var snapshot = SovietOnlineLayout.Screen(size);
+			if (SovietOnlineLayout.Enabled)
 			{
-				var page = content.GetOrNull("LOCAL_BUTTON") != null ? "hub" : content.GetOrNull("USERNAME") != null ? "match" : "leaderboard";
-				var wide = (double)size.Width / size.Height >= 1.39;
-				var images = ChromeProvider.TryGetPanelImages("cc-ranked-tablet-" + (wide ? "wide-" : "") + page);
-				if (images != null && images.Length > 4 && images[4] != null)
-					{
-					var fit = ButtonWidget.AspectFitBounds(new Rectangle(0, 0, size.Width, size.Height), images[4].Bounds.Size);
-					content.Bounds = new WidgetBounds(fit.X, fit.Y, fit.Width, fit.Height);
-				}
+				SovietOnlineLayout.Ranked(root, content, snapshot);
+				return;
 			}
 
-
+			content.Bounds = Platform.UsesMobileLayout ? ContentBounds(snapshot, maximumWidth, maximumHeight)
+				: new WidgetBounds(0, 0, size.Width, size.Height);
+			var phone = IosMenuLayoutPolicy.Create(Platform.UsesMobileLayout, snapshot).IsPhone;
 			Reflow(content, size);
-			ApplyResponsive(content, Platform.UsesMobileLayout, IosScreenMetrics.SnapshotFor(size));
+			ApplyResponsive(content, Platform.UsesMobileLayout, snapshot, Game.Settings.Game.MenuTheme == MenuThemeMode.TacticalRounded);
 			if (Platform.UsesMobileLayout)
+			{
 				IosTouchMenuLogic.ApplyIosFonts(content);
+				if (phone && content.GetOrNull("BACK_BUTTON") is ButtonWidget phoneBack)
+				{
+					// The wide desktop plate must fill the phone hit target rather
+					// than collapsing to a thin strip behind enlarged text.
+					phoneBack.PreserveBackgroundAspectRatio = false;
+					phoneBack.VisualHeight = 0;
+					phoneBack.Font = "SettingsBold";
+				}
+			}
+			foreach (var id in new[] { "TITLE", "MATCH_HEADING" })
+				if (content.GetOrNull<LabelWidget>(id) is LabelWidget heading)
+				{
+					heading.Font = "SettingsBold";
+					heading.VAlign = TextVAlign.Middle;
+				}
+
 		}
 
-		public static void ApplyResponsive(Widget content, bool isIos, IosScreenSnapshot snapshot)
+		public static void ApplyResponsive(Widget content, bool isIos, IosScreenSnapshot snapshot, bool tactical = false)
 		{
 			var policy = IosMenuLayoutPolicy.Create(isIos, snapshot);
 			var phone = policy.IsPhone;
@@ -97,6 +139,9 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			if (content is BackgroundWidget surface)
 				surface.Background = phone ? "cc-ranked-armor-phone-shell" : wholePage ? "" : "cc-ranked-armor-shell";
 			Widget Find(string id) => content.GetOrNull(id);
+			foreach (var id in new[] { "ACCOUNT_TITLE_FRAME", "ACCOUNT_FORM_FRAME" })
+				if (Find(id) is Widget frame)
+					frame.IsVisible = () => tactical && !phone && content.GetOrNull("LOGIN_BUTTON")?.IsVisible() == true;
 			void Place(string id, int x, int y, int width, int height)
 			{
 				var child = Find(id);
@@ -104,6 +149,28 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					return;
 				child.Bounds = new WidgetBounds(x, y, width, height);
 				Reflow(child, snapshot.EffectiveSize);
+			}
+
+			if (Find("RESULT_EMBLEM") != null)
+			{
+				var margin = Math.Max(4, h / 24);
+				var buttonHeight = Math.Max(target, h / 10);
+				var footer = h - margin - buttonHeight;
+				var bodyTop = h * 30 / 100;
+				var unit = Math.Max(1, (footer - bodyTop) / 7);
+				var width = Math.Min(w * 9 / 10, 680);
+				var left = (w - width) / 2;
+				var emblem = unit;
+				Place("RESULT_FRAME", 0, 0, w, h);
+				Place("TITLE", left, 0, width, Math.Max(target, h / 10));
+				Place("RESULT_EMBLEM", (w - emblem) / 2, bodyTop, emblem, emblem);
+				Place("OPPONENT", left, bodyTop + unit, width, unit);
+				Place("RESULT", left, bodyTop + 2 * unit, width, unit);
+				Place("RATING", left, bodyTop + 3 * unit, width, unit);
+				Place("STATUS", left, bodyTop + 4 * unit, width, unit * 2);
+				var buttonWidth = Math.Min(width, 240);
+				Place("BACK_BUTTON", (w - buttonWidth) / 2, footer, buttonWidth, buttonHeight);
+				return;
 			}
 
 			if (Find("USERNAME") != null)
@@ -234,9 +301,17 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				}
 				else if (Find("USERNAME") != null)
 				{
-					var left = w * 46 / 100;
-					var width = w * 96 / 100 - left;
-					var labelWidth = width * 22 / 100;
+					// The compact form must remain readable even when themed page
+					// artwork is unavailable; do not reserve an empty left column.
+					var left = w * 5 / 100;
+					var width = w * 90 / 100;
+					var labelWidth = width * 32 / 100;
+					foreach (var id in new[] { "LOGIN_BUTTON", "REGISTER_BUTTON", "QUEUE_BUTTON", "CANCEL_BUTTON", "ACCEPT_BUTTON", "DECLINE_BUTTON", "LOGOUT_BUTTON" })
+						if (Find(id) is ButtonWidget action)
+						{
+							action.PreserveBackgroundAspectRatio = false;
+							action.VisualHeight = 0;
+						}
 					foreach (var row in new[] { ("USERNAME_LABEL", "USERNAME", 24), ("PASSWORD_LABEL", "PASSWORD", 42) })
 					{
 						Place(row.Item1, left, h * row.Item3 / 100, labelWidth, target);
@@ -244,19 +319,19 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 						if (Find(row.Item2) is TextFieldWidget field)
 						{ field.RankedPhoneMetalStyle = true; field.LeftMargin = 12; field.RightMargin = 12; }
 					}
-					Place("STATUS", left, h * 60 / 100, width, h * 9 / 100);
+					Place("STATUS", left, h * 60 / 100, width, h * 14 / 100);
 					Place("ACCOUNT", left, h * 18 / 100, width, target);
 					Place("MATCH_HEADING", left, h * 32 / 100, width, target);
 					Place("MATCH_SIGNAL", left + width / 2 - target / 2, h * 32 / 100 + target + 4, target, target);
 					var buttonWidth = (width - 12) / 2;
 					foreach (var pair in new[] { ("LOGIN_BUTTON", "REGISTER_BUTTON"), ("ACCEPT_BUTTON", "DECLINE_BUTTON") })
 					{
-						Place(pair.Item1, left, h * 71 / 100, buttonWidth, target);
-						Place(pair.Item2, left + buttonWidth + 12, h * 71 / 100, buttonWidth, target);
+						Place(pair.Item1, left, h * 78 / 100, buttonWidth, target);
+						Place(pair.Item2, left + buttonWidth + 12, h * 78 / 100, buttonWidth, target);
 					}
-					Place("QUEUE_BUTTON", left, h * 71 / 100, width, target);
-					Place("CANCEL_BUTTON", left, h * 71 / 100, width, target);
-					Place("LOGOUT_BUTTON", left, h - target - 2, width, target);
+					Place("QUEUE_BUTTON", left, h * 78 / 100, width, target);
+					Place("CANCEL_BUTTON", left, h * 78 / 100, width, target);
+					Place("LOGOUT_BUTTON", left, 4, width / 5, target);
 				}
 			}
 
@@ -271,12 +346,22 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					back.Background = "";
 					back.VisualHeight = 0;
 					back.TextColor = Color.White;
+					// Complete hub artwork already supplies the return-arrow label.
+					if (Find("LOCAL_BUTTON") != null)
+						back.GetText = () => string.Empty;
 				}
 
 				Place("BACK_BUTTON", w * 87 / 100, Math.Min(h * 92 / 100, h - Math.Max(target, h * 6 / 100)), w * 10 / 100, Math.Max(target, h * 6 / 100));
 				if (tablet)
 				{
 					var hub = Find("LOCAL_BUTTON") != null;
+					if (hub)
+					{
+						if (Find("TITLE") is Widget title)
+							title.IsVisible = () => false;
+						if (Find("BACK_BUTTON") is ButtonWidget hubBack)
+							hubBack.GetText = () => string.Empty;
+					}
 					Place("BACK_BUTTON", w * (hub ? 86 : 79) / 100, h * (hub ? 91 : 88) / 100,
 						w * (hub ? 11 : 18) / 100, Math.Max(target, h * (hub ? 7 : 9) / 100));
 				}
@@ -327,6 +412,29 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					Place("QUEUE_BUTTON", left, h * 68 / 100, width, controlHeight);
 					Place("CANCEL_BUTTON", left, h * 68 / 100, width, controlHeight);
 					Place("LOGOUT_BUTTON", w * 6 / 100, Math.Min(h * 92 / 100, h - Math.Max(target, h * 6 / 100)), w * 23 / 100, Math.Max(target, h * 6 / 100));
+					if (tactical)
+					{
+						// Reference page 37 groups account entry on the left; the
+						// harbor remains visible to the right of the form.
+						var formLeft = w * 7 / 100;
+						var formWidth = w * 42 / 100;
+						var labelHeight = Math.Max(24, h * 5 / 100);
+						Place("BACK_BUTTON", formLeft, h * 5 / 100, w * 14 / 100, Math.Max(target, h * 7 / 100));
+						if (Find("BACK_BUTTON") is ButtonWidget accountBack)
+							accountBack.Background = "cc-ranked-desktop-secondary";
+						Place("ACCOUNT_TITLE_FRAME", w * 2 / 100, h * 14 / 100, w * 96 / 100, h * 10 / 100);
+						Place("ACCOUNT_FORM_FRAME", w * 2 / 100, h * 26 / 100, w * 48 / 100, h * 72 / 100);
+						Place("TITLE", formLeft, h * 15 / 100, w * 86 / 100, h * 8 / 100);
+						Place("USERNAME_LABEL", formLeft, h * 29 / 100, formWidth, labelHeight);
+						Place("USERNAME", formLeft, h * 35 / 100, formWidth, controlHeight);
+						Place("PASSWORD_LABEL", formLeft, h * 49 / 100, formWidth, labelHeight);
+						Place("PASSWORD", formLeft, h * 55 / 100, formWidth, controlHeight);
+						Place("STATUS", formLeft, h * 65 / 100, formWidth, h * 10 / 100);
+						Place("LOGIN_BUTTON", formLeft, h * 77 / 100, formWidth, controlHeight);
+						Place("REGISTER_BUTTON", formLeft, h * 88 / 100, formWidth, controlHeight);
+						Place("ACCOUNT_GUIDE", w * 53 / 100, h * 26 / 100, w * 40 / 100, h * 72 / 100);
+					}
+
 				}
 				else if (Find("LEADERBOARD_LIST") != null)
 				{
@@ -336,6 +444,52 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					if (Find("LEADERBOARD_LIST") is ScrollPanelWidget list)
 						LayoutLeaderboardRows(list, snapshot.EffectiveSize, Math.Max(48, target));
 				}
+			}
+
+			if (tactical && Find("LEADERBOARD_LIST") != null)
+			{
+				var margin = Math.Max(8, w * 4 / 100);
+				var headerHeight = Math.Max(target, h * 8 / 100);
+				Place("TITLE", margin, h * 3 / 100, w - 2 * margin, headerHeight);
+				Place("STATUS", margin, h * 14 / 100, w - 2 * margin, Math.Max(24, h * 6 / 100));
+				Place("HEADER", margin, h * 22 / 100, w - 2 * margin, headerHeight);
+				var listTop = h * 22 / 100 + headerHeight;
+				var footerTop = h - headerHeight - margin;
+				Place("LEADERBOARD_LIST", margin, listTop, w - 2 * margin, Math.Max(target, footerTop - Math.Max(8, h / 100) - listTop));
+				Place("BACK_BUTTON", w - margin - w / 4, footerTop, w / 4, headerHeight);
+				if (Find("BACK_BUTTON") is ButtonWidget tacticalBack)
+				{
+					tacticalBack.Background = "cc-mp-control";
+					tacticalBack.StretchBackground = false;
+					tacticalBack.PreserveBackgroundAspectRatio = false;
+				}
+			}
+
+			if (Find("MATCH_BADGE") is Widget badge && Find("MATCH_SIGNAL") is Widget signal)
+				badge.Bounds = signal.Bounds;
+
+			if (Find("ARCHIVE_EMBLEM") != null && Find("LEADERBOARD_LIST") is Widget archive)
+			{
+				var area = archive.Bounds;
+				var size = Math.Min(area.Width / 3, area.Height / 2);
+				Place("ARCHIVE_EMBLEM", area.X + (area.Width - size) / 2, area.Y + (area.Height - size) / 2, size, size);
+			}
+
+			if (Find("RETRY_BUTTON") != null && Find("LEADERBOARD_LIST") is Widget leaderboardList)
+			{
+				var retryHeight = Math.Max(target, h / 12);
+				var retryWidth = Math.Min(w / 2, 210);
+				var area = leaderboardList.Bounds;
+				Place("RETRY_BUTTON", area.X + (area.Width - retryWidth) / 2,
+					area.Y + (area.Height - retryHeight) / 2, retryWidth, retryHeight);
+			}
+
+			if (Find("LEADERBOARD_LIST") != null && Find("BACK_BUTTON") is ButtonWidget leaderboardBack)
+			{
+				leaderboardBack.Background = tactical ? "cc-mp-control" : "cc-ranked-desktop-secondary";
+				leaderboardBack.StretchBackground = true;
+				leaderboardBack.PreserveBackgroundAspectRatio = false;
+				leaderboardBack.GetText = () => "←";
 			}
 
 		}
@@ -399,7 +553,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 	public sealed class MultiplayerHubLogic : ChromeLogic
 	{
 		readonly Widget root;
-		Size lastResolution;
+		IosScreenSnapshot lastScreen;
+		MenuThemeMode? lastTheme;
 
 		[ObjectCreator.UseCtor]
 		public MultiplayerHubLogic(
@@ -407,19 +562,21 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			Action openRanked, Action openLeaderboard)
 		{
 			root = widget;
-			void Open(Action action)
+			void Open(Action action, bool restricted = true)
 			{
+				if (restricted && ReleaseEditionNotice.BlockRestrictedMode()) return;
 				Ui.CloseWindow();
 				action();
 			}
 
 			widget.Get<ButtonWidget>("RANKED_BUTTON").OnClick = () => Open(openRanked);
-			widget.Get<ButtonWidget>("ONLINE_BUTTON").OnClick = () => Open(openOnline);
-			widget.Get<ButtonWidget>("LOCAL_BUTTON").OnClick = () => Open(openLocal);
+			widget.Get<ButtonWidget>("ONLINE_BUTTON").OnClick = () => Open(openOnline, false);
+			widget.Get<ButtonWidget>("LOCAL_BUTTON").OnClick = () => Open(openLocal, false);
 			widget.Get<ButtonWidget>("LEADERBOARD_BUTTON").OnClick = () => Open(openLeaderboard);
 			widget.Get<ButtonWidget>("BACK_BUTTON").OnClick = () => { Ui.CloseWindow(); onExit(); };
 			bool RankedUnavailable() =>
-				!Game.Settings.Game.EnableRanked || string.IsNullOrWhiteSpace(Game.Settings.Game.RankedLobbyUrl);
+				!ReleaseEditionPolicy.RestrictedModes &&
+				(!Game.Settings.Game.EnableRanked || string.IsNullOrWhiteSpace(Game.Settings.Game.RankedLobbyUrl));
 			widget.Get<ButtonWidget>("RANKED_BUTTON").IsDisabled = RankedUnavailable;
 			widget.Get<ButtonWidget>("LEADERBOARD_BUTTON").IsDisabled = RankedUnavailable;
 			foreach (var id in new[] { "RANKED_BUTTON", "ONLINE_BUTTON", "LOCAL_BUTTON", "LEADERBOARD_BUTTON" })
@@ -434,10 +591,45 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 		public override void Tick()
 		{
-			if (lastResolution != Game.Renderer.Resolution)
+			if (RankedPanelLayout.ScreenChanged(ref lastScreen) || lastTheme != Game.Settings.Game.MenuTheme)
 			{
-				lastResolution = Game.Renderer.Resolution;
 				RankedPanelLayout.Apply(root, 760, 560);
+				lastTheme = Game.Settings.Game.MenuTheme;
+				if (SovietOnlineLayout.Enabled)
+					return;
+				var tactical = lastTheme == MenuThemeMode.TacticalRounded;
+				root.Get("FULL_ART").IsVisible = () => !tactical;
+				if (tactical)
+				{
+					var content = root.Get("RANKED_CONTENT");
+					content.Bounds = Platform.UsesMobileLayout
+						? RankedPanelLayout.ContentBounds(lastScreen, 760, 560)
+						: new WidgetBounds(0, 0, lastScreen.EffectiveSize.Width, lastScreen.EffectiveSize.Height);
+					var w = content.Bounds.Width;
+					var h = content.Bounds.Height;
+					var gap = Math.Max(8, w / 100);
+					var cw = (w - 3 * gap) / 2;
+					var ch = (h - 3 * gap) / 2;
+					foreach (var slot in new[] { ("LOCAL_BUTTON", 0, 0), ("ONLINE_BUTTON", 1, 0), ("RANKED_BUTTON", 0, 1), ("LEADERBOARD_BUTTON", 1, 1) })
+					{
+						var button = content.Get<ButtonWidget>(slot.Item1);
+						button.Bounds = new WidgetBounds(gap + slot.Item2 * (cw + gap), gap + slot.Item3 * (ch + gap), cw, ch);
+						foreach (var id in new[] { "CARD_SCENE", "CARD_FRAME", "CARD_PLATE", "CARD_ICON" }) button.Get(id).IsVisible = () => true;
+						button.Get("CARD_SCENE").Bounds = new WidgetBounds(4, 4, cw - 8, ch * 72 / 100);
+						button.Get("CARD_FRAME").Bounds = new WidgetBounds(0, 0, cw, ch);
+						button.Get("CARD_PLATE").Bounds = new WidgetBounds(4, ch * 72 / 100, cw - 8, ch * 28 / 100 - 4);
+						var iconSize = Math.Max(30, ch * 19 / 100);
+						button.Get("CARD_ICON").Bounds = new WidgetBounds(cw / 9, ch * 76 / 100, iconSize, iconSize);
+						button.Get("CARD_TITLE").Bounds = new WidgetBounds(cw / 4, ch * 72 / 100, cw * 70 / 100, ch * 28 / 100);
+					}
+					var back = content.Get<ButtonWidget>("BACK_BUTTON");
+					back.Background = "lobby-metal-control";
+					back.Bounds = new WidgetBounds(gap + 6, gap + 6, Math.Min(140, w / 6), 44);
+					back.PreserveBackgroundAspectRatio = false;
+					back.VisualHeight = 0;
+					back.GetText = () => FluentProvider.GetMessage("button-back");
+				}
+
 			}
 		}
 	}
@@ -451,6 +643,9 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		readonly TextFieldWidget username;
 		readonly PasswordFieldWidget password;
 		readonly PasswordFieldWidget confirmation;
+		readonly PasswordFieldWidget recoveryCode;
+		bool recovering;
+		bool recoveryPasswordStep;
 		bool registering;
 		bool reviewingRecovery;
 		string recoveryText;
@@ -459,7 +654,10 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		volatile bool initializationStarted;
 		string statusText;
 		long nextPoll;
-		Size lastResolution;
+		IosScreenSnapshot lastScreen;
+		bool lastLoginVisible;
+		bool lastLogoutVisible;
+		RankedClientState lastLayoutState;
 		bool disposed;
 
 		[ObjectCreator.UseCtor]
@@ -470,9 +668,10 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			username = widget.Get<TextFieldWidget>("USERNAME");
 			password = widget.Get<PasswordFieldWidget>("PASSWORD");
 			confirmation = widget.Get<PasswordFieldWidget>("CONFIRM_PASSWORD");
+			recoveryCode = widget.Get<PasswordFieldWidget>("RECOVERY_CODE");
 			status = widget.Get<LabelWidget>("STATUS");
-			status.GetText = () => statusText ?? FluentProvider.GetMessage(reviewingRecovery ? "label-ranked-recovery-heading" :
-				registering ? (busy ? "label-ranked-registering" : "label-ranked-registration-hint") : StatusMessage(controller?.State ?? RankedClientState.SignedOut));
+			status.GetText = () => statusText ?? (controller?.State == RankedClientState.Proposal ? ProposalText(controller.QueueStatus) : FluentProvider.GetMessage(recovering ? (recoveryPasswordStep ? "label-ranked-recover-password-hint" : "label-ranked-recover-hint") : reviewingRecovery ? "label-ranked-recovery-heading" :
+				registering ? (busy ? "label-ranked-registering" : "label-ranked-registration-hint") : StatusMessage(controller?.State ?? RankedClientState.SignedOut)));
 
 			var http = HttpClientFactory.Create();
 			http.Timeout = TimeSpan.FromSeconds(10);
@@ -485,6 +684,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 			var login = widget.Get<ButtonWidget>("LOGIN_BUTTON");
 			var register = widget.Get<ButtonWidget>("REGISTER_BUTTON");
+			widget.Get("REGISTRATION_FRAME").IsVisible = () => registering || recovering ||
+				(login.IsVisible() && IosMenuLayoutPolicy.Create(Platform.UsesMobileLayout, IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution)).IsPhone);
 			var queue = widget.Get<ButtonWidget>("QUEUE_BUTTON");
 			var cancel = widget.Get<ButtonWidget>("CANCEL_BUTTON");
 			var accept = widget.Get<ButtonWidget>("ACCEPT_BUTTON");
@@ -492,35 +693,57 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			var logout = widget.Get<ButtonWidget>("LOGOUT_BUTTON");
 
 			login.IsVisible = register.IsVisible = () => !reviewingRecovery && controller.State is RankedClientState.SignedOut or RankedClientState.Error;
-			confirmation.IsVisible = widget.Get("CONFIRM_PASSWORD_LABEL").IsVisible = () => registering && login.IsVisible();
-			widget.Get<LabelWidget>("TITLE").GetText = () => FluentProvider.GetMessage(registering ? "label-ranked-registration-title" : "label-ranked-match-title");
-			login.GetText = () => FluentProvider.GetMessage(registering ? "button-ranked-return-login" : "button-ranked-login");
-			register.GetText = () => FluentProvider.GetMessage(registering ? "button-ranked-register-submit" : "button-ranked-register");
+			if (widget.GetOrNull("ACCOUNT_GUIDE") is Widget guide)
+				guide.IsVisible = () => !registering && !recovering && Game.Settings.Game.MenuTheme == MenuThemeMode.TacticalRounded &&
+					!(Platform.UsesMobileLayout && IosMenuLayoutPolicy.Create(true, IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution)).IsPhone) &&
+					login.IsVisible();
+			foreach (var id in new[] { "GUIDE_INTRO", "GUIDE_RULES" })
+				if (widget.GetOrNull<LabelWidget>(id) is LabelWidget label)
+				{
+					var original = label.GetText;
+					var cache = new CachedTransform<(string Text, int Width, string Font), string>(value =>
+						RankedPanelLayout.WrapGuideText(value.Text, value.Width, text => Game.Renderer.Fonts[value.Font].Measure(text).X));
+					label.WordWrap = false;
+					label.GetText = () => cache.Update((original(), label.Bounds.Width, label.Font));
+				}
+			confirmation.IsVisible = widget.Get("CONFIRM_PASSWORD_LABEL").IsVisible = () => (registering || (recovering && recoveryPasswordStep)) && login.IsVisible();
+			widget.Get<LabelWidget>("TITLE").GetText = () => FluentProvider.GetMessage(recovering ? "label-ranked-recover-title" : reviewingRecovery ? "label-ranked-recovery-title" : registering ? "label-ranked-registration-title" : login.IsVisible() ? "label-ranked-account-title" : "label-ranked-match-title");
+			login.GetText = () => FluentProvider.GetMessage(recovering ? "button-ranked-return-login" : registering ? "button-ranked-return-login" : "button-ranked-login");
+			register.GetText = () => FluentProvider.GetMessage(recovering ? (recoveryPasswordStep ? "button-ranked-recover-submit" : "button-ranked-recover-next") : registering ? "button-ranked-register-submit" : "button-ranked-register");
 			var recovery = widget.Get<ScrollPanelWidget>("RECOVERY_CODES");
 			recovery.IsVisible = () => reviewingRecovery;
+			widget.Get("RECOVERY_FRAME").IsVisible = () => reviewingRecovery;
 			recovery.Get<LabelWidget>("CODE_TEXT").GetText = () => recoveryText ?? "";
 			var continueButton = widget.Get<ButtonWidget>("RECOVERY_CONTINUE");
 			continueButton.IsVisible = () => reviewingRecovery;
 			continueButton.OnClick = () => { reviewingRecovery = false; recoveryText = null; statusText = null; ApplyAccountLayout(); };
-			username.IsVisible = password.IsVisible = login.IsVisible;
-			widget.Get<LabelWidget>("USERNAME_LABEL").IsVisible = login.IsVisible;
-			widget.Get<LabelWidget>("PASSWORD_LABEL").IsVisible = login.IsVisible;
+			username.IsVisible = () => login.IsVisible() && (!recovering || !recoveryPasswordStep);
+			password.IsVisible = () => login.IsVisible() && (!recovering || recoveryPasswordStep);
+			recoveryCode.IsVisible = widget.Get("RECOVERY_CODE_LABEL").IsVisible = () => login.IsVisible() && recovering && !recoveryPasswordStep;
+			var recoverButton = widget.Get<ButtonWidget>("RECOVER_BUTTON");
+			recoverButton.IsVisible = () => login.IsVisible() && !registering && !recovering;
+			recoverButton.IsDisabled = () => busy;
+			recoverButton.OnClick = () => SetRecovery(true);
+			widget.Get<LabelWidget>("USERNAME_LABEL").IsVisible = username.IsVisible;
+			widget.Get<LabelWidget>("PASSWORD_LABEL").IsVisible = password.IsVisible;
 			var heading = widget.Get<LabelWidget>("MATCH_HEADING");
-			heading.IsVisible = () => !reviewingRecovery && !login.IsVisible() && controller.State != RankedClientState.Restoring;
+			heading.IsVisible = () => !reviewingRecovery && !login.IsVisible() && controller.State is not (RankedClientState.Restoring or RankedClientState.BindingDevice);
 			heading.GetText = () => FluentProvider.GetMessage(controller.State switch
 			{
 				RankedClientState.Queued => "label-ranked-heading-queued",
 				RankedClientState.Proposal => "label-ranked-heading-found",
 				RankedClientState.Accepted => "label-ranked-heading-accepted",
 				RankedClientState.Assigned => "label-ranked-heading-connecting",
+				RankedClientState.Cooldown => "label-ranked-heading-cooldown",
 				_ => "label-ranked-heading-ready",
 			});
+			widget.Get("MATCH_BADGE").IsVisible = () => !reviewingRecovery && controller.State is RankedClientState.Ready or RankedClientState.Proposal;
 			widget.Get("MATCH_SIGNAL").IsVisible = () => controller.State is RankedClientState.Queued or RankedClientState.Accepted or RankedClientState.Assigned;
 			var account = widget.Get<LabelWidget>("ACCOUNT");
 			account.IsVisible = () => !reviewingRecovery && !login.IsVisible() && controller.State != RankedClientState.Restoring &&
 				!(Platform.UsesMobileLayout && IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution).IsCompactPhone && controller.State != RankedClientState.Ready);
 			account.GetText = () => FluentProvider.GetMessage("label-ranked-account", "username", controller.Username ?? "");
-			login.IsDisabled = () => busy || (!registering && (username.Text.Trim().Length < 3 || password.Text.Length < 12));
+			login.IsDisabled = () => busy || (!registering && !recovering && (username.Text.Trim().Length < 3 || password.Text.Length < 12));
 			register.IsDisabled = () => busy;
 			queue.IsVisible = () => !reviewingRecovery && controller.State == RankedClientState.Ready;
 			queue.IsDisabled = () => busy;
@@ -533,8 +756,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					controller.State == RankedClientState.Ready || !string.IsNullOrEmpty(controller.Username));
 			logout.IsDisabled = () => busy || controller.State is RankedClientState.Assigned or RankedClientState.Accepted;
 
-			login.OnClick = () => { if (registering) SetRegistration(false); else Authenticate(false); };
-			register.OnClick = () => { Log.Write("debug", registering ? "Ranked: confirm registration tapped" : "Ranked: open registration tapped"); if (registering) Authenticate(true); else SetRegistration(true); };
+			login.OnClick = () => { if (recovering) SetRecovery(false); else if (registering) SetRegistration(false); else Authenticate(false); };
+			register.OnClick = () => { if (recovering) { RecoverAccount(); return; } Log.Write("debug", registering ? "Ranked: confirm registration tapped" : "Ranked: open registration tapped"); if (registering) Authenticate(true); else SetRegistration(true); };
 			queue.OnClick = () => Begin(() => controller.JoinQueueAsync(CancellationToken.None));
 			cancel.OnClick = () => Begin(() => controller.CancelAsync(CancellationToken.None));
 			accept.OnClick = () => Begin(async () =>
@@ -554,6 +777,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			{
 				if (!RankedPanelLayout.CanLeaveMatch(controller.State, busy))
 					return;
+				if (recovering) { SetRecovery(false); return; }
 				if (registering) { SetRegistration(false); return; }
 				if (controller.State is RankedClientState.Queued or RankedClientState.Proposal or RankedClientState.Cooldown)
 					Begin(async () =>
@@ -575,15 +799,26 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				}
 			};
 
-			username.OnEnterKey = _ => { password.TakeKeyboardFocus(); return true; };
-			password.OnEnterKey = _ => { if (registering) confirmation.TakeKeyboardFocus(); else if (!login.IsDisabled()) login.OnClick(); return true; };
-			confirmation.OnEnterKey = _ => { if (!busy) Authenticate(true); return true; };
-			confirmation.OnTabKey = _ => username.TakeKeyboardFocus();
-			username.OnTabKey = _ => password.TakeKeyboardFocus();
-			password.OnTabKey = _ => { if (registering) confirmation.TakeKeyboardFocus(); else username.TakeKeyboardFocus(); return true; };
+			username.OnEnterKey = _ => { if (recovering) recoveryCode.TakeKeyboardFocus(); else password.TakeKeyboardFocus(); return true; };
+			password.OnEnterKey = _ => { if (registering || recovering) confirmation.TakeKeyboardFocus(); else if (!login.IsDisabled()) login.OnClick(); return true; };
+			confirmation.OnEnterKey = _ => { if (!busy) { if (recovering) RecoverAccount(); else Authenticate(true); } return true; };
+			confirmation.OnTabKey = _ => (recovering ? password : username).TakeKeyboardFocus();
+			username.OnTabKey = _ => { if (recovering) recoveryCode.TakeKeyboardFocus(); else password.TakeKeyboardFocus(); return true; };
+			recoveryCode.OnEnterKey = _ => { RecoverAccount(); return true; };
+			recoveryCode.OnTabKey = _ => username.TakeKeyboardFocus();
+			password.OnTabKey = _ => { if (registering || recovering) confirmation.TakeKeyboardFocus(); else username.TakeKeyboardFocus(); return true; };
 		}
 
-		static string StatusFor(RankedClientState state) => FluentProvider.GetMessage(StatusMessage(state));
+		static string ProposalText(RankedQueueStatus proposal)
+		{
+			if (proposal?.ProposalExpiresUtc is not DateTime expires)
+				return FluentProvider.GetMessage(StatusMessage(RankedClientState.Proposal));
+
+			var seconds = Math.Max(0, (int)Math.Ceiling((expires - DateTime.UtcNow).TotalSeconds));
+			return string.IsNullOrEmpty(proposal.Opponent)
+				? FluentProvider.GetMessage("label-ranked-proposal-countdown", "seconds", seconds)
+				: FluentProvider.GetMessage("label-ranked-proposal-opponent-countdown", "opponent", proposal.Opponent, "seconds", seconds);
+		}
 
 		static string StatusMessage(RankedClientState state) => state switch
 		{
@@ -598,6 +833,55 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			RankedClientState.Cooldown => "label-ranked-status-cooldown",
 			_ => "label-ranked-status-error",
 		};
+
+		void SetRecovery(bool value)
+		{
+			if (busy) return;
+			username.YieldKeyboardFocus();
+			password.YieldKeyboardFocus();
+			confirmation.YieldKeyboardFocus();
+			recoveryCode.YieldKeyboardFocus();
+			password.Text = confirmation.Text = recoveryCode.Text = "";
+			recovering = value;
+			recoveryPasswordStep = false;
+			statusText = null;
+			ApplyAccountLayout();
+		}
+
+		void RecoverAccount()
+		{
+			if (busy) return;
+			var error = RankedRegistrationForm.ValidateRecovery(username.Text, recoveryCode.Text,
+				recoveryPasswordStep ? password.Text : "placeholder12",
+				recoveryPasswordStep ? confirmation.Text : "placeholder12");
+			if (error != null) { statusText = FluentProvider.GetMessage(error); return; }
+			if (!recoveryPasswordStep)
+			{
+				recoveryPasswordStep = true;
+				username.YieldKeyboardFocus();
+				recoveryCode.YieldKeyboardFocus();
+				statusText = null;
+				ApplyAccountLayout();
+				return;
+			}
+			var name = username.Text.Trim();
+			var code = recoveryCode.Text.Trim();
+			var newPassword = password.Text;
+			password.YieldKeyboardFocus();
+			confirmation.YieldKeyboardFocus();
+			Begin(async () =>
+			{
+				await client.RecoverAsync(name, code, newPassword, CancellationToken.None).ConfigureAwait(false);
+				Game.RunAfterTick(() =>
+				{
+					if (disposed) return;
+					recovering = recoveryPasswordStep = false;
+					password.Text = confirmation.Text = recoveryCode.Text = "";
+					statusText = FluentProvider.GetMessage("label-ranked-recover-success");
+					ApplyAccountLayout();
+				});
+			});
+		}
 
 		void SetRegistration(bool value)
 		{
@@ -614,28 +898,102 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		void ApplyAccountLayout()
 		{
 			RankedPanelLayout.Apply(root);
+			if (SovietOnlineLayout.Enabled)
+			{
+				lastLoginVisible = root.Get("LOGIN_BUTTON").IsVisible();
+				lastLogoutVisible = root.Get("LOGOUT_BUTTON").IsVisible();
+				lastLayoutState = controller.State;
+				return;
+			}
+
 			var content = root.Get("RANKED_CONTENT");
-			var snapshot = IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution);
-			if (registering)
-				RankedRegistrationForm.ApplyLayout(content, Platform.UsesMobileLayout, snapshot);
-			if (reviewingRecovery)
+			var snapshot = SovietOnlineLayout.Screen(Game.Renderer.Resolution);
+			var loginVisible = content.Get("LOGIN_BUTTON").IsVisible();
+			if (loginVisible || reviewingRecovery)
+			{
+				var back = content.Get<ButtonWidget>("BACK_BUTTON");
+				var w = content.Bounds.Width;
+				var h = content.Bounds.Height;
+				var height = Math.Max(32, IosMenuLayoutPolicy.Create(Platform.UsesMobileLayout, snapshot).MinimumTarget);
+				var margin = Math.Max(6, h / 30);
+				var width = Math.Max(100, w / 7);
+				back.Bounds = new WidgetBounds(w - margin - width, h - margin - height, width, height);
+				back.Background = "cc-ranked-desktop-secondary";
+				back.StretchBackground = true;
+				back.PreserveBackgroundAspectRatio = false;
+				back.GetText = () => FluentProvider.GetMessage("button-back");
+			}
+
+			if (Game.Settings.Game.MenuTheme == MenuThemeMode.TacticalRounded)
+			{
+				content.Get<ButtonWidget>("LOGIN_BUTTON").Background = registering || recovering ? "cc-ranked-desktop-secondary" : "cc-ranked-desktop-primary";
+				content.Get<ButtonWidget>("REGISTER_BUTTON").Background = registering || recovering ? "cc-ranked-desktop-primary" : "cc-ranked-desktop-secondary";
+			}
+			if (IosMenuLayoutPolicy.Create(Platform.UsesMobileLayout, snapshot).IsPhone)
+				content.Get("REGISTRATION_FRAME").Bounds = new WidgetBounds(content.Bounds.Width * 2 / 100,
+					content.Bounds.Height * 16 / 100, content.Bounds.Width * 96 / 100, content.Bounds.Height * 78 / 100);
+			if (registering || recovering)
+			{
+				content.Get("ACCOUNT_FORM_FRAME").IsVisible = () => false;
+				var phone = IosMenuLayoutPolicy.Create(Platform.UsesMobileLayout, snapshot).IsPhone;
+				var w = content.Bounds.Width;
+				var h = content.Bounds.Height;
+				content.Get("REGISTRATION_FRAME").Bounds = new WidgetBounds(w * 2 / 100, h * (phone ? 16 : 26) / 100, w * 96 / 100, h * (phone ? 78 : 72) / 100);
+				if (!phone)
+					RankedRegistrationForm.ApplyWideLayout(content, IosMenuLayoutPolicy.Create(Platform.UsesMobileLayout, snapshot).MinimumTarget);
+				else
+					RankedRegistrationForm.ApplyLayout(content, Platform.UsesMobileLayout, snapshot);
+			}
+			content.Get<ButtonWidget>("RECOVER_BUTTON").Background = content.Get<ButtonWidget>("REGISTER_BUTTON").Background;
+			lastLoginVisible = loginVisible;
+			if (lastLoginVisible && !registering && !recovering)
+			{
+				RankedRegistrationForm.ApplyRecoveryEntryLayout(content, IosMenuLayoutPolicy.Create(Platform.UsesMobileLayout, snapshot).IsPhone);
+				foreach (var id in new[] { "LOGIN_BUTTON", "REGISTER_BUTTON", "RECOVER_BUTTON" })
+					content.Get<ButtonWidget>(id).PreserveBackgroundAspectRatio = false;
+			}
+			if (!lastLoginVisible && !reviewingRecovery && Game.Settings.Game.MenuTheme == MenuThemeMode.TacticalRounded &&
+				!IosMenuLayoutPolicy.Create(Platform.UsesMobileLayout, snapshot).IsPhone)
 			{
 				var w = content.Bounds.Width;
 				var h = content.Bounds.Height;
-				var phone = IosMenuLayoutPolicy.Create(Platform.UsesMobileLayout, snapshot).IsPhone;
-				var left = w * (phone ? 46 : 54) / 100;
-				var width = w * (phone ? 96 : 93) / 100 - left;
-				content.Get("STATUS").Bounds = new WidgetBounds(left, h * 17 / 100, width, h * 17 / 100);
-				content.Get("RECOVERY_CODES").Bounds = new WidgetBounds(left, h * 35 / 100, width, h * 35 / 100);
+				status.Bounds = new WidgetBounds(w * 54 / 100, h * 51 / 100, w * 39 / 100, h * 12 / 100);
+			}
+
+			if (recovering)
+			{
+				var first = content.Get("USERNAME").Bounds;
+				var second = content.Get("PASSWORD").Bounds;
+				content.Get("RECOVERY_CODE").Bounds = second;
+				content.Get("RECOVERY_CODE_LABEL").Bounds = content.Get("PASSWORD_LABEL").Bounds;
+				if (recoveryPasswordStep)
+				{
+					content.Get("CONFIRM_PASSWORD").Bounds = second;
+					content.Get("CONFIRM_PASSWORD_LABEL").Bounds = content.Get("PASSWORD_LABEL").Bounds;
+					content.Get("PASSWORD").Bounds = first;
+					content.Get("PASSWORD_LABEL").Bounds = content.Get("USERNAME_LABEL").Bounds;
+				}
+			}
+			if (reviewingRecovery)
+			{
+				RankedRegistrationForm.ApplyRecoveryLayout(content, IosMenuLayoutPolicy.Create(Platform.UsesMobileLayout, snapshot).MinimumTarget);
 				var codes = content.Get<ScrollPanelWidget>("RECOVERY_CODES");
 				var label = codes.Get<LabelWidget>("CODE_TEXT");
-				label.Bounds = new WidgetBounds(12, 12, width - 48,
+				label.Bounds = new WidgetBounds(12, 12, codes.Bounds.Width - 48,
 					Game.Renderer.Fonts[label.Font].Measure(recoveryText ?? "").Y + 24);
 				codes.ContentHeight = label.Bounds.Bottom + 12;
 				codes.ScrollToTop();
-				content.Get("RECOVERY_CONTINUE").Bounds = new WidgetBounds(left, h * 75 / 100, width,
-					Math.Max(IosMenuLayoutPolicy.Create(Platform.UsesMobileLayout, snapshot).MinimumTarget, h * 9 / 100));
 			}
+
+			foreach (var id in new[] { "REGISTRATION_FRAME", "RECOVERY_FRAME", "ACCOUNT_FORM_FRAME" })
+			{
+				var frame = content.Get(id);
+				frame.Get("COMMAND_INTERIOR").Bounds = new WidgetBounds(8, 8,
+					Math.Max(0, frame.Bounds.Width - 16), Math.Max(0, frame.Bounds.Height - 16));
+			}
+			RankedRegistrationForm.ApplyFieldTheme(content,
+				IosMenuLayoutPolicy.Create(Platform.UsesMobileLayout, snapshot).IsPhone,
+				Game.Settings.Game.MenuTheme == MenuThemeMode.TacticalRounded);
 		}
 
 		void Authenticate(bool create)
@@ -691,6 +1049,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 						registering && !string.IsNullOrEmpty(controller.Username) ? "label-ranked-error-device-after-register" :
 						registering && ex.StatusCode == System.Net.HttpStatusCode.Conflict ? "label-ranked-error-username-taken" :
 						registering && (int?)ex.StatusCode == 422 ? "label-ranked-error-account-input" :
+						recovering && ex.Error == RankedLobbyError.Unauthorized ? "label-ranked-error-recovery-rejected" :
 						ex.Error == RankedLobbyError.Unauthorized ? "label-ranked-error-credentials" : "label-ranked-error-service");
 				}
 				catch (Exception ex)
@@ -748,9 +1107,10 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 		public override void Tick()
 		{
-			if (lastResolution != Game.Renderer.Resolution)
+			if (RankedPanelLayout.ScreenChanged(ref lastScreen) || lastLoginVisible != root.Get("LOGIN_BUTTON").IsVisible() ||
+				(SovietOnlineLayout.Enabled && (lastLayoutState != controller.State ||
+					lastLogoutVisible != root.Get("LOGOUT_BUTTON").IsVisible())))
 			{
-				lastResolution = Game.Renderer.Resolution;
 				ApplyAccountLayout();
 			}
 
@@ -772,6 +1132,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			if (disposing && !disposed)
 			{
 				disposed = true;
+				password.Text = confirmation.Text = recoveryCode.Text = "";
 				client.Dispose();
 			}
 			base.Dispose(disposing);
@@ -785,8 +1146,9 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		readonly ScrollPanelWidget list;
 		readonly ScrollItemWidget template;
 		readonly LabelWidget status;
-		Size lastResolution;
+		IosScreenSnapshot lastScreen;
 		bool disposed;
+		bool canRetry;
 		string statusText;
 
 		[ObjectCreator.UseCtor]
@@ -796,14 +1158,24 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			list = widget.Get<ScrollPanelWidget>("LEADERBOARD_LIST");
 			template = list.Get<ScrollItemWidget>("PLAYER_TEMPLATE");
 			list.RemoveChildren();
+			widget.Get("ARCHIVE_EMBLEM").IsVisible = () => list.Children.Count == 0;
 			status = widget.Get<LabelWidget>("STATUS");
 			status.GetText = () => statusText ?? "";
+			var retry = widget.Get<ButtonWidget>("RETRY_BUTTON");
+			retry.IsVisible = () => canRetry;
+			retry.OnClick = Load;
 			widget.Get<ButtonWidget>("BACK_BUTTON").OnClick = () => { Ui.CloseWindow(); onExit(); };
 
 			var http = HttpClientFactory.Create();
 			http.Timeout = TimeSpan.FromSeconds(10);
 			client = new RankedLobbyClient(http,
 				RankedLobbyClient.ParseBaseUri(Game.Settings.Game.RankedLobbyUrl));
+			Load();
+		}
+
+		void Load()
+		{
+			canRetry = false;
 			statusText = FluentProvider.GetMessage("label-ranked-leaderboard-loading");
 			_ = LoadAsync();
 		}
@@ -816,7 +1188,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				var season = seasons.Seasons.FirstOrDefault(item => item.Status == "active") ?? seasons.Seasons.FirstOrDefault();
 				if (season == null)
 				{
-					statusText = FluentProvider.GetMessage("label-ranked-leaderboard-empty");
+					SetLoadStatus("label-ranked-leaderboard-no-season", false);
 					return;
 				}
 				var leaderboard = await client.GetLeaderboardAsync(season.Id, 100, CancellationToken.None).ConfigureAwait(false);
@@ -824,8 +1196,19 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			}
 			catch (Exception)
 			{
-				statusText = FluentProvider.GetMessage("label-ranked-error-service");
+				SetLoadStatus("label-ranked-error-service", true);
 			}
+		}
+
+		void SetLoadStatus(string message, bool retry)
+		{
+			Game.RunAfterTick(() =>
+			{
+				if (disposed)
+					return;
+				statusText = FluentProvider.GetMessage(message);
+				canRetry = retry;
+			});
 		}
 
 		void Populate(RankedLeaderboard leaderboard)
@@ -850,9 +1233,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 		public override void Tick()
 		{
-			if (lastResolution != Game.Renderer.Resolution)
+			if (RankedPanelLayout.ScreenChanged(ref lastScreen))
 			{
-				lastResolution = Game.Renderer.Resolution;
 				RankedPanelLayout.Apply(root);
 			}
 		}
@@ -877,7 +1259,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		readonly LabelWidget result;
 		readonly LabelWidget rating;
 		readonly LabelWidget status;
-		Size lastResolution;
+		IosScreenSnapshot lastScreen;
 		long nextPoll;
 		bool busy;
 		bool restored;
@@ -976,9 +1358,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 		public override void Tick()
 		{
-			if (lastResolution != Game.Renderer.Resolution)
+			if (RankedPanelLayout.ScreenChanged(ref lastScreen))
 			{
-				lastResolution = Game.Renderer.Resolution;
 				RankedPanelLayout.Apply(root, 760, 560);
 			}
 

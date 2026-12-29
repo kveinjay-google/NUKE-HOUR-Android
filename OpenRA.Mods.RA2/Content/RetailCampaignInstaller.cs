@@ -38,7 +38,7 @@ namespace OpenRA.Mods.RA2.Content
 
 		static readonly HashSet<string> CampaignArchives = new(StringComparer.OrdinalIgnoreCase)
 		{
-			"maps01.mix", "maps02.mix",
+			"maps01.mix", "maps02.mix", "mapsmd03.mix",
 		};
 
 		public static bool IsCampaignArchive(string name)
@@ -51,7 +51,7 @@ namespace OpenRA.Mods.RA2.Content
 			if (compatibilityRevision < 1)
 				throw new ArgumentOutOfRangeException(nameof(compatibilityRevision));
 
-			return $"{sourceHash}-compat-{compatibilityRevision}-bridges-v4";
+			return $"{sourceHash}-compat-{compatibilityRevision}-bridges-v5-campaign-v17";
 		}
 
 		public static RetailCampaignInstallResult EnsureInstalled(ModData modData, Action<int, int, string> progress = null)

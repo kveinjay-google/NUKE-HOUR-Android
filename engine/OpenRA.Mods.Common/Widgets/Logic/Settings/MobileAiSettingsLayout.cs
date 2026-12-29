@@ -44,6 +44,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					if (control is SliderWidget slider)
 					{
 						slider.UseTouchStepControls = true;
+						slider.TouchStep = 1;
+						if (value != null) value.IsVisible = () => true;
 						slider.TouchFont = "IosBold";
 					}
 					controlY += layout.MinimumTarget + gap;

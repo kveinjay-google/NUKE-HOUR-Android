@@ -32,9 +32,10 @@ namespace OpenRA.Mods.RA2.Traits
 		{
 			var hasBase = files.Exists("ra2.mix") && files.Exists("language.mix");
 			var hasYuri = hasBase && files.Exists("ra2md.mix") && files.Exists("langmd.mix");
-			// Content-free dedicated servers can host either rule choice. Local hosts
-			// with base-only content are locked to RA2; incomplete YR imports do not unlock it.
-			return (hasYuri ? "yr" : "ra2", hasBase && !hasYuri);
+			// Dedicated servers without retail assets default to Yuri's Revenge.
+			// A host with only base-game assets remains locked to the original rules.
+			var baseOnly = hasBase && !hasYuri;
+			return (baseOnly ? "ra2" : "yr", baseOnly);
 		}
 
 		IEnumerable<LobbyOption> ILobbyOptions.LobbyOptions(MapPreview map)

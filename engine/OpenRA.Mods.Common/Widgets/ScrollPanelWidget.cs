@@ -61,6 +61,12 @@ namespace OpenRA.Mods.Common.Widgets
 		public ScrollBar ScrollBar = ScrollBar.Right;
 		public bool CollapseHiddenChildren;
 		public bool EnableContentDragging = false;
+		public bool EnableInertialScrolling = false;
+		float dragVelocity;
+		long lastDragSampleTime;
+		long lastInertiaTime;
+		float lastDragSampleOffset;
+		bool inertiaActive;
 		public int ContentDragThreshold = 8;
 		// Opt-in for fixed-height lists that must never display a partial row.
 		public int WholeRowScrollStep = 0;
@@ -88,6 +94,7 @@ namespace OpenRA.Mods.Common.Widgets
 		protected bool upDisabled;
 		protected bool downDisabled;
 		protected bool thumbPressed;
+		bool arrowScrolledInPress;
 		protected Rectangle upButtonRect;
 		protected Rectangle downButtonRect;
 		protected Rectangle backgroundRect;
@@ -149,6 +156,7 @@ namespace OpenRA.Mods.Common.Widgets
 
 		public override void RemoveChildren()
 		{
+			inertiaActive = false;
 			ContentHeight = 0;
 			base.RemoveChildren();
 			Scroll(0);
@@ -342,6 +350,13 @@ namespace OpenRA.Mods.Common.Widgets
 			return EventBounds.Contains(location);
 		}
 
+		public int VisiblePage => (int)Math.Ceiling(-currentListOffset / Math.Max(1, Bounds.Height));
+
+		public bool ScrolledToTop => targetListOffset >= 0;
+
+		public void ScrollByPage(int direction) => SetListOffset(
+			Math.Clamp(targetListOffset - direction * Bounds.Height, Math.Min(0, Bounds.Height - ContentHeight), 0), true);
+
 		void Scroll(int amount, bool smooth = false)
 		{
 			var newTarget = targetListOffset + amount * (WholeRowScrollStep > 0 ? WholeRowScrollStep : Game.Settings.Game.UIScrollSpeed);
@@ -424,16 +439,38 @@ namespace OpenRA.Mods.Common.Widgets
 
 		public override void Tick()
 		{
+			if (inertiaActive)
+			{
+				var elapsed = Math.Clamp(Environment.TickCount64 - lastInertiaTime, 0, 50);
+				lastInertiaTime = Environment.TickCount64;
+				var previous = currentListOffset;
+				SetListOffset(previous + dragVelocity * elapsed / 1000f, false);
+				dragVelocity *= (float)Math.Exp(-5 * elapsed / 1000.0);
+				if (elapsed > 0 && (Math.Abs(dragVelocity) < 12 || Math.Abs(currentListOffset - previous) < 0.01f))
+					inertiaActive = false;
+			}
 			if (upPressed)
+			{
 				Scroll(1);
+				arrowScrolledInPress = true;
+			}
 
 			if (downPressed)
+			{
 				Scroll(-1);
+				arrowScrolledInPress = true;
+			}
 		}
 
 		public override bool YieldMouseFocus(MouseInput mi)
 		{
+			if (EnableInertialScrolling && contentDragging && Environment.TickCount64 - lastDragSampleTime < 100)
+			{
+				inertiaActive = Math.Abs(dragVelocity) >= 12;
+				lastInertiaTime = Environment.TickCount64;
+			}
 			upPressed = downPressed = thumbPressed = false;
+			arrowScrolledInPress = false;
 			CancelContentDragFromChild();
 			return base.YieldMouseFocus(mi);
 		}
@@ -447,6 +484,10 @@ namespace OpenRA.Mods.Common.Widgets
 			contentDragCandidate = true;
 			contentDragStartY = mi.Location.Y;
 			contentDragStartOffset = currentListOffset;
+			inertiaActive = false;
+			dragVelocity = 0;
+			lastDragSampleTime = Environment.TickCount64;
+			lastDragSampleOffset = currentListOffset;
 			return true;
 		}
 
@@ -473,6 +514,15 @@ namespace OpenRA.Mods.Common.Widgets
 			var newOffset = IosTouchWidgetPolicy.ClampScrollOffset(
 				contentDragStartOffset + mi.Location.Y - contentDragStartY,
 				RenderBounds.Height, ContentHeight);
+			var now = Environment.TickCount64;
+			var elapsed = now - lastDragSampleTime;
+			if (elapsed > 0)
+			{
+				var sample = Math.Clamp((newOffset - lastDragSampleOffset) * 1000f / elapsed, -6000, 6000);
+				dragVelocity = elapsed > 100 ? sample : 0.65f * sample + 0.35f * dragVelocity;
+				lastDragSampleTime = now;
+				lastDragSampleOffset = newOffset;
+			}
 			SetListOffset(newOffset, false, resetTooltips: false);
 			return true;
 		}
@@ -486,6 +536,8 @@ namespace OpenRA.Mods.Common.Widgets
 
 		public override bool HandleMouseInput(MouseInput mi)
 		{
+			if (mi.Event == MouseInputEvent.Down || mi.Event == MouseInputEvent.Scroll)
+				inertiaActive = false;
 			if (mi.Event == MouseInputEvent.Scroll)
 			{
 				Scroll(mi.Delta.Y, true);
@@ -529,7 +581,18 @@ namespace OpenRA.Mods.Common.Widgets
 				return false;
 
 			if (HasMouseFocus && mi.Event == MouseInputEvent.Up)
+			{
+				// Touch taps can deliver down/up in one event pump, before Tick repeats the arrow.
+				if (!arrowScrolledInPress)
+				{
+					if (upPressed)
+						Scroll(1);
+					else if (downPressed)
+						Scroll(-1);
+				}
+
 				return YieldMouseFocus(mi);
+			}
 
 			if (thumbPressed && mi.Event == MouseInputEvent.Move)
 			{

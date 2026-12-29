@@ -404,7 +404,7 @@ button-multiplayer-createserver-panel-create = 创建
 
 ## multiplayer-directconnect.yaml
 label-directconnect-panel-title = 连接到服务器
-label-directconnect-panel-address = 服务器地址：
+label-directconnect-panel-address = 服务器地址或观战链接：
 label-directconnect-panel-port = ：
 button-directconnect-panel-join = 加入
 
@@ -586,5 +586,64 @@ label-missionbrowser-intel-assets = 可用资源
 label-missionbrowser-intel-notes = 作战提示
 
 label-container-client-version = 客户端版本
-label-server-client-version-current = 兼容当前版本
+label-server-client-version-current = 兼容
 label-server-client-version-unknown = 未提供版本
+
+label-container-latency = 连接 ms
+label-latency-pending = …
+label-latency-unavailable = 暂无
+label-latency-stale = 已过期
+label-latency-tcp-tooltip = TCP 连接耗时估算（含域名解析），并非对局往返延迟。进行中的房间无法探测。
+label-performance-latency = 网络往返延迟：{ $latency }
+
+checkbox-lobby-allow-spectators = 允许观战
+
+label-observation-loading = 正在加载观战…
+label-observation-failed = 观战不可用或已过期
+label-observation-map-unavailable = 观战地图不可用
+
+label-observation-stopped = 观战已停止
+label-observation-completed = 观战已结束
+label-observation-catching-up = 正在追赶进度…
+label-observation-live = 实时观战
+
+checkbox-friendly-fire =
+    .label = 友军伤害
+    .description = 允许联机队友之间互相攻击和造成伤害。默认关闭。
+
+room-input-any = 无限制
+room-input-touch = 触屏专用
+room-input-mouse = 键鼠专用
+dropdown-room-input =
+    .label = 房间操作模式
+    .description = 开局后限制游戏操作方式。允许连接外设入房，但禁用不符合房间模式的操作；聊天和退出菜单仍可使用。
+
+label-touch-pan-speed = 双指滑动速度
+
+checkbox-touch-trails = 触摸轨迹
+
+notification-reconnect-unavailable = 本局已无法断线重连。保持连接可继续游戏。
+
+label-reconnect-connecting = 正在重新连接…剩余 { $seconds } 秒
+label-reconnect-progress = 正在恢复对局…{ $percent }%
+
+label-multiplayer-room-code-hint = 输入房间码
+
+label-server-incompatible-status = 不兼容
+
+label-server-map-column = 地图
+
+label-server-client-version-different = 版本不同
+label-server-detail-mode = 模式    { $mode }
+label-server-detail-connection = 连接    { $latency }
+
+label-server-browser-players = 人数
+label-server-browser-compatibility = 兼容性
+label-server-browser-latency = 延迟
+button-server-browser-join = 加入房间
+label-server-detail-players = 玩家    { $players } / { $maximum }
+
+label-server-mode-ra2 = 红色警戒 2
+
+label-guest-room-joinable = 可加入
+label-guest-room-closed = 不可加入

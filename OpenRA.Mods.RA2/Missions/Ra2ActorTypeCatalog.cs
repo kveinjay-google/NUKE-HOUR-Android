@@ -26,6 +26,7 @@ namespace OpenRA.Mods.RA2.Missions
 				{ "napsyb", "napsis" },
 				{ "sengineer", "engineer" },
 				{ "snonitlamp", "galite" },
+				{ "yengineer", "engineer" },
 			};
 
 		public static string Normalize(string actorType)

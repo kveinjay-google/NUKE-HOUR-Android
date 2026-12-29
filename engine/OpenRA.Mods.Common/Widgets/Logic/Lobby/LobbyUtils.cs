@@ -134,13 +134,15 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			public readonly string Order;
 			public readonly Func<bool> Selected;
 			public readonly Action Action;
+			public readonly AiDifficultyProfile Profile;
 
-			public SlotDropDownOption(string title, string order, Func<bool> selected, Action action = null)
+			public SlotDropDownOption(string title, string order, Func<bool> selected, Action action = null, AiDifficultyProfile profile = null)
 			{
 				Title = title;
 				Order = order;
 				Selected = selected;
 				Action = action;
+				Profile = profile;
 			}
 		}
 
@@ -177,7 +179,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				{
 					bots.Add(new SlotDropDownOption(ResolveBotDisplayName(map, b.Name),
 						$"slot_bot {slot.PlayerReference} {botController.Index} {b.Type}",
-						() => client != null && client.Bot == b.Type));
+						() => client != null && client.Bot == b.Type,
+						profile: AiDifficultyCatalog.Resolve(b.Type, null)));
 				}
 
 				if (hasDifficulties && infos.Any(b => b.Type == AiDifficultyCatalog.CustomBotType))
@@ -186,7 +189,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 						var encoded = AiDifficultyCatalog.Encode(profile);
 						bots.Add(new SlotDropDownOption(profile.Name,
 							$"slot_bot {slot.PlayerReference} {botController.Index} {AiDifficultyCatalog.CustomBotType} {encoded}",
-							() => client != null && client.BotDifficulty == encoded));
+							() => client != null && client.BotDifficulty == encoded, profile: profile));
 					}
 			}
 
@@ -203,6 +206,20 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					});
 				item.Get<LabelWidget>("LABEL").GetText = () => o.Title;
 				return item;
+			}
+
+			if (modData.Manifest.Id == "ra2")
+			{
+				var mapId = orderManager.LobbyInfo.GlobalSettings.Map;
+				var occupant = client?.Index;
+				bool StillEditable() => !orderManager.GameStarted && orderManager.LocalClient?.IsAdmin == true &&
+					!orderManager.LocalClient.IsReady && orderManager.LobbyInfo.GlobalSettings.Map == mapId &&
+					orderManager.LobbyInfo.Slots.ContainsKey(slot.PlayerReference) &&
+					orderManager.LobbyInfo.ClientInSlot(slot.PlayerReference)?.Index == occupant;
+				var choices = bots.Select(o => new AiDifficultyChoice(o.Title, o.Profile, o.Selected(),
+					() => orderManager.IssueOrder(Order.Command(o.Order))));
+				AiDifficultyPicker.Show(modData, choices, StillEditable);
+				return;
 			}
 
 			dropdown.ShowDropDown("LABEL_DROPDOWN_TEMPLATE", 180, options, SetupItem);
@@ -365,8 +382,10 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					fullName, label.Bounds.Width, Game.Renderer.Fonts[label.Font]);
 
 				var flag = item.Get<ImageWidget>("FLAG");
-				flag.GetImageCollection = () => useHdRoster ? "flags-hd" : "flags";
-				flag.GetImageName = () => factionId;
+				var art = LobbyFactionCatalog.ResolveFlag(factionId, Game.ModData.RuntimeMapOverlay?.ModeId,
+					useHdRoster, faction.Icon, Game.ModData.Manifest.Id);
+				flag.GetImageCollection = () => art.Collection;
+				flag.GetImageName = () => art.Image;
 
 				var description = faction.Description != null ? FluentProvider.GetMessage(faction.Description) : null;
 				ConfigureFactionDescription(item, description, useHdRoster);
@@ -376,8 +395,11 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 			if (useHdRoster)
 			{
-				dropdown.ShowDropDown("FACTION_DROPDOWN_TEMPLATE", 350,
-					factions.Where(f => f.Value.Selectable).Select(f => f.Key), SetupItem);
+				var ids = factions.Where(f => f.Value.Selectable).Select(f => f.Key);
+				if (Game.ModData.RuntimeMapOverlay?.ModeId == null && ids.Any(EastAsiaChrome.IsFrontier))
+					ids = LobbyPosterPolicy.SelectionCountries(ids, false);
+
+				dropdown.ShowDropDown("FACTION_DROPDOWN_TEMPLATE", 350, ids, SetupItem);
 				return;
 			}
 
@@ -388,12 +410,12 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				"FACTION_DROPDOWN_TEMPLATE", 154, options, SetupItem, IosDropDownLayout.FactionPicker);
 		}
 
-		static void PrepareRosterPicker(DropDownButtonWidget dropdown, bool factions)
+		static void PrepareRosterPicker(DropDownButtonWidget dropdown, bool factions, bool difficultyGrid = false)
 		{
 			dropdown.GetPopupSafeBounds = () => IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution).SafeBounds;
 			dropdown.PreparePanel = popup => LobbyRosterPickerLayout.Prepare((ScrollPanelWidget)popup,
 				IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution), Platform.UsesMobileLayout, factions,
-				dropdown.Bounds.Width);
+				dropdown.Bounds.Width, difficultyGrid);
 		}
 
 		public static void SelectSpawnPoint(OrderManager orderManager, MapPreviewWidget mapPreview, MapPreview preview, MouseInput mi)
@@ -539,6 +561,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		public static void SetupEditableNameWidget(Widget parent, Session.Client c, OrderManager orderManager, WorldRenderer worldRenderer)
 		{
 			var name = parent.Get<TextFieldWidget>("NAME");
+			name.SelectAllOnTouchFocus = true;
 			if (Game.ModData.Manifest.Id == "ra2")
 			{
 				name.CenterText = true;
@@ -800,8 +823,10 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			factionName.GetText = () => truncated.Update(c.Faction);
 
 			var factionFlag = parent.Get<ImageWidget>("FACTIONFLAG");
-			factionFlag.GetImageName = () => c.Faction;
-			factionFlag.GetImageCollection = () => Game.ModData.Manifest.Id == "ra2" ? "flags-hd" : "flags";
+			(string Collection, string Image) Art() => LobbyFactionCatalog.ResolveFlag(c.Faction, Game.ModData.RuntimeMapOverlay?.ModeId,
+				Game.ModData.Manifest.Id == "ra2", factions.TryGetValue(c.Faction, out var selected) ? selected.Icon : null, Game.ModData.Manifest.Id);
+			factionFlag.GetImageName = () => Art().Image;
+			factionFlag.GetImageCollection = () => Art().Collection;
 		}
 
 		public static void SetupEditableTeamWidget(Widget parent, Session.Slot s, Session.Client c, OrderManager orderManager, MapPreview map)

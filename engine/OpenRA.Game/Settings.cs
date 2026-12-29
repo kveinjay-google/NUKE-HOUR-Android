@@ -46,6 +46,9 @@ namespace OpenRA
 
 	public class ServerSettings
 	{
+		public bool EnableReconnection = false;
+		public int ReconnectionGraceSeconds = 30;
+		public bool ReconnectionAITakeover = true;
 		[Desc("Sets the server name.")]
 		public string Name = "";
 
@@ -82,6 +85,9 @@ namespace OpenRA
 
 		[Desc("Seconds between NUKE HOUR Lobby heartbeats.")]
 		public int OnlineLobbyHeartbeatSeconds = 15;
+
+		[Desc("Build identities allowed to open this official waiting room to guests. Empty retains legacy admission.")]
+		public string[] OnlineLobbyDeluxeBuilds = Array.Empty<string>();
 
 		[Desc("Run this dedicated server as an official ranked assignment worker.")]
 		public bool RankedServerEnabled = false;
@@ -270,7 +276,10 @@ namespace OpenRA
 		[Desc("Draw the translucent fog overlay over explored cells that are outside the current field of view.")]
 		public bool ShowFogOverlay = true;
 
-		public WorldViewport ViewportDistance = WorldViewport.Extended;
+		// This is the settings default, not a launch override: saved choices win, and
+		// choosing Extended explicitly on a phone must survive the next launch.
+		public WorldViewport ViewportDistance = Platform.IsAndroid && MobileUi.PhoneInput.PhoneTouchMode
+			? WorldViewport.Close : WorldViewport.Extended;
 		public float UIScale = 1;
 		public float FontScale = 1;
 
@@ -302,8 +311,15 @@ namespace OpenRA
 			"Automatic: Use the first supported profile.")]
 		public GLProfile GLProfile = GLProfile.Automatic;
 
+		[Desc("Preferred graphics backend. Automatic follows the accepted device policy.")]
+		public GraphicsBackend GraphicsBackend = GraphicsBackend.Automatic;
+
 		public int BatchSize = 8192;
 		public int SheetSize = 2048;
+
+		[Desc("Mobile memory profile. Applies on next game startup. Automatic selects low mode for " +
+			"iOS devices with at most 4 GiB RAM and Android devices with at most 2 GiB RAM or a system low-RAM hint.")]
+		public IosMemoryMode IosMemoryMode = IosMemoryMode.Automatic;
 	}
 
 	public class SoundSettings
@@ -333,14 +349,29 @@ namespace OpenRA
 		public Color[] CustomColors = Array.Empty<Color>();
 	}
 
+	public enum MenuThemeMode { SovietMetal, TacticalRounded }
+
 	public enum InterfaceStyleMode { Legacy, Classic, ClassicHD, ModernHD }
 
 	public class GameSettings
 	{
+		[Desc("Save local command replays for new games. Disabled by default; not screen video recording.")]
+		public bool RecordReplays = false;
+		[Desc("Unlock the three Hollywood heroes for newly created local skirmishes.")]
+		public bool UnlockSkirmishHeroes = false;
+		public bool ShouldRecordReplay(bool connectionAllowsRecording) => RecordReplays && connectionAllowsRecording;
+
+		public string[] FavoriteMaps = Array.Empty<string>();
+		public string[] LobbyPreferences = Array.Empty<string>();
+
 		public string[] AiCustomProfiles = Array.Empty<string>();
 		public string AiDefaultProfile = "normal";
 
 		public string Platform = "Default";
+
+		[Desc("Menu appearance, independent of production cameo quality.")]
+		public int MenuThemeDefaultRevision;
+		public MenuThemeMode MenuTheme = MenuThemeMode.SovietMetal;
 
 		[Desc("Language preference for in-game text: System, zh-CN, or en.")]
 		public string Language = LanguageSelectionPolicy.SystemPreference;
@@ -364,7 +395,7 @@ namespace OpenRA
 		[Desc("Open a specific panel instead of the main menu on startup (skirmish, multiplayer, load, settings, replays, missions, editor, assetbrowser, credits, music, content). Cleared after use.")]
 		public string LaunchInto = "";
 
-		public bool ViewportEdgeScroll = false;
+		public bool ViewportEdgeScroll = true;
 		public int ViewportEdgeScrollMargin = 5;
 
 		public bool LockMouseWindow = false;
@@ -372,10 +403,20 @@ namespace OpenRA
 		public MouseButtonPreference MouseButtonPreference = new();
 		public float ViewportEdgeScrollStep = 30f;
 		public float UIScrollSpeed = 50f;
+		public float TouchPanSpeed = 1f;
+		public float TouchJoystickSpeed = 1f;
+		public string IosTouchPositions = "";
+		public bool TouchJoystickInvertX = false;
+		public bool TouchJoystickInvertY = false;
+		public bool TouchPanInvertX = false;
+		public bool TouchPanInvertY = false;
+		public bool ShowTouchTrails = false;
+		public bool QuickbarIconsOnly = false;
 		public float ZoomSpeed = 0.04f;
 		public int SelectionDeadzone = 24;
 		public int MouseScrollDeadzone = 8;
 		public int IosVirtualJoystickSize = 128;
+		public bool LeftHandedMode = false;
 
 		[Desc("Mobile production palette layout: Automatic, LargeSingleColumn, DoubleColumn, or CompactThreeColumns.")]
 		public IosProductionPaletteMode IosProductionPaletteMode = IosProductionPaletteMode.Automatic;
@@ -384,6 +425,11 @@ namespace OpenRA
 		public bool IosProductionCancelButtons = true;
 
 		public bool UseClassicMouseStyle = false;
+		public int ExternalMouseMode = 0; // 0 automatic, 1 touch, 2 mouse
+		public int ExternalMouseLeft = 1;
+		public int ExternalMouseRight = 3;
+		public int ExternalMouseMiddle = 2;
+		public bool ExternalMouseInvertWheel = false;
 		public bool UseAlternateScrollButton = false;
 
 		public bool HideReplayChat = false;
@@ -479,6 +525,13 @@ namespace OpenRA
 						foreach (var node in keysNode.Value.Nodes)
 							if (node.Key != null)
 								Keys[node.Key] = FieldLoader.GetValue<Hotkey>(node.Key, node.Value.Value);
+				}
+
+				// Restore the established default once; later explicit theme selections persist.
+				if (Game.MenuThemeDefaultRevision < 1)
+				{
+					Game.MenuTheme = MenuThemeMode.SovietMetal;
+					Game.MenuThemeDefaultRevision = 1;
 				}
 
 				// Override with commandline args

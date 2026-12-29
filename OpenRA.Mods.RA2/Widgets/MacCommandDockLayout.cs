@@ -6,39 +6,54 @@ namespace OpenRA.Mods.RA2.Widgets
 {
 	public sealed class MacCommandDockLayout
 	{
-		public static readonly string[] Primary = { "ATTACK_MOVE", "STOP", "DEPLOY", "SCATTER", "GUARD", "REPAIR", "SELL" };
+		public static readonly string[] Primary = new[] { "ATTACK_MOVE", "STOP", "DEPLOY", "SCATTER", "GUARD" }
+			.Concat(Enumerable.Range(1, 5).Select(i => $"GROUP_{i:D2}"))
+			.Concat(new[] { "SELECT_ALL", "SELECT_BY_TYPE", "CYCLE_BASE", "QUEUE_ORDERS", "REPAIR", "AUTO_REPAIR", "SELL", "BEACON" }).ToArray();
 		public static readonly string[][] Pages =
 		{
-			Enumerable.Range(1, 10).Select(i => $"GROUP_{i:D2}").ToArray(),
-			new[] { "FORCE_MOVE", "FORCE_ATTACK", "QUEUE_ORDERS", "STANCE_ATTACKANYTHING", "STANCE_DEFEND",
-				"STANCE_RETURNFIRE", "STANCE_HOLDFIRE", "AUTO_REPAIR", "BEACON" },
-			new[] { "SELECT_ALL", "SELECT_BY_TYPE", "CYCLE_BASE", "TO_SELECTION", "TO_LAST_EVENT", "CYCLE_HARVESTERS", "REMOVE_FROM_GROUP" }
+			new[] { "FORCE_MOVE", "FORCE_ATTACK", "STANCE_ATTACKANYTHING", "STANCE_DEFEND", "STANCE_RETURNFIRE", "STANCE_HOLDFIRE" },
+			new[] { "TO_SELECTION", "TO_LAST_EVENT", "CYCLE_HARVESTERS", "REMOVE_FROM_GROUP", "BUY_CRATE" }
 		};
-
+		public const bool DefaultExpanded = true;
 		public static bool Enabled(PlatformType platform) => platform == PlatformType.OSX;
 		public Rectangle Bounds { get; }
 		public int Cell { get; }
 		public int MainY { get; }
 		public int Columns { get; }
-		public const int Padding = 10;
-		public const int Gap = 4;
-		public const int RowHeight = 58;
+		public const int Padding = 4;
+		public const int Gap = 2;
+		public const int RowHeight = 42;
+		readonly int drawerColumns;
+		readonly int drawerCell;
+		readonly bool expanded;
 
-		public MacCommandDockLayout(Rectangle available, bool open, int page)
+		static int MainColumns(int width) => Math.Clamp((Math.Max(1, width) - 2 * Padding + Gap) / 34, 1, Primary.Length + 2);
+		public static int ReservedHeight(int width) => 2 * Padding + ((Primary.Length + 1) / MainColumns(width) + 1) * (RowHeight + Gap) - Gap;
+
+		public MacCommandDockLayout(Rectangle available, bool open, int page, bool expanded = DefaultExpanded)
 		{
-			// Eight slots including More; never expand across the production sidebar.
-			Cell = Math.Clamp((available.Width - 2 * Padding - 7 * Gap) / 8, 24, 60);
-			var width = Math.Min(available.Width, 2 * Padding + Cell * 8 + 7 * Gap);
-			Columns = Math.Max(1, (width - 2 * Padding + Gap) / (Cell + Gap));
-			var rows = open ? (Pages[page].Length + Columns - 1) / Columns : 0;
-			MainY = Padding + (open ? 32 + rows * (RowHeight + Gap) + 8 : 0);
-			var height = MainY + RowHeight + Padding;
-			Bounds = new Rectangle(available.X + Math.Max(0, (available.Width - width) / 2),
-				Math.Max(available.Top, available.Bottom - height - 12), width, height);
+			this.expanded = expanded;
+			var width = Math.Max(1, available.Width);
+			Columns = MainColumns(width);
+			Cell = Math.Max(1, (width - 2 * Padding - (Columns - 1) * Gap) / Columns);
+			drawerColumns = Math.Min(Pages[Math.Clamp(page, 0, Pages.Length - 1)].Length, Math.Max(1, (width - 8) / 64));
+			drawerCell = Math.Min(90, Math.Max(1, (width - 8 - (drawerColumns - 1) * Gap) / drawerColumns));
+			var rows = (Pages[Math.Clamp(page, 0, Pages.Length - 1)].Length + drawerColumns - 1) / drawerColumns;
+			MainY = Padding + (expanded && open ? 28 + rows * (RowHeight + Gap) + 4 : 0);
+			var height = expanded ? MainY - Padding + ReservedHeight(width) : 24;
+			Bounds = new Rectangle(available.X, Math.Max(available.Top, available.Bottom - height), width, height);
 		}
 
-		public Rectangle PrimarySlot(int index) => new(Padding + index * (Cell + Gap), MainY, Cell, RowHeight);
-		public Rectangle DrawerSlot(int index) => new(Padding + index % Columns * (Cell + Gap),
-			Padding + 32 + index / Columns * (RowHeight + Gap), Cell, RowHeight);
+		public Rectangle PrimarySlot(int index)
+		{
+			if (!expanded) return new Rectangle(Bounds.Width - 44, 1, 40, 22);
+			var column = index % Columns;
+			var usable = Bounds.Width - 2 * Padding;
+			var left = usable * column / Columns;
+			var right = usable * (column + 1) / Columns;
+			return new Rectangle(Padding + left, MainY + index / Columns * (RowHeight + Gap), Math.Max(1, right - left - Gap), RowHeight);
+		}
+		public Rectangle DrawerSlot(int index) => new(Padding + index % drawerColumns * (drawerCell + Gap),
+			Padding + 28 + index / drawerColumns * (RowHeight + Gap), drawerCell, RowHeight);
 	}
 }

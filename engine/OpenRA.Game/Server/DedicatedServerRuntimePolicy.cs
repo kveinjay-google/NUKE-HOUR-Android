@@ -114,7 +114,9 @@ namespace OpenRA.Server
 			string listenAddress,
 			int listenPort,
 			string map,
-			int validatedClients)
+			int validatedClients,
+			string inputMode = "any",
+			IReadOnlyList<ClientConnectionSnapshot> clients = null)
 		{
 			if (validatedClients < 0)
 				throw new ArgumentOutOfRangeException(nameof(validatedClients));
@@ -137,12 +139,16 @@ namespace OpenRA.Server
 				["listenAddress"] = listenAddress,
 				["listenPort"] = listenPort,
 				["map"] = map ?? string.Empty,
+				["inputMode"] = RoomInputPolicy.Normalize(inputMode),
 				["validatedClients"] = validatedClients,
 				["processAlive"] = processAlive,
 				["ready"] = ready,
 				["state"] = ToWireState(state),
 				["updatedUtc"] = DateTime.UtcNow.ToString("O"),
 			};
+
+			if (clients != null)
+				document["clients"] = clients;
 
 			return JsonSerializer.Serialize(document);
 		}

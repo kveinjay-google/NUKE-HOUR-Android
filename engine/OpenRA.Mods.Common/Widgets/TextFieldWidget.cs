@@ -38,6 +38,7 @@ namespace OpenRA.Mods.Common.Widgets
 		public int MaxLength = 0;
 		public int VisualHeight = 1;
 		public bool CenterText;
+		public bool SelectAllOnTouchFocus;
 		public int LeftMargin = 5;
 		public int RightMargin = 5;
 		public string Background = "textfield";
@@ -89,6 +90,7 @@ namespace OpenRA.Mods.Common.Widgets
 			Text = widget.Text;
 			MaxLength = widget.MaxLength;
 			CenterText = widget.CenterText;
+			SelectAllOnTouchFocus = widget.SelectAllOnTouchFocus;
 			LeftMargin = widget.LeftMargin;
 			RightMargin = widget.RightMargin;
 			Type = widget.Type;
@@ -175,6 +177,7 @@ namespace OpenRA.Mods.Common.Widgets
 		bool ActivateMouseSelection(MouseInput mi)
 		{
 			// Attempt to take keyboard focus
+			var alreadyFocused = HasKeyboardFocus;
 			if (!RenderBounds.Contains(mi.Location) || !TakeKeyboardFocus())
 				return false;
 
@@ -183,6 +186,18 @@ namespace OpenRA.Mods.Common.Widgets
 				Ui.RequestSystemTextInput(this);
 
 			ResetBlinkCycle();
+
+			// Existing names should be easy to replace with a touch keyboard. Later taps
+			// keep normal caret placement; other text fields and mouse input are unchanged.
+			if (SelectAllOnTouchFocus && !alreadyFocused && mi.IsTouch &&
+				mi.Event == MouseInputEvent.Down && mi.Button == MouseButton.Left)
+			{
+				CursorPosition = Text.Length;
+				ClearSelection();
+				if (Text.Length > 0)
+					HandleSelectionUpdate(0, Text.Length);
+				return true;
+			}
 
 			var cachedCursorPos = CursorPosition;
 			CursorPosition = ClosestCursorPosition(mi.Location.X);

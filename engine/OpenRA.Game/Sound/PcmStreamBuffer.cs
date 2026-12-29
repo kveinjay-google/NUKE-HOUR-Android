@@ -27,6 +27,7 @@ namespace OpenRA.Support
 		int reader, writer, count;
 		bool loop;
 		volatile bool stopped;
+		TaskCompletionSource<bool> changed;
 		public Task Completion { get; }
 
 		public int BufferedBytes
@@ -50,7 +51,7 @@ namespace OpenRA.Support
 		public bool Loop
 		{
 			get { lock (sync) return loop; }
-			set { lock (sync) { loop = value; Monitor.PulseAll(sync); } }
+			set { lock (sync) { loop = value; SignalChanged(); } }
 		}
 
 		public PcmStreamBuffer(Func<Stream> open, int channels, int sampleBits, bool loop)
@@ -66,7 +67,7 @@ namespace OpenRA.Support
 			Completion = Task.Run(Produce);
 		}
 
-		void Produce()
+		async Task Produce()
 		{
 			Stream stream = null;
 			var frame = 0L;
@@ -76,10 +77,10 @@ namespace OpenRA.Support
 				{
 					if (stream == null)
 						stream = open?.Invoke() ?? throw new InvalidDataException("PCM decoder returned no stream.");
+					await WaitForChange(true).ConfigureAwait(false);
 					Chunk chunk;
 					lock (sync)
 					{
-						while (!stopped && count == ChunkCount) Monitor.Wait(sync);
 						if (stopped) return;
 						chunk = chunks[writer];
 					}
@@ -112,11 +113,8 @@ namespace OpenRA.Support
 					stream.Dispose();
 					stream = null;
 
-					lock (sync)
-					{
-						while (!stopped && !loop) Monitor.Wait(sync);
-						if (stopped) return;
-					}
+					await WaitForChange(false).ConfigureAwait(false);
+					if (stopped) return;
 
 					frame = 0;
 				}
@@ -131,6 +129,32 @@ namespace OpenRA.Support
 				try { stream?.Dispose(); } catch { }
 				open = null;
 			}
+		}
+
+		// Full read-ahead queues and disabled looping can remain idle for minutes.
+		// Await a signal instead of reserving a thread-pool worker while idle.
+		async Task WaitForChange(bool waitingForSpace)
+		{
+			while (true)
+			{
+				Task signal;
+				lock (sync)
+				{
+					if (stopped || (waitingForSpace ? count < ChunkCount : loop))
+						return;
+					changed ??= new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+					signal = changed.Task;
+				}
+
+				await signal.ConfigureAwait(false);
+			}
+		}
+
+		void SignalChanged()
+		{
+			var signal = changed;
+			changed = null;
+			signal?.TrySetResult(true);
 		}
 
 		// 2 = loop boundary (recordingFrame is its length), 1 = sample,
@@ -149,7 +173,7 @@ namespace OpenRA.Support
 					{
 						reader = (reader + 1) % ChunkCount;
 						count--;
-						Monitor.PulseAll(sync);
+						SignalChanged();
 						if (chunk.End && !loop) { StopUnderLock(); return -1; }
 						if (chunk.End)
 						{
@@ -178,7 +202,7 @@ namespace OpenRA.Support
 			stopped = true;
 			count = 0;
 			chunks = Array.Empty<Chunk>();
-			Monitor.PulseAll(sync);
+			SignalChanged();
 		}
 
 		public void Dispose() { lock (sync) StopUnderLock(); }

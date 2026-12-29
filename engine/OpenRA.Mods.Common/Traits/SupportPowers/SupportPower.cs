@@ -26,6 +26,10 @@ namespace OpenRA.Mods.Common.Traits
 		[Desc("Icon sprite displayed in the support power palette.")]
 		public readonly string Icon = null;
 
+		[FluentReference(optional: true)]
+		[Desc("Optional short localized name drawn below the support icon, separately from its charge status.")]
+		public readonly string IconLabel = null;
+
 		[PaletteReference]
 		[Desc("Palette used for the icon.")]
 		public readonly string IconPalette = "chrome";

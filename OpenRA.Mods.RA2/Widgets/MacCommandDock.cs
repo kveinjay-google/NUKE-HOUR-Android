@@ -13,13 +13,15 @@ namespace OpenRA.Mods.RA2.Widgets
 		readonly Dictionary<string, ButtonWidget> buttons;
 		readonly Dictionary<string, Func<string>> captions = new();
 		readonly ButtonWidget more;
-		readonly ButtonWidget[] tabs = new ButtonWidget[3];
+		readonly ButtonWidget[] tabs = new ButtonWidget[MacCommandDockLayout.Pages.Length];
 		readonly Widget slots;
 		readonly ButtonWidget options;
 		readonly Action<KeyInput> originalOptionsKey;
 		Rectangle lastAvailable;
 		MacCommandDockLayout layout;
 		bool open;
+		bool expanded = MacCommandDockLayout.DefaultExpanded;
+		readonly ButtonWidget collapse;
 		int page;
 		readonly MacCommandDockArt art;
 		static readonly Color Border = Color.FromArgb(255, 77, 79, 75);
@@ -48,6 +50,8 @@ namespace OpenRA.Mods.RA2.Widgets
 				var label = pair.Value.GetOrNull<LabelWidget>("LABEL");
 				captions[pair.Key] = label?.GetText ?? (() => "");
 				if (pair.Key == "SELECT_ALL") captions[pair.Key] = () => Text("全选", "Select all");
+				if (pair.Key == "REPAIR") captions[pair.Key] = () => Text("维修", "Repair");
+				if (pair.Key == "BEACON") captions[pair.Key] = () => Text("标记", "Beacon");
 				if (pair.Key.StartsWith("GROUP_", StringComparison.Ordinal)) captions[pair.Key] = () => Text("编队", "Group");
 				Prepare(pair.Value);
 			}
@@ -55,6 +59,11 @@ namespace OpenRA.Mods.RA2.Widgets
 			if (edit != null) edit.IsVisible = () => false;
 			if (hint != null) hint.IsVisible = () => false;
 			Prepare(more);
+			collapse = new ButtonWidget(Game.ModData) { Id = "MAC_DOCK_COLLAPSE", Background = "", VisualHeight = 0 };
+			Prepare(collapse);
+			collapse.OnClick = () => { expanded = !expanded; open = false; Refresh(true); };
+			collapse.GetTooltipText = () => Text(expanded ? "收起快捷指令栏" : "展开快捷指令栏", expanded ? "Collapse command bar" : "Expand command bar");
+			owner.AddChild(collapse);
 			more.OnClick = () => { open = !open; Refresh(true); };
 			more.IsHighlighted = () => open;
 			more.GetTooltipText = () => Text(open ? "收起指令" : "更多指令", open ? "Close commands" : "More commands");
@@ -88,29 +97,28 @@ namespace OpenRA.Mods.RA2.Widgets
 		public void Refresh(bool force = false)
 		{
 			var resolution = Game.Renderer.Resolution;
-			var sidebar = Ui.Root.GetOrNull("SIDEBAR_PRODUCTION");
-			var right = sidebar != null && sidebar.IsVisible() ? sidebar.RenderBounds.Left - 12 : resolution.Width - 12;
-			var available = new Rectangle(12, 0, Math.Max(240, right - 12), resolution.Height);
+			var available = new Rectangle(0, 0, resolution.Width, resolution.Height);
 			if (!force && available == lastAvailable)
 				return;
 			lastAvailable = available;
-			layout = new MacCommandDockLayout(available, open, page);
+			layout = new MacCommandDockLayout(available, open, page, expanded);
 			var parent = owner.Parent?.ChildOrigin ?? int2.Zero;
 			owner.Bounds = new WidgetBounds(layout.Bounds.X - parent.X, layout.Bounds.Y - parent.Y,
 				layout.Bounds.Width, layout.Bounds.Height);
 			slots.Bounds = new WidgetBounds(0, 0, layout.Bounds.Width, layout.Bounds.Height);
 			foreach (var button in buttons.Values)
 				button.IsVisible = () => false;
-			for (var i = 0; i < MacCommandDockLayout.Primary.Length; i++)
+			if (expanded) for (var i = 0; i < MacCommandDockLayout.Primary.Length; i++)
 				Place(MacCommandDockLayout.Primary[i], layout.PrimarySlot(i));
 			if (open)
 				for (var i = 0; i < MacCommandDockLayout.Pages[page].Length; i++)
 					Place(MacCommandDockLayout.Pages[page][i], layout.DrawerSlot(i));
-			SetBounds(more, layout.PrimarySlot(7));
-			more.IsVisible = () => true;
-			var tabWidth = (layout.Bounds.Width - 20) / 3;
+			SetBounds(more, layout.PrimarySlot(MacCommandDockLayout.Primary.Length));
+			more.IsVisible = () => expanded;
+			SetBounds(collapse, layout.PrimarySlot(MacCommandDockLayout.Primary.Length + 1));
+			var tabWidth = Math.Min(180, (layout.Bounds.Width - 8) / tabs.Length);
 			for (var i = 0; i < tabs.Length; i++)
-				SetBounds(tabs[i], new Rectangle(10 + i * tabWidth, 7, tabWidth, 27));
+				SetBounds(tabs[i], new Rectangle(4 + i * tabWidth, 4, tabWidth, 24));
 			Ui.ResetTooltips();
 		}
 
@@ -145,7 +153,7 @@ namespace OpenRA.Mods.RA2.Widgets
 			var renderer = Game.Renderer.RgbaColorRenderer;
 			if (open)
 			{
-				var names = new[] { Text("编队", "Groups"), Text("战术", "Tactics"), Text("导航", "Navigation") };
+				var names = new[] { Text("战术", "Tactics"), Text("导航", "Navigation") };
 				for (var i = 0; i < tabs.Length; i++)
 				{
 					var tab = tabs[i].RenderBounds;
@@ -163,7 +171,11 @@ namespace OpenRA.Mods.RA2.Widgets
 			foreach (var pair in buttons)
 				if (pair.Value.IsVisible())
 					DrawButton(pair.Value, pair.Key, captions[pair.Key]());
-			DrawButton(more, open ? "CLOSE" : "MORE", Text(open ? "收起" : "更多", open ? "Close" : "More"));
+			if (expanded) DrawButton(more, open ? "CLOSE" : "MORE", Text(open ? "关闭" : "更多", open ? "Close" : "More"));
+			var toggle = collapse.RenderBounds;
+			DrawFeedback(toggle, false, Ui.MouseOverWidget == collapse, collapse.IsVisuallyPressed);
+			art.DrawIcon(expanded ? "COLLAPSE" : "EXPAND", new Rectangle(toggle.X + (toggle.Width - 20) / 2, toggle.Y + 1, 20, 22), false);
+			if (expanded) Caption(Text("收起", "Hide"), toggle, Ink, 27);
 		}
 
 		static void Caption(string text, Rectangle bounds, Color color, int y)
@@ -171,6 +183,17 @@ namespace OpenRA.Mods.RA2.Widgets
 			var font = Game.Renderer.Fonts["TinyBold"];
 			text = WidgetUtils.TruncateText(text, Math.Max(1, bounds.Width - 4), font);
 			font.DrawText(text, new float2(bounds.X + (bounds.Width - font.Measure(text).X) / 2, bounds.Y + y), color);
+		}
+
+		// One continuous shell. Normal buttons have no individual plate or border;
+		// a short light under the icon communicates interaction without a tiled grid.
+		void DrawFeedback(Rectangle bounds, bool active, bool hover, bool pressed)
+		{
+			if (!active && !hover && !pressed) return;
+			var width = Math.Min(24, Math.Max(1, bounds.Width - 12));
+			var color = pressed ? Ink : active ? Accent : Muted;
+			WidgetUtils.FillRectWithColor(new Rectangle(bounds.X + (bounds.Width - width) / 2,
+				bounds.Bottom - 3, width, pressed || active ? 2 : 1), color);
 		}
 
 		void DrawButton(ButtonWidget button, string id, string caption)
@@ -181,17 +204,12 @@ namespace OpenRA.Mods.RA2.Widgets
 			var hover = !disabled && Ui.MouseOverWidget == button;
 			var pressed = !disabled && button.IsVisuallyPressed;
 			var ink = disabled ? Color.FromArgb(255, 91, 98, 99) : active || hover ? Accent : Ink;
-			if (active || hover || pressed)
-				WidgetUtils.FillRectWithColor(bounds, Color.FromArgb(pressed ? 110 : 65, Accent));
-			if (active)
-				WidgetUtils.FillRectWithColor(new Rectangle(bounds.X + 10, bounds.Bottom - 3, Math.Max(1, bounds.Width - 20), 2), Accent);
-			var size = Math.Min(36, bounds.Width - 6);
+			DrawFeedback(bounds, active, hover, pressed);
+			var size = Math.Max(1, Math.Min(24, bounds.Width - 6));
 			var x = bounds.X + (bounds.Width - size) / 2;
 			var y = bounds.Y + 2 + (pressed ? 1 : 0);
 			art.DrawIcon(id, new Rectangle(x, y, size, size), disabled, active || pressed);
-			if (id.StartsWith("GROUP_", StringComparison.Ordinal))
-				caption = (int.Parse(id.Substring(6)) % 10) + " " + caption;
-			Caption(caption, bounds, disabled ? Muted : ink, 38 + (pressed ? 1 : 0));
+			Caption(caption, bounds, disabled ? Muted : ink, 27 + (pressed ? 1 : 0));
 		}
 	}
 }

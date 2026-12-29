@@ -40,6 +40,20 @@ engineer:
 	WithInfantryBody:
 		DefaultAttackSequence: stand
 	CaptureManager:
+	# Retail Trainable=no: no ranks, rank bonuses or veterancy crate eligibility.
+	-GainsExperience:
+	-FirepowerMultiplier@VETERAN:
+	-FirepowerMultiplier@ELITE:
+	-DamageMultiplier@VETERAN:
+	-DamageMultiplier@ELITE:
+	-SpeedMultiplier@VETERAN:
+	-SpeedMultiplier@ELITE:
+	-ReloadDelayMultiplier@VETERAN:
+	-ReloadDelayMultiplier@ELITE:
+	-ChangesHealth@ELITE:
+	-InaccuracyMultiplier@ELITE:
+	-WithDecoration@VETERAN:
+	-WithDecoration@ELITE:
 
 dog:
 	Inherits: ^Infantry
@@ -200,13 +214,17 @@ e1:
 		Turret: deploy
 		RequiresCondition: deployed && rank-elite
 	Armament@garrisoned:
-		Weapon: para
+		Weapon: UCPara
 		Name: garrisoned
 		RequiresCondition: !rank-elite
+		MuzzleSequence: garrison-muzzle
+		MuzzlePalette: effect50alpha
 	Armament@elite-garrisoned:
-		Weapon: paraE
+		Weapon: UCElitePara
 		Name: garrisoned
 		RequiresCondition: rank-elite
+		MuzzleSequence: garrison-muzzle
+		MuzzlePalette: effect50alpha
 	WithInfantryBody:
 		DefaultAttackSequence: shoot
 		RequiresCondition: undeployed
@@ -227,14 +245,18 @@ e1:
 		TurnSpeed: 1023
 		InitialFacing: 512
 	WithSpriteTurret:
+		Turret: deploy
 		Sequence: deployed
 		RequiresCondition: !undeployed && editorhack
 	WithTurretDeployAnimation:
+		Turret: deploy
 	WithTurretAttackAnimation:
+		Turret: deploy
 		Sequence: shoot-deployed
 		Armament: deployed
 		RequiresCondition: !undeployed && !rank-elite
 	WithTurretAttackAnimation@elite:
+		Turret: deploy
 		Sequence: shoot-deployed
 		Armament: deployed-elite
 		RequiresCondition: !undeployed && rank-elite
@@ -243,6 +265,139 @@ e1:
 		RequiresCondition: deployed
 	Voiced:
 		VoiceSet: GIVoice
+	ProducibleWithLevel:
+		Prerequisites: barracks.infiltrated
+	QuantizeFacingsFromSequence:
+		Sequence: stand
+	# HACK: negated conditions evaluate to true in EnabledByDefault, we can use this duplicate WIB to render it on map editor
+	GrantCondition:
+		Condition: editorhack
+	WithInfantryBody@Editor:
+		DefaultAttackSequence: shoot
+		RequiresCondition: !editorhack
+
+ggi:
+	Inherits@1: ^Infantry
+	WithProductionIconOverlay:
+		Types: Veterancy
+		Prerequisites: barracks.infiltrated
+	Inherits@2: ^Parachutable
+	Inherits@AUTOTARGET: ^AutoTargetAllAssaultMove
+	Inherits@MC: ^MindControllable
+	Buildable:
+		Queue: Infantry
+		Prerequisites: ~gapile, ~ruleset.yuris-revenge
+		BuildPaletteOrder: 20
+		Description: actor-ggi.description
+	Valued:
+		Cost: 400
+	UpdatesPlayerStatistics:
+		AddToArmyValue: true
+	DeliversCash:
+		Payload: 150
+		PlayerExperience: 10
+		Voice: Move
+	Tooltip:
+		Name: actor-ggi.name
+	Selectable:
+		Bounds: 482, 1448, 0, -530
+	Health:
+		HP: 100
+	Mobile:
+		PauseOnCondition: chronodisable || !undeployed
+		MoveCursorBlockedCondition: chronodisable || parachute
+	Crushable:
+		RequiresCondition: undeployed
+	Passenger:
+		CustomPipType: white
+		CargoConditions:
+			bfrt: open-topped
+	RevealsShroud:
+		Range: 6c0
+	AttackFrontal:
+		Voice: Attack
+		RequiresCondition: undeployed
+		FacingTolerance: 0
+		WaitForFacingBeforeAttack: true
+	AttackTurreted@deployed:
+		Armaments: deployed, deployed-elite
+		Turrets: deploy
+		ContinueWithEnabledAttackOnDisable: true
+		Voice: Attack
+		RequiresCondition: deployed
+		WaitForFacingBeforeAttack: true
+	Armament@primary:
+		Weapon: GuardianM60
+		LocalOffset: 320,0,420
+		RequiresCondition: !deployed && !rank-elite && !open-topped
+	Armament@elite:
+		Weapon: GuardianM60E
+		LocalOffset: 320,0,420
+		RequiresCondition: !deployed && rank-elite && !open-topped
+	Armament@deployed:
+		Name: deployed
+		Weapon: MissileLauncher
+		LocalOffset: 320,0,360
+		Turret: deploy
+		RequiresCondition: deployed && !rank-elite
+	Armament@elite-deployed:
+		Name: deployed-elite
+		Weapon: MissileLauncherE
+		LocalOffset: 320,0,360
+		Turret: deploy
+		RequiresCondition: deployed && rank-elite
+	# Battle Fortress uses the missile while the passenger remains undeployed.
+	Armament@transport:
+		Name: secondary
+		Weapon: MissileLauncher
+		LocalOffset: 320,0,360
+		RequiresCondition: open-topped && !rank-elite
+	Armament@transport-elite:
+		Name: secondary
+		Weapon: MissileLauncherE
+		LocalOffset: 320,0,360
+		RequiresCondition: open-topped && rank-elite
+	WithInfantryBody:
+		DefaultAttackSequence: shoot
+		RequiresCondition: undeployed
+	GrantConditionOnDeploy:
+		DeployedCondition: deployed
+		UndeployedCondition: undeployed
+		CanDeployOnRamps: True
+		Facing: 512
+		RequiresCondition: !parachute
+		DeploySounds: iggidepa.wav
+		UndeploySounds: igidepa.wav, igidepb.wav
+		UndeployOnMove: True
+		Voice: Move
+	TakeCover:
+		RequiresCondition: undeployed
+	Turreted:
+		Turret: deploy
+		RealignDelay: -1
+		TurnSpeed: 1023
+		InitialFacing: 512
+	WithSpriteTurret:
+		Turret: deploy
+		Sequence: deployed
+		RequiresCondition: !undeployed
+	WithTurretDeployAnimation:
+		Turret: deploy
+	WithTurretAttackAnimation:
+		Turret: deploy
+		Sequence: shoot-deployed
+		Armament: deployed
+		RequiresCondition: !undeployed && !rank-elite
+	WithTurretAttackAnimation@elite:
+		Turret: deploy
+		Sequence: shoot-deployed
+		Armament: deployed-elite
+		RequiresCondition: !undeployed && rank-elite
+	RejectsOrders@deployment:
+		Reject: EnterTransport, EnterTransports
+		RequiresCondition: deployed
+	Voiced:
+		VoiceSet: GGIVoice
 	ProducibleWithLevel:
 		Prerequisites: barracks.infiltrated
 	QuantizeFacingsFromSequence:
@@ -301,6 +456,8 @@ snipe:
 		Prerequisites: barracks.infiltrated
 	WithInfantryBody:
 		DefaultAttackSequence: shoot
+	ReloadDelayMultiplier@VETERAN:
+		Modifier: 100
 
 spy:
 	Inherits: ^Infantry
@@ -315,7 +472,7 @@ spy:
 	UpdatesPlayerStatistics:
 		AddToArmyValue: true
 	DeliversCash:
-		Payload: 250
+		Payload: 500
 		PlayerExperience: 25
 		Voice: Move
 	DisguiseTooltip:
@@ -324,7 +481,7 @@ spy:
 	Selectable:
 		Bounds: 579, 1351, -24, -386
 	Health:
-		HP: 25
+		HP: 100
 	RevealsShroud:
 		Range: 5c0
 	Passenger:
@@ -353,6 +510,22 @@ spy:
 		Voice: Action
 	QuantizeFacingsFromSequence:
 		Sequence: stand
+	# Retail Trainable=no: no ranks, rank bonuses or veterancy crate eligibility.
+	-GainsExperience:
+	-FirepowerMultiplier@VETERAN:
+	-FirepowerMultiplier@ELITE:
+	-DamageMultiplier@VETERAN:
+	-DamageMultiplier@ELITE:
+	-SpeedMultiplier@VETERAN:
+	-SpeedMultiplier@ELITE:
+	-ReloadDelayMultiplier@VETERAN:
+	-ReloadDelayMultiplier@ELITE:
+	-ChangesHealth@ELITE:
+	-InaccuracyMultiplier@ELITE:
+	-WithDecoration@VETERAN:
+	-WithDecoration@ELITE:
+	Armor:
+		Type: Flak
 
 ghost:
 	Inherits: ^Infantry
@@ -366,7 +539,7 @@ ghost:
 		Queue: Infantry
 		BuildAtProductionType: Infantry
 		BuildPaletteOrder: 100
-		Prerequisites: ~disabled
+		Prerequisites: gatech, ~gapile
 		Description: actor-ghost.description
 	Valued:
 		Cost: 1000
@@ -432,8 +605,16 @@ ccomand:
 	Health:
 		HP: 100
 	Mobile:
+		PauseOnCondition: chronodisable || chrono-recharge
 		Locomotor: foot
 	-Crushable:
+	ChronoshiftableWithSpriteEffect:
+		Image: chrono
+		WarpInSequence: warpin
+		WarpOutSequence: warpout
+		ChronoshiftSound: schrmov.wav
+		ReturnToOrigin: false
+		ExplodeInstead: false
 	PortableChrono:
 		UseForNormalMove: true
 		HasDistanceLimit: false
@@ -441,7 +622,11 @@ ccomand:
 		DeployCursor: chronosphere
 		DeployBlockedCursor: chronosphere
 		Voice: Move
-		ChargeDelay: 300
+		DistanceBasedCharge: true
+		ChronoDistanceFactor: 48
+		ChronoMinimumDelay: 16
+		ChargeCondition: chrono-recharge
+		PauseOnCondition: chronodisable
 		TargetCursor: chronosphere
 	WithInfantryBody:
 		-RequiresCondition:
@@ -461,6 +646,11 @@ ccomand:
 		DamageTriggers: TriggerProne
 	RenderSprites:
 		Image: ccomand
+	WithColoredOverlay@ChronoRecharge:
+		Color: 60C8FF70
+		RequiresCondition: chrono-recharge
+	Armor:
+		Type: None
 
 ptroop:
 	Inherits: ccomand
@@ -477,7 +667,18 @@ ptroop:
 		PlayerExperience: 50
 	Tooltip:
 		Name: actor-ptroop.name
+	# Psi Commandos are ordinary infantry, despite inheriting commando weapons.
+	ChronoshiftableWithSpriteEffect:
+		ExplodeInstead: true
+		-Image:
+		-WarpInSequence:
+		-WarpOutSequence:
+		-ChronoshiftSound:
+		-ReturnToOrigin:
 	-PortableChrono:
+	-WithColoredOverlay@ChronoRecharge:
+	Mobile:
+		PauseOnCondition: chronodisable
 	Armament@primary:
 		Weapon: MindControl
 		MuzzleSequence: muzzle
@@ -507,6 +708,8 @@ ptroop:
 		VoiceSet: YuriVoice
 	RenderSprites:
 		Image: ptroop
+	Armor:
+		Type: None
 
 tany:
 	Inherits: ^Infantry
@@ -529,7 +732,7 @@ tany:
 	UpdatesPlayerStatistics:
 		AddToArmyValue: true
 	DeliversCash:
-		Payload: 500
+		Payload: 750
 		PlayerExperience: 50
 		Voice: Move
 	Tooltip:
@@ -538,6 +741,20 @@ tany:
 		Bounds: 482, 1448, 0, -530
 	Health:
 		HP: 200
+	# Hero regeneration replaces generic rank healing; continuous damage resets the cooldown.
+	-ChangesHealth@ELITE:
+	ChangesHealth@HERO:
+		Step: 1
+		Delay: 20
+		StartIfBelow: 100
+		DamageCooldown: 125
+		RequiresCondition: !rank-veteran && !rank-elite
+	ChangesHealth@HERO_UPGRADED:
+		Step: 1
+		Delay: 16
+		StartIfBelow: 100
+		DamageCooldown: 125
+		RequiresCondition: rank-veteran || rank-elite
 	Mobile:
 		Speed: 75
 		Locomotor: swimsuit
@@ -573,6 +790,10 @@ tany:
 	WithInfantryBody:
 		DefaultAttackSequence: shoot
 	-TakeCover: # TODO: needs to be conditional so we can disable in water
+	SpeedMultiplier@VETERAN:
+		Modifier: 100
+	SpeedMultiplier@ELITE:
+		Modifier: 100
 
 jumpjet:
 	Inherits: ^Infantry
@@ -596,6 +817,8 @@ jumpjet:
 		Name: actor-jumpjet.name
 	Selectable:
 		Bounds: 482, 1448, 0, -530
+	AppearsOnRadar:
+		UseLocation: true
 	Health:
 		HP: 125
 	-AffectedByTemporal:
@@ -603,6 +826,7 @@ jumpjet:
 	-RejectsOrders@ChronoDisable:
 	-Targetable@ChronoDisable:
 	-Mobile:
+	-DeliversCash:
 	-ChronoshiftableWithSpriteEffect:
 	RevealsShroud:
 		Range: 8c0
@@ -659,8 +883,6 @@ jumpjet:
 		Sequence: stand
 	Targetable@ground:
 		TargetTypes: Ground, Infantry, DetonateAttack, Disguise
-		RequiresCondition: !airborne
-	DamagedByTintedCells:
 		RequiresCondition: !airborne
 	-Passenger:
 	SpawnActorOnDeath:
@@ -725,13 +947,22 @@ cleg:
 		DeployCursor: chronosphere
 		DeployBlockedCursor: chronosphere
 		Voice: Move
-		ChargeDelay: 300
+		DistanceBasedCharge: true
+		ChronoDistanceFactor: 48
+		ChronoMinimumDelay: 16
+		ChargeCondition: chrono-recharge
+		PauseOnCondition: chronodisable
 		TargetCursor: chronosphere
 	Voiced:
 		VoiceSet: ChronoLegionnaireVoice
 	Armament@Temporal:
 		Weapon: NeutronRifle
 		LocalOffset: 320,128,1024
+		RequiresCondition: !rank-elite
+	Armament@TemporalElite:
+		Weapon: NeutronRifleE
+		LocalOffset: 320,128,1024
+		RequiresCondition: rank-elite
 	AttackFrontal:
 		Voice: Attack
 		FacingTolerance: 0
@@ -744,3 +975,8 @@ cleg:
 		ChronoshiftSound: schrmov.wav
 		ReturnToOrigin: false
 		ExplodeInstead: false
+	Mobile:
+		PauseOnCondition: chronodisable || chrono-recharge
+	WithColoredOverlay@ChronoRecharge:
+		Color: 60C8FF70
+		RequiresCondition: chrono-recharge

@@ -4,10 +4,13 @@ notification-enemy-defeated = Enemy defeated.
 dialog-save-error-title = Save operation failed
 label-save-busy = Saving… Please keep the game open.
 notification-save-load-failed = This save is damaged or unreadable. The current game has not been closed.
+notification-save-restore-failed = The saved battlefield could not be restored completely. Keep the original save and export a log for diagnosis.
 notification-save-map-unavailable = The map required by this save is unavailable. Import the original map and try again.
-notification-save-write-failed = Save failed. Check available storage and try again. An existing save has not been replaced.
+notification-save-write-failed = Could not save this game. Existing saves are safe. Try again or export the log from About.
+notification-save-storage-failed = Could not write the save file. Check free space and file permissions. Existing saves are safe.
+notification-save-scripted-map-unsupported = Saving scripted maps is currently unavailable. You can continue playing.
 
-button-mapchooser-panel-third-party-maps-tab = View Third-Party Maps
+button-mapchooser-panel-third-party-maps-tab = Third-Party Maps
 button-main-menu-ui-style-classic = Interface Style: Classic
 button-main-menu-ui-style-hd = Interface Style: HD
 label-ui-style-classic = Classic
@@ -49,6 +52,7 @@ label-ranked-status-queued = Searching for a compatible opponent…
 label-ranked-status-found = Match found. Accept before the timer expires.
 label-ranked-status-waiting-opponent = Accepted. Waiting for your opponent…
 label-ranked-status-connecting = Official server assigned. Connecting…
+label-ranked-heading-cooldown = Match cooldown
 label-ranked-status-cooldown = Queue cooldown active. Please wait briefly.
 label-ranked-status-error = Ranked is temporarily unavailable.
 label-ranked-error-credentials = The username or password was not accepted.
@@ -56,7 +60,7 @@ label-ranked-error-service = Ranked service is unavailable. Ordinary multiplayer
 label-ranked-recovery-codes = Recovery codes — save these now: { $codes }
 label-ranked-leaderboard-title = Season Leaderboard
 label-ranked-leaderboard-loading = Loading current season…
-label-ranked-leaderboard-empty = No ranked players are visible yet.
+label-ranked-leaderboard-empty = Play 10 ranked matches to qualify for the leaderboard.
 label-ranked-rank-column = Rank
 label-ranked-player-column = Player
 label-ranked-rating-column = Rating
@@ -77,6 +81,7 @@ button-ranked-result-continue = Continue
 
 ## ingame-debug.yaml
 label-debug-panel-title = Debug Options
+checkbox-debug-panel-elite-build = Elite Units
 checkbox-debug-panel-instant-build = Instant Build Speed
 checkbox-debug-panel-enable-tech = Build Everything
 checkbox-debug-panel-build-anywhere = Build Anywhere
@@ -175,6 +180,11 @@ button-command-bar-attack-move =
     that attacks any units or structures encountered en route.
     
     Left-click icon then right-click on target location.
+
+button-command-bar-land =
+    .label = Land
+    .tooltip = Land helicopter
+    .tooltipdesc = Select clear ground for the helicopter to land. An occupied target uses nearby clear ground.
 
 button-command-bar-force-move =
     .label = Force
@@ -331,8 +341,9 @@ button-settings-title = GAME SETTINGS
 button-settings-tab-display = Display
 button-settings-tab-audio = Audio
 button-settings-tab-input = Input
-button-settings-tab-touch = Touch Controls
-button-settings-tab-hotkeys = Hotkeys
+button-settings-tab-touch = Touch
+button-settings-tab-hotkeys = Keyboard & Mouse
+button-settings-tab-hotkeys-short = Keys
 button-settings-tab-advanced = Advanced
 label-settings-profile-section = COMMANDER PROFILE
 label-settings-resource-section = GAME RESOURCES
@@ -361,7 +372,7 @@ button-selection-bar-group-08 =
 button-selection-bar-group-09 =
     .label = 9
 button-selection-bar-group-10 =
-    .label = 0
+    .label = 10
 button-selection-bar-group =
     .tooltip = Control Group
     .tooltipdesc = Left-click to select this group.
@@ -626,6 +637,22 @@ retail-mission-all01p = Send an Engineer into the bridge repair hut to restore t
 retail-mission-all01s = Use the deploy command on a garrisoned building to evacuate its infantry.
 retail-mission-all01t = Use the deploy command to switch GIs between mobile and fortified positions.
 retail-mission-all01u = These GIs have deployed their heavy machine guns.
+retail-speech-allied-01-new-objective = New mission objective received.
+retail-speech-allied-01-protect-statue = Protect the Statue of Liberty and repel the Soviet warships.
+retail-speech-allied-01-reach-fort = Reach Fort Bradley and rendezvous with the Allied defenders.
+retail-speech-allied-01-control-fort = Fort Bradley reached. Transferring base command to your control.
+retail-speech-allied-01-establish-control = Establish battlefield control.
+retail-speech-allied-01-control-online = Battlefield control is online.
+retail-speech-allied-01-reinforcements = Allied reinforcements have arrived.
+retail-speech-allied-01-objective-achieved = Primary objective achieved.
+retail-speech-allied-01-critical-structure-lost = A critical structure has been lost.
+retail-speech-allied-01-tanya-lost = Tanya has been lost. Mission failed.
+retail-speech-allied-01-bridge-destroyed = The bridge is destroyed. An Engineer can repair it from the bridge hut.
+retail-speech-allied-01-repair-bridge = Send an Engineer to repair the bridge.
+retail-speech-allied-01-urban-warning = Soviet forces are advancing through the city.
+retail-speech-allied-01-barrel-warning = Explosive barrels may detonate when hit. Keep your units clear.
+retail-speech-allied-01-hidden-infantry = A hidden Allied infantry squad has been found.
+retail-speech-allied-01-engineer-ready = Engineer ready.
 retail-mission-all05g = An Allied patrol has been located.
 retail-mission-all05k = Tanya has been killed. A critical unit has been lost.
 retail-mission-objective1 = Objective 1 complete.
@@ -686,14 +713,15 @@ loadscreen-preparing-campaign = Preparing campaign missions
 
 ## AI difficulty presets
 ai-settings-tab = AI Difficulty
+ai-settings-tab-short = AI
 ai-settings-preset = Official and custom presets
-ai-settings-official = Select a preset; copy official tiers to customize.
+ai-settings-official = Select Edit to customize a copy of this preset.
 ai-settings-editing = Editing a copy. Save to keep your changes.
 ai-settings-bonuses-static = Mining income / production speed
 ai-settings-bonuses = Mining: { $income }%    Production: { $speed }%
 ai-settings-next-game = Changes apply when selected for a new match. Host controls multiplayer AI.
 ai-settings-create = Create a named copy
-ai-settings-edit = Edit / rename custom preset
+ai-settings-edit = Edit
 ai-settings-delete = Delete custom preset
 ai-settings-delete-title = Delete AI preset
 ai-settings-delete-prompt = Delete this saved preset? Existing matches keep their settings.
@@ -703,7 +731,7 @@ ai-settings-style = Play style
 ai-style-balanced = Balanced
 ai-style-defensive = Defensive
 ai-style-rush = Rush
-ai-settings-interval = Attack interval (seconds; requires available troops)
+ai-settings-interval = Attack interval (seconds)
 ai-settings-wave = Target troops per attack wave
 ai-settings-expansion = Expansion level (1–4)
 ai-settings-income = Mining income (%)
@@ -736,3 +764,770 @@ ai-lobby-summary-body = { $name }
 checkbox-build-tech =
     .label = Build tech facilities
     .description = Complete a Battle Lab to build a Tech Machine Shop, Secret Lab and Tech Power Plant. One of each per player.
+
+replay-archive-empty = No matching replays
+replay-archive-select = Select a replay to view details
+replay-archive-filter-toggle = List / Filters
+
+replay-recording-option = Automatically save match replays
+replay-recording-hint = Off by default; applies to new matches. Uses storage, not video recording.
+
+ios-memory-mode-label = Memory (restart)
+ios-memory-mode-automatic = Automatic
+ios-memory-mode-standard = Standard
+ios-memory-mode-low = Low memory
+
+button-mouse-settings = Mouse settings · buttons and wheel
+
+## Compact superweapon names (60px support-power icons; full names remain in tooltips)
+support-power-icon-lightning = Lightning
+support-power-icon-chrono = Chronoshift
+support-power-icon-iron = Iron Curtain
+support-power-icon-force-shield = Force Shield
+support-power-icon-nuke = Nuke
+support-power-icon-genetic = Mutator
+support-power-icon-psychic = Psychic
+
+button-home-load-save = Load Saved Game
+
+button-battle-records = Battle Records
+
+replay-cover-caption = Theme illustration · not a match screenshot
+replay-mode-skirmish = Skirmish
+replay-mode-multiplayer = Multiplayer
+replay-archive-title = Battle Records
+replay-mode-campaign = Campaign
+
+replay-archive-subtitle = REPLAY ARCHIVE  /  Review your battles
+replay-archive-filters = Filters
+replay-archive-manage = Manage
+replay-archive-done = Done
+replay-archive-watch = Watch replay
+replay-archive-incompatible = Unable to play this record
+replay-archive-return = Back to records
+replay-archive-manage-hint = Changes apply to the selected record.
+replay-version-legacy = An older game core
+replay-map-unknown = Unknown map
+
+replay-map-preview-missing = Preview unavailable
+replay-search-hint = Search map, player or record name
+replay-real-map-caption = Map preview
+replay-result-count = { $count } records
+replay-outcome-unrecorded = Result not recorded
+replay-winners = Winner: { $players }
+
+
+superweapon-bans-label = Ban superweapons
+superweapon-bans-description = Select any number of superweapons to prevent their construction, even with unrestricted technology. Select again to allow; click outside to close.
+superweapon-bans-count-0 = None banned
+superweapon-bans-count-1 = 1 banned
+superweapon-bans-count-2 = 2 banned
+superweapon-bans-count-3 = 3 banned
+superweapon-bans-count-4 = 4 banned
+superweapon-bans-count-5 = 5 banned
+superweapon-bans-count-6 = 6 banned
+
+button-command-bar-cancel-build =
+    .label = Cancel
+    .tooltip = Cancel Build
+    .tooltipdesc = Cancel placement first; otherwise cancel the current production category.
+button-command-bar-escape =
+    .label = Esc
+    .tooltip = Escape
+    .tooltipdesc = Exit the current action, using the keyboard Escape behavior.
+
+skirmish-heroes-label = Unlock hidden heroes
+skirmish-heroes-description = Allow Arnold, Rambo and Clint to be built at barracks in local skirmishes. Original hero statistics; unavailable in multiplayer.
+skirmish-heroes-settings-hint = Local only; one of each hero.
+label-settings-skirmish-section = Skirmish
+
+skirmish-elite-production-label = Elite production
+skirmish-elite-production-description = Newly produced units that can gain ranks spawn as elite for all sides in this local skirmish.
+
+replay-auto-record = Record new battles
+
+button-game-recommendations = Discover Games
+game-recommendation-ra2-name = Red Alert 2 · Yuri’s Revenge
+game-recommendation-ra2-detail = RTS · Public download
+    iOS / iPadOS / Android / macOS
+game-recommendation-ra95-name = Red Alert 95
+game-recommendation-ra95-detail = RTS · Testing in preparation
+    iOS / iPadOS
+game-recommendation-diablo-name = Diablo I
+game-recommendation-diablo-detail = Action RPG · Public download
+    iOS / iPadOS · Import owned game data
+game-recommendation-mm7-name = Might and Magic VII
+game-recommendation-mm7-detail = RPG · Project details in progress
+    Platforms to be announced
+game-recommendation-hoi4-name = Hearts of Iron IV
+game-recommendation-hoi4-detail = Grand strategy · Open testing
+    iOS / iPadOS
+
+label-touch-joystick-speed = Virtual joystick pan speed
+
+checkbox-touch-joystick-invert-x = Joystick X axis inverted
+
+checkbox-touch-joystick-invert-y = Joystick Y axis inverted
+
+checkbox-touch-pan-invert-x = Two-finger pan X axis inverted
+
+checkbox-touch-pan-invert-y = Two-finger pan Y axis inverted
+
+button-command-bar-deselect =
+    .label = Deselect
+    .tooltip = Clear current selection
+    .tooltipdesc = Clear selected buildings and units without stopping their orders.
+
+# Poster lobby
+lobby-poster-back = Back
+lobby-poster-room = Room
+lobby-poster-settings = Room settings
+lobby-poster-manage = Players
+lobby-poster-chat = Chat
+lobby-poster-ready = Ready
+lobby-poster-unready = Not ready
+lobby-poster-waiting = Waiting
+lobby-poster-closed = Closed
+lobby-poster-empty = Empty seat
+lobby-poster-color = Color
+lobby-poster-no-team = No team
+lobby-poster-random = Random
+lobby-poster-country = Country
+lobby-poster-team = Team
+lobby-poster-spawn = Position
+lobby-poster-cancel = Cancel
+
+lobby-poster-multiplayer = Multiplayer
+
+campaign-guidance-overall = Overall objective: { $text }
+campaign-guidance-current = Current task: { $text }
+campaign-guidance-scripted-opening = Scripted deployment in progress. Unit control and construction are temporarily unavailable; wait for the handoff.
+campaign-guidance-control-ready = Battlefield control is available. Select your units to issue orders. Construction requires an available construction yard and the mission's prerequisites.
+campaign-guidance-hollywood-deploy = You now control your forces. Select and deploy your MCV on clear ground to establish a base.
+campaign-guidance-hollywood-grinders = Destroy the city’s Grinders ({ $destroyed } / 4).
+campaign-guidance-reinforcements = Reinforcements are arriving. Wait for their deployment to finish.
+campaign-guidance-handoff = { $count } units are ready for your orders. The camera has moved to their position.
+campaign-guidance-handoff-notice = { $count } units are ready for your orders.
+
+# Campaign objectives and initial player instructions
+campaign-yr-allied-title = Yuri’s Revenge — Allied
+campaign-yr-soviet-title = Yuri’s Revenge — Soviet
+mission-yr-allied-01-title = Time Lapse
+mission-yr-allied-01-theme = Capture power plants to power the Time Machine, then send Tanya to destroy the Alcatraz Psychic Dominator.
+mission-yr-allied-01-history = Yuri’s Revenge expansion campaign.
+mission-yr-allied-01-objectives = Capture power plants to power the Time Machine, then send Tanya to destroy the Alcatraz Psychic Dominator.
+mission-yr-allied-01-initial-task = If an Engineer is inside an IFV, select it and use Deploy to unload, then capture the power plants. Do not destroy them.
+mission-yr-allied-01-assets = Use the forces and construction options granted by this mission.
+mission-yr-allied-01-notes = Mission script compatibility is still being verified; completion is not yet confirmed.
+mission-yr-allied-02-title = Hollywood and Vain
+mission-yr-allied-02-theme = Destroy the city Grinders, then eliminate Yuri’s buildings.
+mission-yr-allied-02-history = Yuri’s Revenge expansion campaign.
+mission-yr-allied-02-objectives = Destroy the city Grinders, then eliminate Yuri’s buildings.
+mission-yr-allied-02-initial-task = Locate and destroy the city Grinders while preserving your forces.
+mission-yr-allied-02-assets = Use the forces and construction options granted by this mission.
+mission-yr-allied-02-notes = Mission script compatibility is still being verified; completion is not yet confirmed.
+mission-yr-allied-03-title = Power Play
+mission-yr-allied-03-theme = Destroy Yuri’s Nuclear Silo.
+mission-yr-allied-03-history = Yuri’s Revenge expansion campaign.
+mission-yr-allied-03-objectives = Destroy Yuri’s Nuclear Silo.
+mission-yr-allied-03-initial-task = Organize your defenses and attack force; locate the Nuclear Silo.
+mission-yr-allied-03-assets = Use the forces and construction options granted by this mission.
+mission-yr-allied-03-notes = Mission script compatibility is still being verified; completion is not yet confirmed.
+mission-yr-allied-04-title = Tomb Raided
+mission-yr-allied-04-theme = Rescue Einstein, then destroy Yuri’s eastern main base.
+mission-yr-allied-04-history = Yuri’s Revenge expansion campaign.
+mission-yr-allied-04-objectives = Rescue Einstein, then destroy Yuri’s eastern main base.
+mission-yr-allied-04-initial-task = Reach the secret base near the Great Pyramid and rescue Einstein.
+mission-yr-allied-04-assets = Use the forces and construction options granted by this mission.
+mission-yr-allied-04-notes = Mission script compatibility is still being verified; completion is not yet confirmed.
+mission-yr-allied-05-title = Clones Down Under
+mission-yr-allied-05-theme = Destroy the southern cloning facility, then eliminate Yuri’s remaining forces.
+mission-yr-allied-05-history = Yuri’s Revenge expansion campaign.
+mission-yr-allied-05-objectives = Destroy the southern cloning facility, then eliminate Yuri’s remaining forces.
+mission-yr-allied-05-initial-task = Prepare coastal defenses against Boomers and advance toward the southern cloning facility.
+mission-yr-allied-05-assets = Use the forces and construction options granted by this mission.
+mission-yr-allied-05-notes = Mission script compatibility is still being verified; completion is not yet confirmed.
+mission-yr-allied-06-title = Trick or Treaty
+mission-yr-allied-06-theme = Defend Parliament, then destroy Yuri’s base.
+mission-yr-allied-06-history = Yuri’s Revenge expansion campaign.
+mission-yr-allied-06-objectives = Defend Parliament, then destroy Yuri’s base.
+mission-yr-allied-06-initial-task = Deploy defenses around Parliament. Engineers can repair it.
+mission-yr-allied-06-assets = Use the forces and construction options granted by this mission.
+mission-yr-allied-06-notes = Mission script compatibility is still being verified; completion is not yet confirmed.
+mission-yr-allied-07-title = Brain Dead
+mission-yr-allied-07-theme = Build a Soviet Radar, then destroy the Antarctic Psychic Dominator and Yuri’s forces.
+mission-yr-allied-07-history = Yuri’s Revenge expansion campaign.
+mission-yr-allied-07-objectives = Build a Soviet Radar, then destroy the Antarctic Psychic Dominator and Yuri’s forces.
+mission-yr-allied-07-initial-task = Protect your base and build a Soviet Radar to receive the next objective.
+mission-yr-allied-07-assets = Use the forces and construction options granted by this mission.
+mission-yr-allied-07-notes = Mission script compatibility is still being verified; completion is not yet confirmed.
+mission-yr-soviet-01-title = Time Shift
+mission-yr-soviet-01-theme = Capture and power the Time Machine, defend it, then destroy the Psychic Dominator.
+mission-yr-soviet-01-history = Yuri’s Revenge expansion campaign.
+mission-yr-soviet-01-objectives = Capture and power the Time Machine, defend it, then destroy the Psychic Dominator.
+mission-yr-soviet-01-initial-task = Destroy the Allied navy and Grand Cannons to open the route to the Time Machine.
+mission-yr-soviet-01-assets = Use the forces and construction options granted by this mission.
+mission-yr-soviet-01-notes = Mission script compatibility is still being verified; completion is not yet confirmed.
+mission-yr-soviet-02-title = Deja Vu
+mission-yr-soviet-02-theme = Break through the German border outposts and destroy Einstein’s Lab and Chronosphere.
+mission-yr-soviet-02-history = Yuri’s Revenge expansion campaign.
+mission-yr-soviet-02-objectives = Break through the German border outposts and destroy Einstein’s Lab and Chronosphere.
+mission-yr-soviet-02-initial-task = Gather your forces and destroy the German border outposts.
+mission-yr-soviet-02-assets = Use the forces and construction options granted by this mission.
+mission-yr-soviet-02-notes = Mission script compatibility is still being verified; completion is not yet confirmed.
+mission-yr-soviet-03-title = Brain Wash
+mission-yr-soviet-03-theme = Destroy the Psychic Beacon, the Psychic Dominator and Yuri’s remaining forces.
+mission-yr-soviet-03-history = Yuri’s Revenge expansion campaign.
+mission-yr-soviet-03-objectives = Destroy the Psychic Beacon, the Psychic Dominator and Yuri’s remaining forces.
+mission-yr-soviet-03-initial-task = Locate and destroy the Psychic Beacon. Watch for ambushes and snipers.
+mission-yr-soviet-03-assets = Use the forces and construction options granted by this mission.
+mission-yr-soviet-03-notes = Mission script compatibility is still being verified; completion is not yet confirmed.
+mission-yr-soviet-04-title = Romanov on the Run
+mission-yr-soviet-04-theme = Find and rescue Romanov, escort him to the airport and clear Yuri’s airport defenses.
+mission-yr-soviet-04-history = Yuri’s Revenge expansion campaign.
+mission-yr-soviet-04-objectives = Find and rescue Romanov, escort him to the airport and clear Yuri’s airport defenses.
+mission-yr-soviet-04-initial-task = Find Romanov before Yuri’s troops reach him.
+mission-yr-soviet-04-assets = Use the forces and construction options granted by this mission.
+mission-yr-soviet-04-notes = Mission script compatibility is still being verified; completion is not yet confirmed.
+mission-yr-soviet-05-title = Escape Velocity
+mission-yr-soviet-05-theme = Establish a base, destroy Yuri’s Submarine Pen and eliminate his land forces.
+mission-yr-soviet-05-history = Yuri’s Revenge expansion campaign.
+mission-yr-soviet-05-objectives = Establish a base, destroy Yuri’s Submarine Pen and eliminate his land forces.
+mission-yr-soviet-05-initial-task = Choose a safe landing zone, establish your base and prepare defenses.
+mission-yr-soviet-05-assets = Use the forces and construction options granted by this mission.
+mission-yr-soviet-05-notes = Mission script compatibility is still being verified; completion is not yet confirmed.
+mission-yr-soviet-06-title = To the Moon
+mission-yr-soviet-06-theme = Establish a lunar base and destroy Yuri’s Lunar Command Center and remaining buildings.
+mission-yr-soviet-06-history = Yuri’s Revenge expansion campaign.
+mission-yr-soviet-06-objectives = Establish a lunar base and destroy Yuri’s Lunar Command Center and remaining buildings.
+mission-yr-soviet-06-initial-task = Find a suitable base location and protect your arriving forces.
+mission-yr-soviet-06-assets = Use the forces and construction options granted by this mission.
+mission-yr-soviet-06-notes = Mission script compatibility is still being verified; completion is not yet confirmed.
+mission-yr-soviet-07-title = Head Games
+mission-yr-soviet-07-theme = Destroy Yuri’s Fortress.
+mission-yr-soviet-07-history = Yuri’s Revenge expansion campaign.
+mission-yr-soviet-07-objectives = Destroy Yuri’s Fortress.
+mission-yr-soviet-07-initial-task = Establish defenses and scout. Neutralizing Psychic Beacons can free controlled bases.
+mission-yr-soviet-07-assets = Use the forces and construction options granted by this mission.
+mission-yr-soviet-07-notes = Mission script compatibility is still being verified; completion is not yet confirmed.
+mission-allied-01-initial-task = Destroy the attacking Dreadnought group.
+mission-allied-02-initial-task = Penetrate the occupied academy.
+mission-allied-03-initial-task = Protect the national leadership.
+mission-allied-04-initial-task = Establish a foothold.
+mission-allied-05-initial-task = Infiltrate the restricted zone.
+mission-allied-06-initial-task = Establish a functioning base.
+mission-allied-07-initial-task = Hold the island installations.
+mission-allied-08-initial-task = Establish a base outside the controlled district.
+mission-allied-09-initial-task = Reach the temple zone.
+mission-allied-10-initial-task = Keep the research sites operational.
+mission-allied-11-initial-task = Establish the forward base.
+mission-allied-12-initial-task = Create a secure arrival zone.
+mission-soviet-01-initial-task = Establish the invasion force.
+mission-soviet-02-initial-task = Land the initial force.
+mission-soviet-03-initial-task = Capture the designated Allied laboratory.
+mission-soviet-04-initial-task = Defend the harbor installations.
+mission-soviet-05-initial-task = Reach and energize the Eiffel Tower.
+mission-soviet-06-initial-task = Build naval superiority.
+mission-soviet-07-initial-task = Keep the research complex intact.
+mission-soviet-08-initial-task = Re-enter Washington.
+mission-soviet-09-initial-task = Penetrate the protected compound.
+mission-soviet-10-initial-task = Stabilize the joint front.
+mission-soviet-11-initial-task = Establish a loyalist base.
+mission-soviet-12-initial-task = Secure an Arctic beachhead.
+
+# Retail expansion stage instructions (selected UI language)
+retail-mission-alcatraz = Objective: Swim Tanya to Alcatraz Island and destroy the Psychic Dominator
+retail-mission-yrcarrierbackup = Tanya has fallen. Use the carrier reinforcements to destroy the Psychic Dominator on Alcatraz.
+retail-mission-all6obj1 = Objective 1: Defend Parliament from Assault.
+retail-mission-all6obj2 = Objective 2: Destroy Yuri's Base.
+retail-mission-yrparliamentcounterattack = Destroy Yuri’s structures while keeping Parliament intact.
+retail-mission-allybeacon = Hint: Capture or Destroy the Psychic Beacon in the Allied Base to release them from Yuri's control.
+retail-mission-attack3 = WARNING - Do not attack Power Plants!
+retail-mission-boomerattack = WARNING - Yuri is sending Boomer subs our way! Prepare for confrontation!
+retail-mission-buildbase = Objective: Find a location to set up base
+retail-mission-combowarn01 = WARNING - Yuri has begun mixing the technologies at his disposal.
+retail-mission-combowarn02 = Make ready for these attacks.
+retail-mission-derrickhint = Hint: Send engineers into the oil derricks in the East to increase cash flow
+retail-mission-destroycloning = Objective: Destroy Yuri's Cloning facility in the South
+retail-mission-destroylunarcommand = Objective: Locate and destroy Yuri's Lunar Command Center
+retail-mission-destroyyuri04a = Objective: Destroy Yuri's main base in the East
+retail-mission-destroyyuri04s = Objective: Destroy Yuri's base around the airport so Romanov can be safely evacuated
+retail-mission-destroyyuri05a = Objective: Destroy Yuri's remaining forces.
+retail-mission-destroyyuri06s = Objective: Destroy all remaining Yuri buildings
+retail-mission-domarmed = The Psychic Dominator is now armed!!!
+retail-mission-dominatorselfdestruct = Psychic Dominator Self Destruct
+retail-mission-findromanov = Objective: Locate Premier Romanov before Yuri's troops do
+retail-mission-genewarn = WARNING - Yuri's Genetic Mutator mutates normal soldiers, turning them into Brutes under Yuri's control.
+retail-mission-getpower = Objective: Capture Power Plants to bring the Time Machine online
+retail-mission-grinders = Objective: Destroy all Grinders in the city
+retail-mission-hikboaeo = KBO AEO
+retail-mission-hintdom = Hint: Capturing Power Plants will stop the Psychic Dominator
+retail-mission-hintpowr = Hint: Capture Power Plants with Engineers
+retail-mission-killnuke = Objective: Destroy Yuri's Nuclear Silo
+retail-mission-killpd = Objective: Destroy the Psychic Dominator on Antarctica
+retail-mission-killyuri = Destroy all of Yuri's structures
+retail-mission-lax = Optional support: Clear the defenses around LAX, then capture the airport with an Engineer to unlock paratroopers.
+retail-mission-lostall = All Soviet forces lost
+retail-mission-loststct = Critical Structure Lost
+retail-mission-lostunit = Critical Unit Lost
+retail-mission-moreengn = Engineers have arrived near the Time Machine
+retail-mission-moretrps = More of our troops have arrived on the beach
+retail-mission-obj1comp = Objective 1 Complete.
+retail-mission-obj2comp = Objective 2 Complete.
+retail-mission-obj3comp = Objective 3 Complete.
+retail-mission-obj4comp = Objective 4 Complete.
+retail-mission-objcompletesov04md = Objective Complete
+retail-mission-parlhint = Hint: Repair Parliament with an Engineer
+retail-mission-psychictowers = WARNING - Psychic Towers can mind control enemy units that get too close to them!
+retail-mission-radar = Objective: Build a Soviet Radar Dish
+retail-mission-recoverromanov = Objective: Rescue Romanov from Yuri's control
+retail-mission-rescueeinstein = Objective: Rescue Einstein from Yuri's secret base near the Great Pyramid
+retail-mission-rexyfrnd = Rexy is now your friend to the end!
+retail-mission-rexyhelp = Rexy is trapped! Won't you help him?
+retail-mission-scrttech = Secret Technology Acquired!
+retail-mission-secrtlab = Secret Laboratory Acquired!
+retail-mission-sov07obj01 = Objective: Destroy Yuri's Fortress.
+retail-mission-yrfortressbackdoor = A route into the rear of Yuri's fortress has been revealed.
+retail-mission-sov1obj1 = Objective 1: Destroy the Allied Navy and Grand Cannons.
+retail-mission-sov1obj2 = Objective 2: Destroy Pill Boxes around Time Machine to capture it.
+retail-mission-sov1obj2a = Destroy the Pill Boxes surrounding the Time Machine.
+retail-mission-sov1obj3 = Objective 3: Capture 4 Power Plants to Power Time Machine.
+retail-mission-sov1obj4 = Objective 4: Take Control of Soviet Base and use it to Destroy the Psychic Dominator.
+retail-mission-sov1obj5 = Objective: Defend the Time Machine until it can be reactivated.
+retail-mission-sov1obj6 = Find the Soviet Base.
+retail-mission-sov1obj7 = Destroy the Psychic Dominator.
+retail-mission-sov2obj1 = Objective 1: Destroy the outposts guarding the German border.
+retail-mission-sov2obj2 = Objective 2: Destroy Einstein's Lab and Chronosphere.
+retail-mission-sov3obj1 = Objective 1: Destroy the Psychic Beacon.
+retail-mission-sov3obj2 = Objective 2: Destroy the Psychic Dominator.
+retail-mission-sov3obj3 = Objective 3: Finish off Yuri's forces.
+retail-mission-sov5obj1 = Objective 1: Pick a landing zone and construct a base.
+retail-mission-sov5obj2 = Objective 2: Locate and destroy Yuri's Submarine Pen.
+retail-mission-sov5obj3 = Objective 3: Finish off all remaining Yuri land forces.
+retail-mission-sovbeacon = Hint: Neutralize the Psychic Beacon controlling the Soviet Base and they will rally to your side against Yuri.
+retail-mission-stopyuri = Objective: Destroy all Yuri forces
+retail-mission-takeromanov = Objective: Take Romanov to the airport where he can be transported away safely
+retail-mission-tmetimer = Time Machine Recharged in:
+retail-mission-tranhint = Hint: Build Amphibious Transports
+retail-mission-warnarmd = WARNING - The Psychic Dominator is Armed!!!
+retail-mission-warnsnpe = WARNING - Sniper detected!
+retail-mission-warnstct = WARNING - Critical structure. Do not destroy!!!
+retail-mission-wrnambsh = WARNING - Possible Ambush Ahead!
+retail-mission-ygotpowr = Yuri captured a Power Plant!
+retail-mission-yuribase = Destroy Yuri’s remaining buildings.
+retail-mission-yurihovr = Yuri Hover Transports approaching!
+retail-mission-yuripowr = Yuri is trying to capture the Power Plants!
+retail-mission-yuritimer = Yuri Forces Arriving In:
+
+campaign-guidance-scripted-progress = Scripted deployment ({ $seconds }s): commands and construction are temporarily locked. Next: { $task }
+
+campaign-guidance-incomplete = Some mission events are not supported yet; progression may stall. Current instruction: { $task }
+
+campaign-guidance-garrison = Garrison suitable civilian buildings with infantry to strengthen your defenses.
+campaign-guidance-lunar-east = Advance east with your available forces; protect the units already under your command.
+retail-mission-yrlunareast = { campaign-guidance-lunar-east }
+
+campaign-guidance-restore-power = Increase your power supply to bring base systems back online.
+
+ai-desktop-create = Create copy
+ai-desktop-default = Set as default
+advanced-desktop-resources = Import and manage game files and maps
+ai-desktop-edit = Edit / rename
+ai-desktop-delete = Delete preset
+
+retail-mission-yrtimetravel = Power is online. Keep an IFV near the Time Machine for air defense while it activates.
+retail-mission-yrdefendtimemachine = Defend the Time Machine. Keep anti-air units nearby to intercept Soviet airships. Tanya will arrive after the attackers are defeated.
+retail-mission-yrdefendtimemachinearmor = Soviet tanks are attacking. Intercept them before they reach the Time Machine and keep anti-air units nearby.
+
+crate-rate = Crates
+    .label = Crate spawn rate
+    .description = Controls automatic crate spawning. Off still allows purchasing crates. The Crates switch disables both.
+    .off = Off
+    .slow = Slow (0.5×)
+    .normal = Normal (1×)
+    .fast = Fast (2×)
+    .very-fast = Very fast (4×)
+crate-rewards = Crate rewards
+    .description = Allowed rewards for natural and purchased crates. Disabling every type prevents new crates and purchases.
+    .cash = Crates: cash
+    .unit = Crates: vehicles
+    .veteran = Crates: veterancy
+    .firepower = Crates: firepower
+    .armor = Crates: armor
+    .speed = Crates: speed
+    .heal = Crates: full repair
+    .reveal = Crates: reveal map
+    .superweapon = Crates: superweapon charge
+button-command-bar-buy-crate = Buy crate
+    .label = Crate
+    .tooltip = Buy supply crate · $500
+    .tooltipdesc = Places a wooden supply crate on clear ground near your construction yard. Move a unit over it to collect. Failed purchases cost nothing.
+crate-purchase-no-funds = You need $500 to buy a crate.
+crate-purchase-no-base = Deploy a construction yard before buying crates.
+crate-purchase-no-space = No free ground near your construction yard. Clear some space and try again.
+crate-purchase-unavailable = Crate purchases are unavailable with the current match settings.
+
+crate-reward-picker = Crate rewards
+    .label = Crate contents
+    .description = Select allowed rewards. Highlighted tiles are enabled; tap again to disable. Tap outside to close.
+    .all = All rewards
+    .none = None
+    .count = { $count } types enabled
+    .cash = Cash
+    .unit = Vehicles
+    .veteran = Veterancy
+    .firepower = Firepower
+    .armor = Armor
+    .speed = Speed
+    .heal = Full repair
+    .reveal = Reveal map
+    .superweapon = Superweapon charge
+
+crate-purchase-option = Equipment crates
+    .label = Buy equipment crates
+    .description = Add a $500 equipment crate purchase button to the defenses list.
+equipment-crate-purchase = Equipment crate
+    .name = Equipment crate
+    .description = Instantly purchase one crate for $500 near your base. Does not occupy the construction queue.
+
+    .caption = Crate
+
+campaign-reinforcements-arrived = Reinforcements have arrived.
+
+lobby-poster-mods = Mod library
+lobby-poster-base-game = Base game
+lobby-poster-import-mod = Import Mod…
+lobby-poster-manage-import-mod = Manage / import Mods…
+lobby-poster-loading = Loading battlefield…
+
+label-mode-not-open = Not available yet
+button-mode-not-open-ok = OK
+
+match-results-title = Match results
+match-results-live = Your battle statistics
+match-results-won = Victory
+match-results-lost = Defeat
+match-results-playing = In progress
+match-results-formula = Points are accumulated combat points for this match. Only your own statistics are shown until the match ends.
+match-results-details = Units destroyed: { $units } · Buildings destroyed: { $buildings }
+    Units lost: { $lostUnits } · Buildings lost: { $lostBuildings }
+    Enemy value destroyed: { $destroyed } · Own value lost: { $lost }
+    Income: { $earned } · Expenditure: { $spent }
+match-results-tab = Battle record
+
+match-chart-score = Match points
+match-chart-destroyed = Enemy value destroyed
+match-chart-lost = Own value lost
+match-chart-earned = Income
+match-chart-spent = Expenditure
+
+lobby-poster-player-count = { $count } players
+
+label-menu-theme = Interface theme
+label-menu-theme-soviet = Soviet Metal
+label-menu-theme-tactical = Tactical Rounded
+
+label-container-client-version = Version
+
+label-nukehour-directconnect-port = Port
+
+lobby-poster-mod-downloading = Downloading
+lobby-poster-mod-download = Download Mod
+lobby-poster-mod-syncing = Syncing Mod…
+
+label-gamesave-browser-empty = No saved games yet.
+
+label-gamesave-browser-filename = Save name
+label-gamesave-gallery-load = Load saved game
+button-gamesave-gallery-load = Load
+
+label-gamesave-browser-new = New Save
+
+label-gamesave-browser-select = Select a save to view details.
+
+label-gamesave-browser-preview-unavailable = Map preview unavailable
+
+label-gamesave-browser-search = Search saves…
+
+label-gamesave-browser-no-matches = No saves match your search.
+
+# Live transport/admission stages; never a simulated percentage.
+label-connection-step-0-complete = ✓ Connect to server
+label-connection-step-0-active = ● Connect to server
+label-connection-step-0-waiting = ○ Connect to server
+label-connection-step-1-complete = ✓ Check version
+label-connection-step-1-active = ● Check version
+label-connection-step-1-waiting = ○ Check version
+label-connection-step-2-complete = ✓ Join room
+label-connection-step-2-active = ● Join room
+label-connection-step-2-waiting = ○ Join room
+
+lobby-poster-apply-mod = Apply Mod
+
+# Room Mod transfer stages
+room-mod-waiting-download = Waiting for the room to share the Mod…
+room-mod-verifying = Verifying Mod and game resources…
+room-mod-ready = Resources ready. Waiting for other players…
+room-mod-missing = This room requires a Mod. Select Download Mod to get it.
+room-mod-waiting-switch = Waiting for the room to finish switching Mods…
+room-mod-sharing = Preparing Mod for sharing…
+room-mod-syncing = Syncing room…
+room-mod-installing = Verifying and installing Mod…
+
+reconnect-panel-title = Reconnecting
+reconnect-panel-help = Your place in the match is preserved. Play resumes automatically when the connection is restored.
+
+notification-reconnect-synchronization-failed = Unable to restore the match state. Please reconnect to the room.
+
+label-ranked-account-title = Ranked Account
+label-ranked-guide-title = Season Rankings
+label-ranked-guide-intro = Find ranked opponents and track your position on the season leaderboard.
+label-ranked-guide-rules-title = Before You Queue
+label-ranked-guide-rules = Both players must accept. Use compatible game versions and imported resources.
+
+label-ranked-recovery-title = Recovery codes
+
+button-ranked-recover = Recover account
+button-ranked-recover-next = Next
+button-ranked-recover-submit = Reset password
+label-ranked-recover-title = Recover account
+label-ranked-recover-code = Recovery code
+label-ranked-recover-hint = Enter your username and an unused recovery code, then choose a new password.
+label-ranked-error-recovery-code = Enter a valid recovery code (8–64 characters).
+label-ranked-recover-success = Password updated. Sign in with your new password.
+label-ranked-error-recovery-rejected = The username or recovery code is invalid or the code has already been used.
+label-ranked-recover-password-hint = Choose a new password (12–128 characters). The recovery code can only be used once.
+
+label-room-password-title = Room Password
+label-room-password-name = Room:
+
+map-transfer-title = Map download
+map-transfer-unknown = Room map
+map-transfer-source = From host: { $host }
+map-transfer-description = Downloading the map needed for this room.
+map-transfer-failed = Download failed. Retry or return to the room.
+map-transfer-step-0 = Download map
+map-transfer-step-1 = Verify map
+map-transfer-step-2 = Prepare resources
+map-transfer-waiting = Waiting
+map-transfer-error = Failed
+map-transfer-connected = Your room connection stays active during download and verification.
+map-transfer-cancel = Cancel download
+map-transfer-retry = Retry download
+map-transfer-back = Return to room
+
+dialog-quit-title = Exit game
+dialog-quit-prompt = Are you sure you want to exit the game?
+
+lobby-config-title = Player configuration
+lobby-config-country = Country / Faction
+lobby-config-spawn = Spawn
+lobby-config-current = Current setup
+lobby-config-done = Done
+lobby-config-unavailable = Option occupied or locked
+
+lobby-poster-computer = Computer
+
+touch-grid-pan-speed = Pan speed
+touch-grid-joystick-speed = Joystick speed
+touch-grid-size = Joystick size
+touch-grid-production = Build bar
+touch-grid-pan-x = Invert pan X
+touch-grid-pan-y = Invert pan Y
+touch-grid-joystick-x = Invert stick X
+touch-grid-joystick-y = Invert stick Y
+
+touch-grid-mode-Automatic = Auto
+touch-grid-mode-LargeSingleColumn = Large
+touch-grid-mode-DoubleColumn = 2 columns
+touch-grid-mode-CompactThreeColumns = 3 columns
+
+lobby-config-difficulty = AI difficulty
+lobby-poster-ai-count = AI players  { $count }
+
+lobby-poster-send = Send
+
+checkbox-ai-repair-bridges =
+    .label = AI repairs bridges
+    .description = Choose how often AI engineers check for damaged bridges.
+
+checkbox-airborne-radiation =
+    .label = Radiation affects airborne units
+    .description = Aircraft in flight take damage above irradiated ground.
+checkbox-nuclear-ore-damage =
+    .label = Nuclear blasts destroy ore
+    .description = Nuclear blasts remove ore and gems within the blast area.
+
+label-ranked-proposal-countdown = Accept within { $seconds } s.
+label-ranked-proposal-opponent-countdown = { $opponent } · Accept within { $seconds } s.
+label-ranked-leaderboard-no-season = No ranked season is available.
+button-ranked-leaderboard-retry = Retry
+
+button-gamesave-share = Share
+notification-save-share-failed = Could not share this save. Check that it is still available and that your device has free space.
+button-gamesave-manage = Manage
+button-gamesave-done = Done
+
+button-gamesave-previous-page = ‹
+    .tooltip = Previous page
+button-gamesave-next-page = ›
+    .tooltip = Next page
+
+checkbox-debug-panel-mark-enemy-units = Mark Enemy Units
+
+campaign-faction-allies = Allies
+campaign-faction-soviets = Soviets
+campaign-faction-yuri = Yuri
+campaign-faction-empty = No campaign files found for this faction. Import game resources or campaign maps in the launcher.
+
+campaign-yuri-empty = The original game has no Yuri-faction campaign. Import a custom Yuri campaign to play here. Official Yuri’s Revenge missions are under Allies and Soviets.
+campaign-yuri-title = Yuri Campaign
+campaign-other-missions = Other Missions
+
+
+button-tactical-move = Move
+button-tactical-attack = Attack
+button-tactical-close = Close
+label-tactical-offline = Radar unavailable
+
+label-touch-handed-mode = Control layout
+option-handed-right = Right-handed
+option-handed-left = Left-handed
+
+bridge-repair-auto = Automatic
+bridge-repair-disabled = Never repair
+bridge-repair-five = Every 5 minutes
+bridge-repair-ten = Every 10 minutes
+
+loadscreen-map-initialization-notice = Maps are initialized on first import. Later launches reuse the prepared maps.
+
+map-favorites-folder = Favorites
+map-favorite-add = Add favorite
+map-favorite-remove = Remove favorite
+
+map-search-label = Search
+
+label-save-completed = Saved successfully
+
+button-gamesave-return-game = Return to game
+button-gamesave-leave-game = Leave game
+
+button-gamesave-search-apply = Search
+
+label-settings-interface-style = Interface style
+
+button-mouse-settings-compact = Mouse settings
+
+ai-picker-title = Choose difficulty
+ai-picker-slot-open = Leave this slot open for a player to join.
+ai-picker-slot-closed = Close this slot to players and AI.
+ai-picker-map-bot = This AI uses the behavior defined by the map.
+ai-picker-intro-beginner = Slow attack preparation gives you time to learn base building and command. Develop your economy and organize a defense at a relaxed pace.
+ai-picker-intro-easy = A slower attack rhythm leaves room to practice unit combinations. Expand steadily and learn when to defend or counterattack.
+ai-picker-intro-normal = Standard economy and production support a balanced pace. Scout your opponent and combine units to create opportunities.
+ai-picker-intro-hard = Attack forces form more often as the match progresses. Keep scouting and reinforcing to withstand successive assaults.
+ai-picker-intro-brutal = Improved mining and production support frequent attacks. Later waves form faster, demanding expansion and sustained defense.
+ai-picker-intro-expert = Stronger economy and production support faster attack preparation. Unit damage is increased by 20%, making careful reinforcement essential.
+ai-picker-intro-master = Fast production and frequent attack forces maintain pressure. Unit damage is increased by 30%, demanding efficient economy and coordinated forces.
+ai-picker-intro-nightmare = Double mining and production speed are backed by passive income. Unit damage is increased by 50%, with faster attack preparation later in the match.
+ai-picker-intro-custom = Uses your saved economy, production and combat settings. The base difficulty supplies additional bonuses alongside your configuration.
+ai-picker-characteristics = { $style }
+    Base attack interval  { $interval } s
+    Target force  { $wave } units · Expansion  { $expansion }/4
+    Mining income  { $income }% · Production speed  { $speed }%
+    Damage  { $damage }% · Passive income  { $passive }/s
+ai-picker-pressure = Attack intervals drop to 75% after 5 minutes and 50% after 15 minutes. Actual attacks depend on available forces.
+
+button-mapchooser-previous = Previous
+button-mapchooser-next = Next
+
+ai-picker-stat-damage = Damage +{ $value }%
+ai-picker-stat-production = Production time { $value }%
+ai-picker-stat-passive = Income { $value }/sec
+ai-picker-stat-interval = Attack interval { $value }s
+ai-picker-stat-wave = Target wave { $value }
+ai-picker-stat-speed = Production speed { $value }%
+
+lobby-config-close-slot = Close slot
+
+map-preview-detail-loading = Rendering terrain…
+map-preview-detail-unavailable = Detailed terrain unavailable. Check imported game resources.
+
+map-deployment-title = Map deployment
+map-deployment-random = Random
+map-deployment-edit = Tap a point or drag a player
+map-deployment-view = View player positions
+
+map-deployment-position = Spawn { $position }
+
+map-deployment-drop = Release to place at { $position }
+map-deployment-drop-invalid = Drop on an available position
+
+map-deployment-player = Player
+map-deployment-confirm = Confirm
+map-deployment-team = Team { $team }
+
+map-browser-all = All
+map-browser-use = Use this map
+map-browser-result-count = { $count } maps
+map-browser-search-hint = Search map / initials
+map-browser-player-count = { $count }P
+
+map-browser-favorites = Favorites
+
+map-browser-previous-page = Previous page
+map-browser-next-page = Next page
+map-category-land = Land maps
+
+lobby-config-color-0 = Red
+lobby-config-color-1 = Gold
+lobby-config-color-2 = Yellow
+lobby-config-color-3 = Green
+lobby-config-color-4 = Cyan
+lobby-config-color-5 = Blue
+lobby-config-color-6 = Purple
+lobby-config-color-7 = Pink
+lobby-config-color-8 = Light red
+
+match-options-title = Match Options
+match-options-category-0 = General
+match-options-category-1 = Combat Rules
+match-options-category-2 = Resources
+match-options-category-3 = AI Behavior
+match-options-category-4 = Special Rules
+match-options-back = Back to Room
+match-options-reset = Reset Defaults
+match-options-peace = Peace Time
+match-options-off = Off
+match-options-minutes = { $minutes } min
+match-options-custom = Custom
+match-options-peace-custom = Enter a whole number of minutes from 1 to 60
+match-options-peace-countdown = Peace { $time }
+match-options-peace-ended = Peace time has ended. Combat is now enabled.
+
+match-options-label-production-duration = Build time
+
+match-options-label-superweapon-bans = Weapon bans
+
+match-options-label-population-player = Units per player
+
+menu-ingame-title = Game Menu
+
+ingame-nav-lobbbyoptions = Match options
+ingame-nav-settings = Game settings
+ingame-nav-debug = Debug mode
+ingame-nav-objectives = Battle scores
+ingame-nav-map = Mission briefing
+ingame-nav-chat = Chat messages
+
+ingame-menu-more = More
+ingame-menu-cancel = Cancel
+
+ingame-table-player = Player
+ingame-table-kills = Kills
+ingame-table-losses = Losses
+ingame-table-income = Income
+ingame-table-score = Score
+ingame-current-mission = Current mission
+ingame-mission-goals = Objectives
+ingame-chat-send = Send

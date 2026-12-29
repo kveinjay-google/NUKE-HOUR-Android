@@ -1,5 +1,7 @@
 StretchBackground@MAPCHOOSER_PANEL:
-	Background: cc-mp-map-background
+	PosterSurface: false
+	CompactPhoneSurface: false
+	Background: map-browser-background
 	PreserveAspectRatio: False
 	ClickThrough: False
 	Logic: MapChooserLogic
@@ -10,6 +12,37 @@ StretchBackground@MAPCHOOSER_PANEL:
 			Width: PARENT_WIDTH
 			Height: PARENT_HEIGHT
 			Children:
+				Background@MAP_FOOTER_FRAME:
+					Background: map-browser-panel
+					ClickThrough: True
+				Background@SELECTED_MAP_PANEL:
+					Background: map-browser-panel
+					Children:
+						MapPreview@SELECTED_MAP_PREVIEW:
+							IgnoreMouseInput: True
+						Button@PREVIEW_PREVIOUS_MAP:
+							Background: map-browser-control
+							Text: ‹
+							Font: Bold
+						Button@PREVIEW_NEXT_MAP:
+							Background: map-browser-control
+							Text: ›
+							Font: Bold
+						LabelWithTooltip@SELECTED_MAP_TITLE:
+							Font: Bold
+							Align: Center
+							TooltipContainer: TOOLTIP_CONTAINER
+							TooltipTemplate: SIMPLE_TOOLTIP
+						ColorBlock@MAP_DETAILS_DIVIDER:
+							Color: 646464
+						LabelWithTooltip@SELECTED_MAP_DETAILS:
+							Align: Center
+							TooltipContainer: TOOLTIP_CONTAINER
+							TooltipTemplate: SIMPLE_TOOLTIP
+						LabelWithTooltip@SELECTED_MAP_AUTHOR:
+							Align: Center
+							TooltipContainer: TOOLTIP_CONTAINER
+							TooltipTemplate: SIMPLE_TOOLTIP
 				Label@MAPCHOOSER_TITLE:
 					Y: 17
 					Align: Center
@@ -17,27 +50,78 @@ StretchBackground@MAPCHOOSER_PANEL:
 					Height: 20
 					Text: label-mapchooser-panel-title
 					Font: Bold
-				Button@SYSTEM_MAPS_TAB_BUTTON:
+				TextField@MAPFILTER_INPUT:
+					Background: map-browser-control
+					X: 20
+					Y: 17
+					Width: PARENT_WIDTH - 340
+					Height: 30
+					MaxLength: 100
+				Image@MAP_SEARCH_ICON:
+					ImageCollection: tactical-radar-tools
+					ImageName: magnifier
+					StretchToFit: True
+				Label@MAP_SEARCH_HINT:
+					Width: 200
+					Height: 48
+					Text: map-browser-search-hint
+					Font: Regular
+				LobbyPosterButton@FAVORITES_FILTER:
+					Background: lobby-metal-control
+					X: PARENT_WIDTH - 310
+					Y: 17
+					Width: 140
+					Height: 30
+					Text: map-favorites-folder
+					Font: Bold
+				LobbyPosterButton@FAVORITE_TOGGLE:
+					Background: lobby-metal-control
+					X: PARENT_WIDTH - 160
+					Y: 17
+					Width: 140
+					Height: 30
+					Text: map-favorite-add
+					Font: Bold
+				LobbyPosterButton@ALL_MAPS_TAB_BUTTON:
+					Background: lobby-metal-control
+					Width: 120
+					Height: 48
+					Text: map-browser-all
+					Font: Bold
+				Label@MAP_PAGE_NUMBER:
+					Font: Regular
+					Align: Center
+				Label@MAP_RESULT_COUNT:
+					Width: 200
+					Height: 48
+					Font: Regular
+				LobbyPosterButton@SYSTEM_MAPS_TAB_BUTTON:
+					Background: lobby-metal-control
 					X: 20
 					Y: 48
 					Height: 31
 					Width: 140
 					Text: button-mapchooser-panel-system-maps-tab
 					Font: Bold
-				Button@REMOTE_MAPS_TAB_BUTTON:
+				LobbyPosterButton@REMOTE_MAPS_TAB_BUTTON:
+					Background: lobby-metal-control
 					X: 20
 					Y: 48
 					Height: 31
 					Width: 140
 					Text: button-mapchooser-panel-remote-maps-tab
 					Font: Bold
-				Button@USER_MAPS_TAB_BUTTON:
+				LobbyPosterButton@USER_MAPS_TAB_BUTTON:
+					Background: lobby-metal-control
 					X: 160
 					Y: 48
 					Height: 31
 					Width: 140
 					Text: button-mapchooser-panel-third-party-maps-tab
 					Font: Bold
+				Background@MAP_GRID_FRAME:
+					Background: map-browser-panel
+					ClickThrough: True
 				Container@MAP_TAB_PANES:
 					Width: PARENT_WIDTH - 40
 					Height: 438
@@ -66,6 +150,7 @@ StretchBackground@MAPCHOOSER_PANEL:
 									Width: PARENT_WIDTH
 									Height: PARENT_HEIGHT
 				ScrollItem@MAP_TEMPLATE:
+					Background: map-browser-card
 					Width: 208
 					Height: 242
 					X: 0
@@ -79,6 +164,21 @@ StretchBackground@MAPCHOOSER_PANEL:
 							Height: 186
 							IgnoreMouseOver: true
 							IgnoreMouseInput: true
+						Button@CARD_FAVORITE:
+							Background:
+							Width: 32
+							Height: 32
+							Font: Bold
+							Text: ☆
+						LabelWithTooltip@TITLE:
+							Width: PARENT_WIDTH - 16
+							Height: 24
+							X: 8
+							Y: PARENT_HEIGHT - 56
+							Align: Center
+							Font: Bold
+							TooltipContainer: TOOLTIP_CONTAINER
+							TooltipTemplate: SIMPLE_TOOLTIP
 						LabelWithTooltip@DETAILS:
 							Width: PARENT_WIDTH - 16
 							Height: 24
@@ -88,6 +188,14 @@ StretchBackground@MAPCHOOSER_PANEL:
 							Font: Bold
 							TooltipContainer: TOOLTIP_CONTAINER
 							TooltipTemplate: SIMPLE_TOOLTIP
+				Background@BROWSER_TOOLS_PANEL:
+					Background: map-browser-panel
+				Button@BROWSER_TOOLS:
+					Background: lobby-metal-control
+					Width: 48
+					Height: 48
+					Text: ⋯
+					Font: Bold
 				Container@FILTER_ORDER_CONTROLS:
 					X: 20
 					Y: PARENT_HEIGHT - 80
@@ -126,22 +234,24 @@ StretchBackground@MAPCHOOSER_PANEL:
 							X: PARENT_WIDTH - WIDTH
 							Width: 200
 							Height: 25
-				Button@RANDOMMAP_BUTTON:
-					Background: cc-mp-control
+				LobbyPosterButton@RANDOMMAP_BUTTON:
+					Background: lobby-metal-control
 					X: 20
 					Y: PARENT_HEIGHT - 45
 					Width: 120
 					Height: 25
 					Text: button-mapchooser-panel-randommap
 					Font: Bold
-				Button@DELETE_MAP_BUTTON:
+				LobbyPosterButton@DELETE_MAP_BUTTON:
+					Background: lobby-metal-control
 					X: 160
 					Y: PARENT_HEIGHT - 45
 					Width: 120
 					Height: 25
 					Text: button-mapchooser-panel-delete-map
 					Font: Bold
-				Button@DELETE_ALL_MAPS_BUTTON:
+				LobbyPosterButton@DELETE_ALL_MAPS_BUTTON:
+					Background: lobby-metal-control
 					X: 300
 					Y: PARENT_HEIGHT - 45
 					Width: 120
@@ -155,17 +265,17 @@ StretchBackground@MAPCHOOSER_PANEL:
 					Height: 25
 					Align: Center
 					Font: Bold
-				Button@BUTTON_OK:
-					Background: cc-mp-control
+				LobbyPosterButton@BUTTON_OK:
+					Background: lobby-metal-control
 					X: PARENT_WIDTH - 270
 					Y: PARENT_HEIGHT - 45
 					Width: 120
 					Height: 25
-					Text: button-mapchooser-panel-ok
+					Text: map-browser-use
 					Font: Bold
 					Key: return
-				Button@BUTTON_CANCEL:
-					Background: cc-mp-control
+				LobbyPosterButton@BUTTON_CANCEL:
+					Background: lobby-metal-control
 					X: PARENT_WIDTH - 140
 					Y: PARENT_HEIGHT - 45
 					Width: 120
@@ -173,22 +283,22 @@ StretchBackground@MAPCHOOSER_PANEL:
 					Text: button-back
 					Font: Bold
 					Key: escape
-				Background@SELECTED_MAP_PANEL:
-					Background: cc-mp-surface
-					Children:
-						MapPreview@SELECTED_MAP_PREVIEW:
-							IgnoreMouseInput: True
-						LabelWithTooltip@SELECTED_MAP_TITLE:
-							Font: Bold
-							Align: Center
-							TooltipContainer: TOOLTIP_CONTAINER
-							TooltipTemplate: SIMPLE_TOOLTIP
-						LabelWithTooltip@SELECTED_MAP_DETAILS:
-							Align: Center
-							TooltipContainer: TOOLTIP_CONTAINER
-							TooltipTemplate: SIMPLE_TOOLTIP
-						LabelWithTooltip@SELECTED_MAP_AUTHOR:
-							Align: Center
-							TooltipContainer: TOOLTIP_CONTAINER
-							TooltipTemplate: SIMPLE_TOOLTIP
+				Button@PREVIOUS_MAP_BUTTON:
+					Background:
+					VisualHeight: 0
+					Height: 48
+					Width: 48
+					Text: ↑
+					TooltipText: button-mapchooser-previous
+					TooltipContainer: TOOLTIP_CONTAINER
+					Font: Title
+				Button@NEXT_MAP_BUTTON:
+					Background:
+					VisualHeight: 0
+					Height: 48
+					Width: 48
+					Text: ↓
+					TooltipText: button-mapchooser-next
+					TooltipContainer: TOOLTIP_CONTAINER
+					Font: Title
 				TooltipContainer@TOOLTIP_CONTAINER:

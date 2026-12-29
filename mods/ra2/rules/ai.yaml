@@ -7,7 +7,7 @@ Player:
 		Condition: enable-test-ai
 		Bots: test
 	SupportPowerBotModule@test:
-		RequiresCondition: enable-test-ai
+		RequiresCondition: enable-test-ai && ai-superweapons
 		Decisions:
 			airborne:
 				OrderName: AmericanParatroopers
@@ -38,6 +38,57 @@ Player:
 					TargetMetric: Value
 					CheckRadius: 5c0
 				Consideration@2:
+					Against: Ally
+					Types: Air, Ground, Water
+					Attractiveness: -10
+					TargetMetric: Value
+					CheckRadius: 7c0
+			weather:
+				OrderName: WeatherControlDevice
+				MinimumAttractiveness: 1000
+				MinimumScanTimeInterval: 100
+				MaximumScanTimeInterval: 105
+				Consideration@enemy:
+					Against: Enemy
+					Types: Structure, Vehicle
+					Attractiveness: 1
+					TargetMetric: Value
+					CheckRadius: 5c0
+				Consideration@ally:
+					Against: Ally
+					Types: Air, Ground, Water
+					Attractiveness: -10
+					TargetMetric: Value
+					CheckRadius: 7c0
+			mutator:
+				OrderName: GeneticMutator
+				MinimumAttractiveness: 500
+				MinimumScanTimeInterval: 100
+				MaximumScanTimeInterval: 105
+				Consideration@enemy:
+					Against: Enemy
+					Types: Infantry
+					Attractiveness: 1
+					TargetMetric: Value
+					CheckRadius: 5c0
+				Consideration@ally:
+					Against: Ally
+					Types: Air, Ground, Water
+					Attractiveness: -10
+					TargetMetric: Value
+					CheckRadius: 7c0
+			dominator:
+				OrderName: PsychicDominator
+				MinimumAttractiveness: 500
+				MinimumScanTimeInterval: 100
+				MaximumScanTimeInterval: 105
+				Consideration@enemy:
+					Against: Enemy
+					Types: Infantry, Vehicle
+					Attractiveness: 1
+					TargetMetric: Value
+					CheckRadius: 5c0
+				Consideration@ally:
 					Against: Ally
 					Types: Air, Ground, Water
 					Attractiveness: -10
@@ -139,6 +190,7 @@ Player:
 		RushInterval: 240
 		AttackForceInterval: 30
 		MinimumAttackForceDelay: 1
+		PriorityAttackActorTypes: caoild
 		ExcludeFromSquadsTypes: cmin, harv, amcv, smcv, pcv, smin, slav, dog, engineer
 		ConstructionYardTypes: gacnst, nacnst, yacnst
 		NavalUnitsTypes: dest, aegis, dlph, carrier, sub, hyd, sqd, dred, yhvr, bsub
@@ -204,7 +256,7 @@ Player:
 			harv: 14
 			smin: 14
 	McvManagerBotModule@test:
-		RequiresCondition: enable-test-ai
+		RequiresCondition: enable-test-ai && ai-expand-base
 		MinimumConstructionYardCount: 2
 		McvTypes: amcv, smcv, pcv
 		ConstructionYardTypes: gacnst, nacnst, yacnst
@@ -214,10 +266,12 @@ Player:
 		HarvesterTypes: cmin, harv, smin, slav
 		RefineryTypes: garefn, narefn, yarefn
 	BuildingRepairBotModule:
-		RequiresCondition: enable-test-ai
+		RequiresCondition: enable-test-ai && ai-repair-buildings
 	CaptureManagerBotModule:
-		RequiresCondition: enable-test-ai
+		RequiresCondition: enable-test-ai && ai-capture-tech
 		CapturingActorTypes: engineer
+		PriorityCaptureActorTypes: caoild
+		PriorityCaptureUnit: engineer
 		CapturableActorTypes: caoild, caairp, cahosp, cathosp, caoutp, camach, caslab, capowr
 		CapturableRelationships: Neutral
 		CheckCaptureTargetsForVisibility: false

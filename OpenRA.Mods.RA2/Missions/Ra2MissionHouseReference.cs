@@ -16,7 +16,19 @@ namespace OpenRA.Mods.RA2.Missions
 {
 	public static class Ra2MissionHouseReference
 	{
-		public static string Resolve(IniFile mission, string reference)
+		static readonly string[] OriginalCountries =
+		{
+			"Americans", "Alliance", "French", "Germans", "British", "Africans", "Arabs",
+			"Confederation", "Russians", "GDI", "Nod", "Neutral", "Special"
+		};
+
+		static readonly string[] ExpansionCountries =
+		{
+			"Americans", "Alliance", "French", "Germans", "British", "Africans", "Arabs",
+			"Confederation", "Russians", "YuriCountry", "GDI", "Nod", "Neutral", "Special"
+		};
+
+		public static string Resolve(IniFile mission, string reference, bool retailExpansion = false)
 		{
 			if (mission == null || string.IsNullOrWhiteSpace(reference) ||
 				reference.Equals("<none>", StringComparison.OrdinalIgnoreCase))
@@ -25,11 +37,16 @@ namespace OpenRA.Mods.RA2.Missions
 			var houses = mission.GetSection("Houses", true);
 			if (int.TryParse(reference, out var index))
 			{
-				if (index < 13)
-					return houses.FirstOrDefault(entry =>
-						int.TryParse(entry.Key, out var houseIndex) && houseIndex == index).Value;
+				// Numeric trigger references address country types, not the map's house list.
+				// YR inserts YuriCountry before GDI/Nod/Neutral/Special; its custom countries
+				// therefore begin at 14, even on maps containing only custom houses.
+				var builtinCountries = retailExpansion ? ExpansionCountries : OriginalCountries;
+				if (index < 0)
+					return null;
+				if (index < builtinCountries.Length)
+					return ResolveCountryHouse(mission, houses.Select(entry => entry.Value), builtinCountries[index]);
 
-				var countryIndex = index - 13;
+				var countryIndex = index - builtinCountries.Length;
 				var country = mission.GetSection("Countries", true).FirstOrDefault(entry =>
 					int.TryParse(entry.Key, out var candidate) && candidate == countryIndex).Value;
 				return ResolveCountryHouse(mission, houses.Select(entry => entry.Value), country);
@@ -49,7 +66,7 @@ namespace OpenRA.Mods.RA2.Missions
 			if (string.IsNullOrWhiteSpace(country))
 				return null;
 
-			return houses.FirstOrDefault(house => mission.GetSection(house, true).GetValue("Country", "")
+			return houses.FirstOrDefault(house => mission.GetSection(house, true).GetValue("Country", house)
 				.Equals(country, StringComparison.OrdinalIgnoreCase));
 		}
 	}

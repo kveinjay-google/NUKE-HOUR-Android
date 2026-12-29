@@ -21,6 +21,7 @@ namespace OpenRA.Mods.Common.Widgets
 		public new string Background = "scrollitem";
 		public readonly bool EnableChildMouseOver = false;
 		public string ItemKey;
+		public int CornerRadius;
 
 		CachedTransform<(bool, bool, bool, bool, bool), Sprite[]> getPanelCache;
 
@@ -40,6 +41,7 @@ namespace OpenRA.Mods.Common.Widgets
 			VisualHeight = 0;
 			Key = other.Key;
 			Background = other.Background;
+			CornerRadius = other.CornerRadius;
 			EnableChildMouseOver = other.EnableChildMouseOver;
 			getPanelCache = WidgetUtils.GetCachedStatefulPanelImages(Background);
 		}
@@ -61,7 +63,9 @@ namespace OpenRA.Mods.Common.Widgets
 			getPanelCache = WidgetUtils.GetCachedStatefulPanelImages(background);
 		}
 
-		public override void Draw()
+		public override void Draw() => RoundedWidgetClip.Draw(RenderBounds, CornerRadius, DrawBackground);
+
+		void DrawBackground()
 		{
 			if (string.IsNullOrEmpty(Background))
 				return;
@@ -70,6 +74,21 @@ namespace OpenRA.Mods.Common.Widgets
 			var hover = Ui.MouseOverWidget == this;
 			if (!IgnoreChildMouseOver && !hover)
 				hover = Children.Contains(Ui.MouseOverWidget);
+
+			var state = WidgetUtils.GetStatefulImageName(Background + (IsSelected() || IsHighlighted() ? "-highlighted" : ""), IsDisabled(), Depressed, hover, false);
+			if (AndroidSettingsAppearance.TryDraw(state, RenderBounds))
+				return;
+
+			if (WidgetUtils.UsesStretchedMetalPanel(Background))
+			{
+				var suffix = IsDisabled() ? "-disabled" : Depressed ? "-pressed" :
+					IsSelected() || IsHighlighted() ? "-highlighted" : hover ? "-hover" : "";
+				var collection = Background + suffix;
+				if (ChromeProvider.TryGetPanelImages(collection) == null)
+					collection = Background;
+				LobbyPosterArt.DrawPanel(collection, RenderBounds);
+				return;
+			}
 
 			WidgetUtils.DrawPanel(RenderBounds, getPanelCache.Update((IsDisabled(), Depressed, hover, false, IsSelected() || IsHighlighted())));
 		}

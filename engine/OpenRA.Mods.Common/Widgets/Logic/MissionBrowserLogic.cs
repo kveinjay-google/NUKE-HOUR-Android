@@ -113,25 +113,148 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		PanelType panel = PanelType.MissionInfo;
 		readonly Widget campaignRoot;
 		IosScreenSnapshot campaignSnapshot;
+		string campaignFaction = "allies";
+		bool campaignDetail;
+		bool campaignIntelExpanded;
+		readonly Dictionary<string, string> missionFactions = new Dictionary<string, string>();
+		readonly List<MapPreview> factionMissions = new List<MapPreview>();
+
+		public static string CampaignFactionForGroup(string group)
+			=> group.Contains("allied", StringComparison.OrdinalIgnoreCase) ? "allies" :
+				group.Contains("soviet", StringComparison.OrdinalIgnoreCase) ? "soviets" :
+				group.Contains("yuri", StringComparison.OrdinalIgnoreCase) ? "yuri" : "";
+
+		public static string ResolveCampaignFaction(string missionId, string group, IEnumerable<string> playableFactions)
+		{
+			// Imported retail campaigns enter through the loose-mission group.
+			// Expansion title is not the player's faction: YR has Allied/Soviet missions.
+			var id = (missionId ?? "").ToLowerInvariant();
+			if (id.StartsWith("allied-", StringComparison.Ordinal) || id.StartsWith("yr-allied-", StringComparison.Ordinal)) return "allies";
+			if (id.StartsWith("soviet-", StringComparison.Ordinal) || id.StartsWith("yr-soviet-", StringComparison.Ordinal)) return "soviets";
+			if (id.StartsWith("yuri-", StringComparison.Ordinal)) return "yuri";
+			var explicitGroup = CampaignFactionForGroup(group ?? "");
+			if (explicitGroup.Length > 0) return explicitGroup;
+			var factions = (playableFactions ?? Array.Empty<string>()).Select(f => (f ?? "").ToLowerInvariant() switch
+			{
+				"allies" or "allied" or "america" or "england" or "france" or "germany" or "korea" => "allies",
+				"soviets" or "soviet" or "russia" or "iraq" or "cuba" or "libya" => "soviets",
+				"yuri" => "yuri",
+				_ => "",
+			}).Where(f => f.Length > 0).Distinct().ToArray();
+			return factions.Length == 1 ? factions[0] : "";
+		}
+
+		static string MissionFaction(MapPreview map, string group)
+			=> ResolveCampaignFaction(ProgressData(map)?.MissionId, group,
+				map.Players?.Players.Values.Where(p => p.Playable).Select(p => p.Faction));
+
+		bool InCampaignFaction(MapPreview map)
+			=> missionFactions.TryGetValue(map.Uid, out var faction) && faction == campaignFaction;
+
+		void SwitchCampaignFaction(string faction)
+		{
+			Ui.PlayMenuSound("MenuOpen");
+			campaignDetail = true;
+			campaignIntelExpanded = false;
+			campaignFaction = faction;
+			LayoutCampaign();
+			var maps = factionMissions.Where(InCampaignFaction).ToArray();
+			if (maps.Length > 0)
+				SelectMap(maps.FirstOrDefault(CanStartMission) ?? maps[0]);
+			else
+			{
+				selectedMap = null;
+				campaignIntel = "";
+				RenderCampaignIntel();
+			}
+			missionList.Layout.AdjustChildren();
+			missionList.ScrollToTop();
+		}
+
 		string campaignIntel = "";
 
 		void LayoutCampaign()
 		{
-			campaignSnapshot = IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution);
-			new CampaignBrowserLayout(campaignSnapshot).Apply(campaignRoot, campaignSnapshot, Platform.UsesMobileLayout);
+			campaignSnapshot = SovietOnlineLayout.Screen(Game.Renderer.Resolution);
+			new CampaignBrowserLayout(campaignSnapshot, campaignIntelExpanded, SovietOnlineLayout.Enabled, Platform.UsesMobileLayout,
+				hasOtherMissions: missionFactions.Values.Any(f => f.Length == 0))
+				.Apply(campaignRoot, campaignSnapshot, Platform.UsesMobileLayout);
+			if (SovietOnlineLayout.Enabled)
+				LayoutEmptyCampaign();
+		}
+
+		void LayoutEmptyCampaign()
+		{
+			var label = campaignRoot.Get<LabelWidget>("CAMPAIGN_EMPTY_TEXT");
+			var art = campaignRoot.Get("CAMPAIGN_EMPTY_ART");
+			var font = Game.Renderer.Fonts["SettingsRegular"];
+			var raw = FluentProvider.GetMessage(campaignFaction == "yuri" ? "campaign-yuri-empty" : "campaign-faction-empty");
+			var width = Math.Max(1, label.Bounds.Width);
+			// The standard word wrapper only splits at spaces. Preserve sentences in the
+			// empty state and measure the actual localized text before sizing the artwork.
+			var text = WrapEmptyCampaign(raw, width, value => font.Measure(value).X,
+				value => WidgetUtils.WrapText(value, width, font));
+			label.Font = "SettingsRegular";
+			label.WordWrap = false;
+			label.AlignIndividualLines = true;
+			label.GetText = () => text;
+			var shrink = Math.Min(art.Bounds.Height - 1, Math.Max(0, font.Measure(text).Y - label.Bounds.Height));
+			art.Bounds.X += shrink / 2;
+			art.Bounds.Width -= shrink;
+			art.Bounds.Height -= shrink;
+			label.Bounds.Y -= shrink;
+			label.Bounds.Height += shrink;
+		}
+
+		public static string WrapEmptyCampaign(string text, int width, Func<string, int> measure, Func<string, string> wrapWords)
+		{
+			if (measure(text) <= width)
+				return text;
+
+			var sentences = text.Replace("。", "。\n").Replace("；", "；\n").Replace(". ", ".\n").TrimEnd();
+			return sentences.Any(c => c >= '\u2e80' && c <= '\u9fff')
+				? WrapCampaignText(sentences, width, measure)
+				: wrapWords(sentences);
 		}
 
 		public override void Tick()
 		{
 			if (campaignRoot == null)
 				return;
-			var next = IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution);
+			var next = SovietOnlineLayout.Screen(Game.Renderer.Resolution);
 			if (next.EffectiveSize != campaignSnapshot.EffectiveSize || next.SafeBounds != campaignSnapshot.SafeBounds ||
 				next.NativePointSize != campaignSnapshot.NativePointSize)
 			{
 				LayoutCampaign();
 				RenderCampaignIntel();
 			}
+		}
+
+		public static string IndentCampaignParagraphs(string text)
+			=> string.Join("\n", text.Split('\n').Select(line => string.IsNullOrWhiteSpace(line) ? "" : "\u3000\u3000" + line.TrimStart()));
+
+		public static string WrapCampaignText(string paragraph, int width, Func<string, int> measure)
+		{
+			const string closing = "，。；：、！？）》】」』”’…";
+			var lines = new List<string>();
+			foreach (var source in paragraph.Split('\n'))
+			{
+				var offsets = System.Globalization.StringInfo.ParseCombiningCharacters(source);
+				if (offsets.Length == 0)
+					lines.Add("");
+				for (var first = 0; first < offsets.Length;)
+				{
+					var end = first + 1;
+					while (end < offsets.Length && measure(source[offsets[first]..(end + 1 < offsets.Length ? offsets[end + 1] : source.Length)]) <= width)
+						end++;
+					while (end > first + 1 && end < offsets.Length && closing.Contains(source[offsets[end]]))
+						end--;
+					lines.Add(source[offsets[first]..(end == offsets.Length ? source.Length : offsets[end])]);
+					first = end;
+				}
+			}
+
+			return string.Join("\n", lines);
 		}
 
 		void RenderCampaignIntel()
@@ -143,32 +266,54 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			description.IsVisible = () => false;
 			description.Bounds.Height = 0;
 			descriptionPanel.CollapseHiddenChildren = true;
-			var gap = campaignSnapshot.LogicalPoints(campaignSnapshot.IsCompactPhone ? 8 : 16);
+			var gap = campaignSnapshot.LogicalPoints(campaignSnapshot.IsCompactPhone ? 16 : 24);
 			var width = Math.Max(1, descriptionPanel.Bounds.Width - descriptionPanel.ScrollbarWidth - 2 * gap);
 			foreach (var section in campaignIntel.Split(new[] { "\n\n" }, StringSplitOptions.RemoveEmptyEntries))
 			{
 				var lines = section.Split(new[] { '\n' }, 2);
 				for (var i = 0; i < lines.Length; i++)
 				{
-					var font = Platform.UsesMobileLayout ? (i == 0 ? "IosBold" : "IosRegular") : (i == 0 ? "SettingsBold" : "SettingsRegular");
+					var font = Platform.UsesMobileLayout && !SovietOnlineLayout.Enabled
+						? (i == 0 ? "IosBold" : "IosRegular") : (i == 0 ? "SettingsBold" : "SettingsRegular");
 					var rendererFont = Game.Renderer.Fonts[font];
-					var text = IosSupportPowerTooltipPolicy.FitText(lines[i], width, int.MaxValue,
-						value => new OpenRA.Primitives.Size(rendererFont.Measure(value).X, rendererFont.Measure(value).Y));
+					// Preserve word boundaries in Latin briefing text, while allowing CJK text
+					// (which has no spaces between words) to wrap by text element.
+					var paragraph = i == 0 ? lines[i] : IndentCampaignParagraphs(lines[i]);
+					var text = lines[i].Any(c => c >= '\u2e80' && c <= '\u9fff')
+						? SovietOnlineLayout.Enabled ? WrapCampaignText(paragraph, width, value => rendererFont.Measure(value).X)
+							: IosSupportPowerTooltipPolicy.FitText(paragraph, width, int.MaxValue,
+								value => new OpenRA.Primitives.Size(rendererFont.Measure(value).X, rendererFont.Measure(value).Y))
+						: WidgetUtils.WrapText(paragraph, width, rendererFont);
 					var visualLines = text.Split('\n');
 					for (var lineIndex = 0; lineIndex < visualLines.Length; lineIndex++)
 					{
 						var visualLine = visualLines[lineIndex];
 						var height = Math.Max(1, rendererFont.Measure(visualLine).Y);
-						var padding = i == lines.Length - 1 && lineIndex == visualLines.Length - 1 ? 2 * gap : gap / 2;
+						var padding = i == lines.Length - 1 && lineIndex == visualLines.Length - 1 ? gap : Math.Max(1, gap / 4);
 						descriptionPanel.AddChild(new LabelWidget(modData)
 						{
-							Id = "CAMPAIGN_INTEL_TEXT", Font = font, Align = TextAlign.Center, GetText = () => visualLine,
+							Id = "CAMPAIGN_INTEL_TEXT", Font = font, Align = TextAlign.Left, GetText = () => visualLine,
 							VAlign = TextVAlign.Top, Bounds = new WidgetBounds(gap, 0, width, height + padding)
 						});
 					}
 				}
 			}
 			descriptionPanel.Layout.AdjustChildren();
+			if (SovietOnlineLayout.Enabled)
+			{
+				// Clip the initial viewport at a line boundary, keeping all lines scrollable.
+				var height = Math.Max(1, missionDetail.Bounds.Height - descriptionPanel.Bounds.Y);
+				foreach (var line in descriptionPanel.Children)
+					if (line.Id == "CAMPAIGN_INTEL_TEXT" && line.Bounds.Top > 0 && line.Bounds.Bottom > height)
+					{
+						height = Math.Min(height, line.Bounds.Top);
+						break;
+					}
+
+				descriptionPanel.Bounds.Height = height;
+				descriptionPanel.ScrollToTop();
+			}
+
 			var themeLabel = campaignRoot.Get<LabelWidget>("CAMPAIGN_SELECTED_THEME");
 			var themeFont = Game.Renderer.Fonts[themeLabel.Font];
 			var theme = ResolveMissionText(ProgressData(selectedMap)?.Theme);
@@ -252,6 +397,39 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 			var allPreviews = new List<MapPreview>();
 			missionList.RemoveChildren();
+			if (campaignRoot != null)
+			{
+				missionList.CollapseHiddenChildren = true;
+				widget.Get("CAMPAIGN_FACTIONS").IsVisible = () => !campaignDetail;
+				missionList.IsVisible = () => campaignDetail && !campaignIntelExpanded && selectedMap != null;
+				widget.Get("CAMPAIGN_LIST_FRAME").IsVisible = () => campaignDetail && !campaignIntelExpanded && selectedMap != null;
+				widget.Get("MISSION_INFO").IsVisible = () => campaignDetail && selectedMap != null;
+				widget.Get("CAMPAIGN_SUMMARY").IsVisible = () => campaignDetail && !campaignIntelExpanded && selectedMap != null;
+				widget.Get("STARTGAME_BUTTON").IsVisible = () => campaignDetail && !campaignIntelExpanded && selectedMap != null;
+				Action expandIntel = () =>
+				{
+					if (campaignIntelExpanded) return;
+					campaignIntelExpanded = true;
+					LayoutCampaign();
+					RenderCampaignIntel();
+				};
+				widget.Get<CampaignIntelWidget>("MISSION_DESCRIPTION_PANEL").OnContentClick = expandIntel;
+				widget.Get<ButtonWidget>("CAMPAIGN_INTEL_HEADING").OnClick = expandIntel;
+
+				widget.Get("CAMPAIGN_EMPTY").IsVisible = () => campaignDetail && !factionMissions.Any(InCampaignFaction);
+				if (!SovietOnlineLayout.Enabled)
+					widget.Get<LabelWidget>("CAMPAIGN_EMPTY_TEXT").GetText = () => FluentProvider.GetMessage(
+						campaignFaction == "yuri" ? "campaign-yuri-empty" : "campaign-faction-empty");
+				var otherMissions = widget.Get<ButtonWidget>("CAMPAIGN_OTHER");
+				otherMissions.IsVisible = () => !campaignDetail && missionFactions.Values.Any(f => f.Length == 0);
+				otherMissions.OnClick = () => SwitchCampaignFaction("");
+				foreach (var faction in new[] { "allies", "soviets", "yuri" })
+				{
+					var button = widget.Get<ButtonWidget>("FACTION_" + faction.ToUpperInvariant());
+					button.IsHighlighted = () => campaignFaction == faction;
+					button.OnClick = () => SwitchCampaignFaction(faction);
+				}
+			}
 
 			// Add a group for each campaign
 			if (modData.Manifest.Missions.Length > 0)
@@ -303,9 +481,23 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 			if (loosePreviews.Count != 0)
 			{
-				CreateMissionGroup("Missions", loosePreviews, onExit);
+				foreach (var group in loosePreviews.GroupBy(p =>
+				{
+					var faction = MissionFaction(p, "");
+					var expansion = (ProgressData(p)?.MissionId ?? "").StartsWith("yr-", StringComparison.Ordinal);
+					return faction switch
+					{
+						"allies" => expansion ? "campaign-yr-allied-title" : "campaign-allied-title",
+						"soviets" => expansion ? "campaign-yr-soviet-title" : "campaign-soviet-title",
+						"yuri" => "campaign-yuri-title",
+						_ => "campaign-other-missions",
+					};
+				})) CreateMissionGroup(group.Key, group, onExit);
 				allPreviews.AddRange(loosePreviews);
 			}
+
+			if (campaignRoot != null && SovietOnlineLayout.Enabled)
+				LayoutCampaign();
 
 			if (allPreviews.Count > 0)
 			{
@@ -334,6 +526,19 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			widget.Get<ButtonWidget>("BACK_BUTTON").OnClick = () =>
 			{
 				StopVideo(videoPlayer);
+				if (campaignRoot != null && campaignIntelExpanded)
+				{
+					campaignIntelExpanded = false;
+					LayoutCampaign();
+					RenderCampaignIntel();
+					return;
+				}
+				if (campaignRoot != null && campaignDetail)
+				{
+					Ui.PlayMenuSound("MenuClose");
+					campaignDetail = false;
+					return;
+				}
 				Ui.CloseWindow();
 				onExit();
 			};
@@ -374,15 +579,21 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 		void CreateMissionGroup(string title, IEnumerable<MapPreview> previews, Action onExit)
 		{
+			var missions = previews.ToArray();
 			var header = ScrollItemWidget.Setup(headerTemplate, () => false, () => { });
+			if (campaignRoot != null)
+				header.IsVisible = () => missions.Any(InCampaignFaction);
 			var groupTitle = FluentProvider.TryGetMessage(title, out var translatedTitle) ? translatedTitle : title;
 			header.Get<LabelWidget>("LABEL").GetText = () => groupTitle;
 			missionList.AddChild(header);
 
 			var missionNumber = 0;
-			foreach (var preview in previews)
+			foreach (var preview in missions)
 			{
+				var faction = MissionFaction(preview, title);
 				missionNumbers[preview.Uid] = ++missionNumber;
+				missionFactions[preview.Uid] = faction;
+				factionMissions.Add(preview);
 				var item = ScrollItemWidget.Setup(template,
 					() => selectedMap != null && selectedMap.Uid == preview.Uid,
 					() => SelectMap(preview),
@@ -392,6 +603,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 						if (CanStartMission(preview))
 							StartMissionClicked(onExit);
 					});
+				if (campaignRoot != null)
+					item.IsVisible = () => InCampaignFaction(preview);
 				// Unlock state gates launching, never browsing intelligence.
 				item.IsDisabled = () => false;
 				item.Cursor = "default";
@@ -406,9 +619,11 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				}
 				else
 					WidgetUtils.TruncateLabelToTooltip(label, MissionTitle(preview));
-				item.Get<LabelWidget>("STATUS").GetText = () => MissionStatus(preview);
+				item.Get<LabelWidget>("STATUS").GetText = () => campaignRoot != null && !CanStartMission(preview) ? "" : MissionStatus(preview);
+				var missionLock = item.GetOrNull("MISSION_LOCK");
+				if (missionLock != null) missionLock.IsVisible = () => !CanStartMission(preview);
 				if (campaignRoot != null)
-					new CampaignBrowserLayout(campaignSnapshot).ApplyMissionRow(item);
+					new CampaignBrowserLayout(campaignSnapshot, soviet: SovietOnlineLayout.Enabled, touch: Platform.UsesMobileLayout).ApplyMissionRow(item);
 
 				missionList.AddChild(item);
 			}
@@ -451,6 +666,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				return;
 
 			selectedMap = preview;
+			if (campaignRoot != null && missionFactions.TryGetValue(preview.Uid, out var faction) && faction.Length > 0)
+				campaignFaction = faction;
 
 			var briefingVideo = "";
 			var briefingVideoVisible = false;
@@ -488,10 +705,10 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				}
 			}).Start();
 
-			startBriefingVideoButton.IsVisible = () => briefingVideoVisible && playingVideo != PlayingVideo.Briefing;
+			startBriefingVideoButton.IsVisible = () => (campaignRoot == null || campaignDetail) && briefingVideoVisible && playingVideo != PlayingVideo.Briefing;
 			startBriefingVideoButton.OnClick = () => PlayVideo(videoPlayer, briefingVideo, PlayingVideo.Briefing);
 
-			startInfoVideoButton.IsVisible = () => infoVideoVisible && playingVideo != PlayingVideo.Info;
+			startInfoVideoButton.IsVisible = () => (campaignRoot == null || campaignDetail) && infoVideoVisible && playingVideo != PlayingVideo.Info;
 			startInfoVideoButton.OnClick = () => PlayVideo(videoPlayer, infoVideo, PlayingVideo.Info);
 
 			descriptionPanel.ScrollToTop();

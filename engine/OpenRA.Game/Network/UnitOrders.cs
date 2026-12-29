@@ -49,8 +49,47 @@ namespace OpenRA.Network
 
 		internal static void ProcessOrder(OrderManager orderManager, World world, int clientId, Order order)
 		{
+			// Reject forged debug orders before any immediate or actor resolver runs.
+			if (!MultiplayerCheatPolicy.AllowsCheats(orderManager.LobbyInfo) && MultiplayerCheatPolicy.IsCheatOrder(order.OrderString))
+				return;
+
 			switch (order.OrderString)
 			{
+				case "ReconnectionControl":
+					if (world != null && orderManager.LobbyInfo.GlobalSettings.ReconnectionEnabled && TemporaryPlayerControl.TryParse(clientId, order.IsImmediate, order.TargetString,
+						out var reconnectPlayer, out var reconnectController, out var reconnectMode))
+						world.ApplyReconnectionControl(reconnectPlayer, reconnectController, reconnectMode);
+					break;
+				case "ReconnectTicket":
+					if (clientId == 0 && order.IsImmediate && orderManager.Connection is NetworkConnection ticketConnection)
+						ticketConnection.AcceptReconnectTicket(order.TargetString, Game.ModData.Manifest.Metadata.CompatibilityOrVersion);
+					break;
+				case "ReconnectUnavailable":
+					if (clientId == 0 && order.IsImmediate && orderManager.Connection is NetworkConnection unavailableConnection)
+					{
+						unavailableConnection.DisableReconnect();
+						TextNotificationsManager.Debug(FluentProvider.GetMessage("notification-reconnect-unavailable"));
+					}
+					break;
+				case "ResumeBegin":
+					if (clientId == 0 && order.IsImmediate && orderManager.Connection is NetworkConnection beginConnection &&
+						!beginConnection.BeginResume(order.TargetString))
+						beginConnection.RejectResume();
+					break;
+				case "ResumeBarrier":
+					if (clientId == 0 && order.IsImmediate && orderManager.Connection is NetworkConnection barrierConnection &&
+						!barrierConnection.AcceptResumeBarrier(order.TargetString))
+						barrierConnection.RejectResume();
+					break;
+				case "ResumeActivated":
+					if (clientId == 0 && order.IsImmediate && orderManager.Connection is NetworkConnection activatedConnection &&
+						!activatedConnection.ActivateResume(order.TargetString))
+						activatedConnection.RejectResume();
+					break;
+				case "RoomMod":
+					if (!OrderNotFromServerOrWorldIsReplay(clientId, world))
+						orderManager.RoomMods.Receive(order.TargetString);
+					break;
 				case "RoomMapTransfer":
 					if (!OrderNotFromServerOrWorldIsReplay(clientId, world))
 						orderManager.RoomMapTransfer.Receive(order.TargetString);
@@ -188,6 +227,7 @@ namespace OpenRA.Network
 					if (!string.IsNullOrEmpty(order.TargetString))
 					{
 						var data = MiniYaml.FromString(order.TargetString, order.OrderString);
+						orderManager.LoadSnapshot = data.Any(node => node.Key == "SaveSnapshot" && node.Value.Value == "1");
 						var saveLastOrdersFrame = data.FirstOrDefault(n => n.Key == "SaveLastOrdersFrame");
 						if (saveLastOrdersFrame != null)
 							orderManager.GameSaveLastFrame =
@@ -204,6 +244,10 @@ namespace OpenRA.Network
 					Game.StartGame(orderManager.LobbyInfo.GlobalSettings.Map, WorldType.Regular);
 					break;
 				}
+
+				case "GameSaveBarrierReady":
+					orderManager.ReceiveSnapshotBarrier(clientId, order.TargetString);
+					break;
 
 				case "SaveTraitData":
 				{
@@ -318,11 +362,15 @@ namespace OpenRA.Network
 					var response = new HandshakeResponse()
 					{
 						Client = info,
+						ReconnectProtocolVersion = 1,
+						ResumeToken = (orderManager.Connection as NetworkConnection)?.IsReconnectAttempt == true ? (orderManager.Connection as NetworkConnection)?.ResumeTicket?.Token : null,
+						ResumeEpoch = (orderManager.Connection as NetworkConnection)?.IsReconnectAttempt == true ? (orderManager.Connection as NetworkConnection)?.ResumeTicket?.Epoch : null,
 						HandshakeSchema = ProtocolVersion.HandshakeSchema,
 						EngineCompatibility = Game.EngineVersion,
 						Mod = mod.Id,
 						Version = mod.Metadata.CompatibilityOrVersion,
 						RuntimeProfile = Game.ModData.RuntimeProfile.Serialize(),
+						ReleaseBuildId = ReleaseEditionPolicy.ReleaseBuildId,
 						RuntimeContract = Game.ModData.RuntimeContract.Serialize(),
 						Password = CurrentServerSettings.Password,
 						Fingerprint = localProfile.Fingerprint,

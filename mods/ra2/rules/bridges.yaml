@@ -335,11 +335,20 @@ lobrdg_r_sw:
 	GrantConditionOnDamageState@DESTROYED:
 		Condition: bridge-destroyed
 		ValidDamageStates: Dead
-	WithSpriteBody:
+	-WithSpriteBody:
+	WithBridgeSpriteBody:
+		Type: ElevatedBridge
 		RequiresCondition: !bridge-destroyed
+		ADestroyedSequences: adead
+		BDestroyedSequences: bdead
+		# Retail art has no verified both-end variant; use its heavily damaged slab.
+		ABDestroyedSequences: isolated
 
 bridge1:
 	Inherits: ^ElevatedBridgeSegment
+	WithBridgeSpriteBody:
+		AOffset: -1,0
+		BOffset: 1,0
 	ElevatedBridgeSegment:
 		FootprintOffsets: 0,-1, 0,0, 0,1
 		NeighbourOffsets: -1,0, 1,0
@@ -348,6 +357,8 @@ bridge1:
 
 bridge1.destroyed:
 	Inherits: ^ElevatedBridgePlaceholder
+	RenderSprites:
+		Image: bridge1
 	-WithSpriteBody:
 	-AppearsOnRadar:
 	-RadarColorFromTerrain:
@@ -363,6 +374,9 @@ bridge1.destroyed:
 
 bridge2:
 	Inherits: ^ElevatedBridgeSegment
+	WithBridgeSpriteBody:
+		AOffset: 0,-1
+		BOffset: 0,1
 	ElevatedBridgeSegment:
 		FootprintOffsets: -1,0, 0,0, 1,0
 		NeighbourOffsets: 0,-1, 0,1
@@ -371,6 +385,8 @@ bridge2:
 
 bridge2.destroyed:
 	Inherits: ^ElevatedBridgePlaceholder
+	RenderSprites:
+		Image: bridge2
 	-WithSpriteBody:
 	-AppearsOnRadar:
 	-RadarColorFromTerrain:
@@ -386,6 +402,9 @@ bridge2.destroyed:
 
 bridgb1:
 	Inherits: ^ElevatedBridgeSegment
+	WithBridgeSpriteBody:
+		AOffset: -1,0
+		BOffset: 1,0
 	ElevatedBridgeSegment:
 		FootprintOffsets: 0,-1, 0,0, 0,1
 		NeighbourOffsets: -1,0, 1,0
@@ -411,6 +430,9 @@ bridgb1.destroyed:
 
 bridgb2:
 	Inherits: ^ElevatedBridgeSegment
+	WithBridgeSpriteBody:
+		AOffset: 0,-1
+		BOffset: 0,1
 	ElevatedBridgeSegment:
 		FootprintOffsets: -1,0, 0,0, 1,0
 		NeighbourOffsets: 0,-1, 0,1

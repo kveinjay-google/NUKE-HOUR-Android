@@ -1,6 +1,7 @@
 StretchBackground@CONNECTING_PANEL:
+	PosterSurface: true
 	Logic: ConnectionLogic, ConnectionDialogLayoutLogic
-	Background: cc-ranked-armor-phone-shell
+	Background: cc-soviet-content-background
 	PreserveAspectRatio: true
 	CompactPhoneSurface: true
 	OpaquePhoneSurface: true
@@ -11,22 +12,31 @@ StretchBackground@CONNECTING_PANEL:
 	Width: WINDOW_WIDTH
 	Height: WINDOW_HEIGHT
 	Children:
-		StretchBackground@FULL_ART:
-			Background: cc-ranked-desktop-match
-			TabletBackground: cc-ranked-tablet-match
-			TabletWideBackground: cc-ranked-tablet-wide-match
-			PhoneBackground: cc-ranked-phone-match
-			TabletFillViewport: false
-			PreserveAspectRatio: true
+		Background@RANKED_CONNECTION_FRAME:
+			Visible: false
 			ClickThrough: true
+			Background: cc-ranked-armor-shell
 			Width: PARENT_WIDTH
 			Height: PARENT_HEIGHT
-		StretchBackground@SCENE:
-			Background: cc-ranked-armor-tank
-			PreserveAspectRatio: true
-			ClickThrough: true
-			Width: PARENT_WIDTH / 2
-			Height: PARENT_HEIGHT / 2
+			Children:
+				StretchBackground@STEEL:
+					Background: cc-ranked-dossier-steel
+					ClickThrough: true
+					X: 12
+					Y: 12
+					Width: PARENT_WIDTH - 24
+					Height: PARENT_HEIGHT - 24
+		Background@CONNECTION_HEADER:
+			Background: cc-soviet-utility
+			Width: PARENT_WIDTH
+			Height: 56
+			Children:
+				Image@CONNECTION_BRAND:
+					ImageCollection: lobby-wordmark
+					ImageName: brand
+					StretchToFit: true
+					Width: 240
+					Height: 52
 		Label@CONNECTING_TITLE:
 			X: 32
 			Y: 32
@@ -50,23 +60,67 @@ StretchBackground@CONNECTING_PANEL:
 					Width: 550
 					Height: 48
 					Font: SettingsRegular
+				Container@CONNECTION_STAGES:
+					Width: PARENT_WIDTH
+					Height: 110
+					Children:
+						Image@CONNECTION_ICON_0:
+							ImageCollection: cc-connection-steps
+							ImageName: step-0
+							StretchToFit: true
+							Width: 64
+							Height: 64
+						Image@CONNECTION_ICON_1:
+							ImageCollection: cc-connection-steps
+							ImageName: step-1
+							StretchToFit: true
+							Width: 64
+							Height: 64
+						Image@CONNECTION_ICON_2:
+							ImageCollection: cc-connection-steps
+							ImageName: step-2
+							StretchToFit: true
+							Width: 64
+							Height: 64
+						Label@CONNECTION_STEP_0:
+							X: 0 * PARENT_WIDTH / 3 + 8
+							Width: PARENT_WIDTH / 3 - 16
+							Height: PARENT_HEIGHT
+							Font: SettingsBold
+							Align: Center
+							WordWrap: true
+						Label@CONNECTION_STEP_1:
+							X: 1 * PARENT_WIDTH / 3 + 8
+							Width: PARENT_WIDTH / 3 - 16
+							Height: PARENT_HEIGHT
+							Font: SettingsBold
+							Align: Center
+							WordWrap: true
+						Label@CONNECTION_STEP_2:
+							X: 2 * PARENT_WIDTH / 3 + 8
+							Width: PARENT_WIDTH / 3 - 16
+							Height: PARENT_HEIGHT
+							Font: SettingsBold
+							Align: Center
+							WordWrap: true
 		Container@CONNECTION_ACTIONS:
 			X: 32
 			Y: PARENT_HEIGHT - 88
 			Width: PARENT_WIDTH - 64
 			Height: 56
 			Children:
-				Button@ABORT_BUTTON:
+				LobbyPosterButton@ABORT_BUTTON:
+					Background: cc-soviet-utility
 					Width: PARENT_WIDTH
 					Height: 56
-					Background: cc-ranked-armor-secondary
 					Text: button-connecting-panel-abort
 					Font: SettingsBold
 					Key: escape
 
 StretchBackground@CONNECTIONFAILED_PANEL:
+	DialogSurface: true
 	Logic: ConnectionFailedLogic, ConnectionDialogLayoutLogic
-	Background: cc-connection-shell
+	Background: cc-soviet-content-background
 	PreserveAspectRatio: false
 	ClickThrough: false
 	X: (WINDOW_WIDTH - WIDTH) / 2
@@ -74,6 +128,20 @@ StretchBackground@CONNECTIONFAILED_PANEL:
 	Width: 680
 	Height: 400
 	Children:
+		Background@RANKED_CONNECTION_FRAME:
+			Visible: false
+			ClickThrough: true
+			Background: cc-ranked-armor-shell
+			Width: PARENT_WIDTH
+			Height: PARENT_HEIGHT
+			Children:
+				StretchBackground@STEEL:
+					Background: cc-ranked-dossier-steel
+					ClickThrough: true
+					X: 12
+					Y: 12
+					Width: PARENT_WIDTH - 24
+					Height: PARENT_HEIGHT - 24
 		Label@TITLE:
 			X: 32
 			Y: 32
@@ -116,33 +184,34 @@ StretchBackground@CONNECTIONFAILED_PANEL:
 			Width: PARENT_WIDTH - 64
 			Height: 56
 			Children:
-				Button@RETRY_BUTTON:
+				LobbyPosterButton@RETRY_BUTTON:
+					Background: cc-soviet-utility
 					Width: 290
 					Height: 56
-					Background: cc-mp-control
 					Text: button-retry
 					Font: SettingsBold
 					Key: return
-				Button@ABORT_BUTTON:
+				LobbyPosterButton@ABORT_BUTTON:
+					Background: cc-soviet-utility
 					X: 310
 					Width: 290
 					Height: 56
-					Background: cc-mp-control
 					Text: button-connectionfailed-panel-abort
 					Font: SettingsBold
 					Key: escape
-				Button@QUIT_BUTTON:
+				LobbyPosterButton@QUIT_BUTTON:
+					Background: cc-soviet-utility
 					X: 310
 					Width: 290
 					Height: 56
-					Background: cc-mp-control
 					Text: button-quit
 					Font: SettingsBold
 					Key: escape
 
 StretchBackground@CONNECTION_SWITCHMOD_PANEL:
+	DialogSurface: true
 	Logic: ConnectionSwitchModLogic, ConnectionDialogLayoutLogic
-	Background: cc-connection-shell
+	Background: cc-soviet-content-background
 	PreserveAspectRatio: false
 	ClickThrough: false
 	X: (WINDOW_WIDTH - WIDTH) / 2
@@ -150,6 +219,20 @@ StretchBackground@CONNECTION_SWITCHMOD_PANEL:
 	Width: 680
 	Height: 400
 	Children:
+		Background@RANKED_CONNECTION_FRAME:
+			Visible: false
+			ClickThrough: true
+			Background: cc-ranked-armor-shell
+			Width: PARENT_WIDTH
+			Height: PARENT_HEIGHT
+			Children:
+				StretchBackground@STEEL:
+					Background: cc-ranked-dossier-steel
+					ClickThrough: true
+					X: 12
+					Y: 12
+					Width: PARENT_WIDTH - 24
+					Height: PARENT_HEIGHT - 24
 		Label@TITLE:
 			X: 32
 			Y: 32
@@ -192,18 +275,18 @@ StretchBackground@CONNECTION_SWITCHMOD_PANEL:
 			Width: PARENT_WIDTH - 64
 			Height: 56
 			Children:
-				Button@SWITCH_BUTTON:
+				LobbyPosterButton@SWITCH_BUTTON:
+					Background: cc-soviet-utility
 					Width: 290
 					Height: 56
-					Background: cc-mp-control
 					Text: button-connection-switchmod-panel-switch
 					Font: SettingsBold
 					Key: return
-				Button@ABORT_BUTTON:
+				LobbyPosterButton@ABORT_BUTTON:
+					Background: cc-soviet-utility
 					X: 310
 					Width: 290
 					Height: 56
-					Background: cc-mp-control
 					Text: button-connection-switchmod-panel-abort
 					Font: SettingsBold
 					Key: escape

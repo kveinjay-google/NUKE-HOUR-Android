@@ -15,7 +15,9 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
+using OpenRA.FileSystem;
 using OpenRA.Mods.RA2.UtilityCommands;
+using OpenRA.Network;
 
 namespace OpenRA.Mods.RA2.Content
 {
@@ -27,7 +29,7 @@ namespace OpenRA.Mods.RA2.Content
 	public static class RetailMapInstaller
 	{
 		const string GeneratedStarterMap = "nukehour-starter-v1.oramap";
-		const string LegacyMapConversionVersion = "v5";
+		const string LegacyMapConversionVersion = "v7";
 
 		static readonly HashSet<string> MultiplayerArchives = new(StringComparer.OrdinalIgnoreCase)
 		{
@@ -71,6 +73,7 @@ namespace OpenRA.Mods.RA2.Content
 			var total = archives.Sum(p => p.Contents.Count(n => LegacyMapExtensions.Contains(Path.GetExtension(n)))) +
 				looseMaps.Count(p => LegacyMapExtensions.Contains(Path.GetExtension(p)) ||
 					(p.StartsWith(contentRoot + Path.DirectorySeparatorChar, StringComparison.Ordinal) && IsOpenRaMapPackage(p)));
+			var savedMaps = new Lazy<HashSet<string>>(() => ReadSavedMapUids(modData));
 			var completed = 0;
 			progress?.Invoke(0, total, string.Empty);
 
@@ -87,7 +90,7 @@ namespace OpenRA.Mods.RA2.Content
 					{
 						using var source = package.GetStream(mapName) ??
 							throw new InvalidDataException("The map entry could not be opened.");
-						if (InstallLegacyMap(modData, source, archiveName, mapName, destinationRoot, failureRoot))
+						if (InstallLegacyMap(modData, source, archiveName, mapName, destinationRoot, failureRoot, savedMaps))
 							installed++;
 					}
 					catch (Exception e) when (e is IOException || e is InvalidDataException || e is ArgumentException)
@@ -98,48 +101,13 @@ namespace OpenRA.Mods.RA2.Content
 				}
 			}
 
-			foreach (var root in roots)
-			{
-				if (!Directory.Exists(root))
-					continue;
-
-				foreach (var path in looseMaps.Where(p => p.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal)).ToArray())
-				{
-					var extension = Path.GetExtension(path);
-					if (LegacyMapExtensions.Contains(extension))
-					{
-						discovered++;
-					progress?.Invoke(completed, total, "");
-						try
-						{
-							using var source = File.OpenRead(path);
-							if (InstallLegacyMap(
-								modData, source, "loose", Path.GetFileName(path), destinationRoot, failureRoot))
-								installed++;
-						}
-						catch (Exception e) when (e is IOException || e is InvalidDataException || e is ArgumentException)
-						{
-							failures.Add($"loose:{Path.GetFileName(path)} ({e.GetType().Name})");
-						}
-						finally { progress?.Invoke(++completed, total, string.Empty); }
-					}
-					else if (root == contentRoot && OpenRaMapPackageExtensions.Contains(extension))
-					{
-						discovered++;
-					progress?.Invoke(completed, total, "");
-						try
-						{
-							if (InstallOpenRaMap(path, destinationRoot))
-								installed++;
-						}
-						catch (Exception e) when (e is IOException || e is InvalidDataException)
-						{
-							failures.Add($"oramap:{Path.GetFileName(path)} ({e.GetType().Name})");
-						}
-						finally { progress?.Invoke(++completed, total, string.Empty); }
-					}
-				}
-			}
+			// Loose maps are third-party content even when selected through the generic
+			// retail import picker. They must pass the same isolated admission gate.
+			var thirdPartySources = looseMaps.Where(path => LegacyMapExtensions.Contains(Path.GetExtension(path)) ||
+				path.StartsWith(contentRoot + Path.DirectorySeparatorChar, StringComparison.Ordinal)).ToArray();
+			if (thirdPartySources.Length > 0)
+				ThirdPartyMapImporter.Stage(thirdPartySources, Platform.SupportDir, refreshAccepted: false);
+			ThirdPartyMapAdmission.ProcessPendingAtStartup(modData, Platform.SupportDir, progress);
 
 			var available = Directory.EnumerateFiles(destinationRoot, "*.oramap", SearchOption.TopDirectoryOnly)
 				.Where(path => !Path.GetFileName(path).Equals(GeneratedStarterMap, StringComparison.OrdinalIgnoreCase))
@@ -148,7 +116,7 @@ namespace OpenRA.Mods.RA2.Content
 			foreach (var failure in failures.Take(20))
 				Log.Write("debug", $"Retail map import skipped {failure}");
 
-			if (discovered > 0 && available == 0)
+			if (discovered > 0 && available == 0 && !ThirdPartyMapImporter.HasPending(Platform.SupportDir))
 				throw new InvalidDataException("Imported retail maps could not be converted into playable maps.");
 
 			return available;
@@ -156,7 +124,7 @@ namespace OpenRA.Mods.RA2.Content
 
 		static bool InstallLegacyMap(
 			ModData modData, Stream source, string archiveName, string mapName,
-			string destinationRoot, string failureRoot)
+			string destinationRoot, string failureRoot, Lazy<HashSet<string>> savedMaps)
 		{
 			using var buffer = new MemoryStream();
 			source.CopyTo(buffer);
@@ -183,7 +151,7 @@ namespace OpenRA.Mods.RA2.Content
 
 				File.Move(staging, destination, true);
 				foreach (var stale in Directory.EnumerateFiles(destinationRoot, prefix + "*.oramap", SearchOption.TopDirectoryOnly))
-					if (!stale.Equals(destination, StringComparison.Ordinal))
+					if (!stale.Equals(destination, StringComparison.Ordinal) && !IsUsedBySave(stale, savedMaps.Value))
 						File.Delete(stale);
 				return true;
 			}
@@ -196,6 +164,53 @@ namespace OpenRA.Mods.RA2.Content
 			{
 				if (File.Exists(staging))
 					File.Delete(staging);
+			}
+		}
+
+		static HashSet<string> ReadSavedMapUids(ModData modData)
+		{
+			var result = new HashSet<string>(StringComparer.Ordinal);
+			// Both built-in profiles mount the same retail maps. Switching profile
+			// must never retire an older map that another save still needs.
+			var versions = new[] { modData.UserContentStorageVersion, "nukehour-storage-v1", Manifest.ClassicYuriStorageVersion };
+			foreach (var version in versions.Distinct(StringComparer.Ordinal))
+			{
+				var directory = Path.Combine(Platform.SupportDir, "Saves", modData.Manifest.Id, version);
+				if (!Directory.Exists(directory))
+					continue;
+
+				foreach (var path in Directory.EnumerateFiles(directory, "*.orasav"))
+				{
+					try { result.Add(GameSave.ReadPreviewSettings(path).Map); }
+					catch (Exception ex)
+					{
+						Log.Write("debug", $"Cannot read save metadata during map refresh: {ex.Message}");
+						// Preserve previous packages when the full set of references cannot be established.
+						return null;
+					}
+				}
+			}
+
+			return result;
+		}
+
+		static bool IsUsedBySave(string mapPath, HashSet<string> savedMaps)
+		{
+			if (savedMaps == null)
+				return true;
+			if (savedMaps.Count == 0)
+				return false;
+
+			try
+			{
+				using var stream = File.OpenRead(mapPath);
+				using var map = new ZipFileLoader.ReadOnlyZipFile(stream, mapPath);
+				return savedMaps.Contains(Map.ComputeUID(map));
+			}
+			catch (Exception ex)
+			{
+				Log.Write("debug", $"Cannot identify previous map during map refresh: {ex.Message}");
+				return true;
 			}
 		}
 
@@ -229,6 +244,29 @@ namespace OpenRA.Mods.RA2.Content
 			}
 		}
 
+		// Retail distributions may include editor source or documentation ZIPs. Inspect
+		// names only, never extract them. Any map marker (even nested/partial) retains
+		// strict validation, as does an explicit .oramap or an unreadable archive.
+		public static bool IsUnrelatedZipArchive(string path)
+		{
+			if (!string.Equals(Path.GetExtension(path), ".zip", StringComparison.OrdinalIgnoreCase))
+				return false;
+			try
+			{
+				using var archive = ZipFile.OpenRead(path);
+				return !archive.Entries.Any(entry =>
+				{
+					var name = Path.GetFileName(entry.FullName.Replace('\\', '/'));
+					return name.Equals("map.yaml", StringComparison.OrdinalIgnoreCase) ||
+						name.Equals("map.bin", StringComparison.OrdinalIgnoreCase);
+				});
+			}
+			catch (Exception e) when (e is InvalidDataException || e is IOException || e is UnauthorizedAccessException)
+			{
+				return false;
+			}
+		}
+
 		public static bool TryValidateOpenRaMapPackage(string path, out string reason)
 		{
 			reason = string.Empty;
@@ -245,10 +283,20 @@ namespace OpenRA.Mods.RA2.Content
 				var yamlEntry = archive.Entries.FirstOrDefault(entry =>
 					entry.FullName.Equals("map.yaml", StringComparison.OrdinalIgnoreCase));
 				if (yamlEntry == null ||
-					!entries.Contains("map.bin", StringComparer.OrdinalIgnoreCase) ||
-					PublicContentSafetyPolicy.ValidateMapPackageEntries(entries) != ContentSafetyViolation.None)
+					!entries.Contains("map.bin", StringComparer.OrdinalIgnoreCase))
 				{
-					reason = "The selected map package is missing required map data or contains unsafe overrides.";
+					reason = "不是可用地图包：缺少 map.yaml 或 map.bin / Not a supported map package: missing map.yaml or map.bin.";
+					return false;
+				}
+
+				if (PublicContentSafetyPolicy.ValidateMapPackageEntries(entries) != ContentSafetyViolation.None)
+				{
+					reason = "地图包包含不安全的覆盖内容 / Map package contains unsafe overrides.";
+					return false;
+				}
+				if (yamlEntry.Length > 2 * 1024 * 1024)
+				{
+					reason = "Map metadata exceeds the 2 MiB limit.";
 					return false;
 				}
 

@@ -15,6 +15,7 @@ using System.Linq;
 using OpenRA.Mods.Common.Effects;
 using OpenRA.Mods.Common.Traits.Render;
 using OpenRA.Primitives;
+using OpenRA.Saves;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Common.Traits
@@ -53,7 +54,7 @@ namespace OpenRA.Mods.Common.Traits
 
 		void INotifyCreated.Created(Actor self)
 		{
-			resourceValueModifiers = self.TraitsImplementing<IResourceValueModifier>().ToArray().Select(m => m.GetResourceValueModifier());
+			resourceValueModifiers = SnapshotQuery.Select(self.TraitsImplementing<IResourceValueModifier>().ToArray(), m => m.GetResourceValueModifier());
 		}
 
 		int IAcceptResources.AcceptResources(Actor self, string resourceType, int count)

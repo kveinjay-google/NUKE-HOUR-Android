@@ -9,25 +9,28 @@ namespace OpenRA.Android;
 sealed record AndroidFailureReportContext(
 	string? Build = null, string? Device = null, string? System = null,
 	string? Phase = null, string? Map = null, string? Counts = null,
-	string? MemorySamples = null, string? SampledAt = null);
+	string? MemorySamples = null, string? SampledAt = null, string? GraphicsLog = null);
 
 // Deliberately independent of UIKit and engine state. Capture only supplied facts;
-// never read logs, settings, chat, environment variables, or Exception.Data.
+// never read files, settings, chat, environment variables, or Exception.Data.
+// Graphics evidence is supplied as an already bounded snapshot from this session.
 sealed record AndroidFailureReport(string Id, DateTimeOffset TimestampUtc,
 	AndroidStartupFailureInfo Failure, string Reason, string Text, string Phase)
 {
-	public const int MaximumCharacters = 32768; // UTF-8 remains below 128 KiB.
+	public const int MaximumCharacters = 131072; // UTF-8 remains below 512 KiB.
+	const int MaximumGraphicsCharacters = 81920;
 	public const int RetainedReports = 5;
 	const string Unavailable = "unavailable";
 	static readonly object PersistenceLock = new();
 
-	internal static string Sanitize(string? value)
+	internal static string Sanitize(string? value, int maximumCharacters = 8192)
 	{
 		if (string.IsNullOrWhiteSpace(value))
 			return Unavailable;
 
 		// Bound work before regular expressions, including pathological exception messages.
-		var text = value.Length > 8192 ? value[..8192] + " [truncated]" : value;
+		const string truncated = " [truncated]";
+		var text = value.Length > maximumCharacters ? value[..(maximumCharacters - truncated.Length)] + truncated : value;
 		try
 		{
 			// Redact the remainder of a sensitive line, including quoted values with spaces.
@@ -60,15 +63,15 @@ sealed record AndroidFailureReport(string Id, DateTimeOffset TimestampUtc,
 			reason = reason[..1000] + " [truncated]";
 
 		var body = new StringBuilder();
-		void Add(string name, string? value)
+		void Add(string name, string? value, int maximumCharacters = 8192)
 		{
 			if (body.Length >= MaximumCharacters)
 				return;
-			var line = name + ": " + Sanitize(value) + "\n";
+			var line = name + ": " + Sanitize(value, maximumCharacters) + "\n";
 			body.Append(line.AsSpan(0, Math.Min(line.Length, MaximumCharacters - body.Length)));
 		}
 
-		Add("Report version", "1");
+		Add("Report version", "2");
 		Add("Fault ID", id);
 		Add("Captured UTC", timestamp.ToString("O"));
 		Add("Code", failure.Code);
@@ -81,8 +84,9 @@ sealed record AndroidFailureReport(string Id, DateTimeOffset TimestampUtc,
 		Add("Map", context.Map);
 		Add("Counts", context.Counts);
 		Add("Sampled at", context.SampledAt);
+		Add("Graphics log", context.GraphicsLog, MaximumGraphicsCharacters);
 		Add("Memory samples", context.MemorySamples);
-		Add("Diagnostic limits", "Exception graph capped at 128 nodes; fields capped at 8192 characters; report capped at 32768 characters. Missing observations are unavailable; no diagnosis is inferred from missing samples.");
+		Add("Diagnostic limits", "Exception graph capped at 128 nodes; ordinary fields capped at 8192 characters; graphics log capped at 81920 characters; report capped at 131072 characters. Truncated evidence is marked. Missing observations are unavailable; no diagnosis is inferred from missing samples.");
 		for (var i = 0; i < exceptions.Length; i++)
 		{
 			var current = exceptions[i];

@@ -21,14 +21,27 @@ namespace OpenRA.Mods.RA2.Missions
 	public sealed record Ra2MissionOperation(int Opcode, IReadOnlyList<string> Parameters, string Raw);
 	public sealed record Ra2MissionOperationList(string Key, IReadOnlyList<Ra2MissionOperation> Operations, string Raw);
 	public sealed record Ra2MissionTrigger(
-		string Key, string House, string LinkedTrigger, string Name, bool Disabled, string Raw);
+		string Key, string House, string LinkedTrigger, string Name, bool Disabled, string Raw)
+	{
+		readonly string[] difficultyFlags = Raw.Split(',').Skip(4).Take(3).ToArray();
+
+		public bool IsEnabledForDifficulty(string difficulty)
+		{
+			var index = difficulty == "easy" ? 0 : difficulty == "hard" ? 2 : 1;
+			return difficultyFlags.Length <= index || difficultyFlags[index].Trim() != "0";
+		}
+	}
 	public sealed record Ra2MissionTag(string Key, int Repeating, string Name, string Trigger, string Raw);
 	public sealed record Ra2MissionTaskForceEntry(int Count, string ActorType);
 	public sealed record Ra2MissionTaskForce(string Key, IReadOnlyList<Ra2MissionTaskForceEntry> Entries, string Raw);
 	public sealed record Ra2MissionScriptStep(int Opcode, int Argument);
 	public sealed record Ra2MissionScript(string Key, IReadOnlyList<Ra2MissionScriptStep> Steps, string Raw);
 	public sealed record Ra2MissionTeamType(
-		string Key, string House, string TaskForce, string Script, int Waypoint, bool Full, string Raw);
+		string Key, string House, string TaskForce, string Script, int Waypoint, bool Full, string Raw)
+	{
+		public int Group { get; init; } = -1;
+		public bool GuardSlower { get; init; }
+	}
 
 	public sealed class Ra2MissionSource
 	{
@@ -66,7 +79,11 @@ namespace OpenRA.Mods.RA2.Missions
 			if (stream == null)
 				throw new ArgumentNullException(nameof(stream));
 
-			var ini = new IniFile(stream);
+			return Parse(new IniFile(stream));
+		}
+
+		internal static Ra2MissionSource Parse(IniFile ini, bool deferExternalAiReferences = false)
+		{
 			var triggers = Section(ini, "Triggers").ToDictionary(
 				kv => kv.Key,
 				kv =>
@@ -96,7 +113,7 @@ namespace OpenRA.Mods.RA2.Missions
 				}, StringComparer.OrdinalIgnoreCase);
 			var taskForces = ParseTaskForces(ini);
 			var scripts = ParseScripts(ini);
-			var teams = Section(ini, "TeamTypes").ToDictionary(
+			var teams = DefinitionIndex(ini, "TeamTypes").ToDictionary(
 				kv => kv.Value,
 				kv =>
 				{
@@ -108,12 +125,16 @@ namespace OpenRA.Mods.RA2.Missions
 						section.GetValue("Script", string.Empty),
 						ParseWaypoint(section.GetValue("Waypoint", "-1")),
 						IsTrue(section.GetValue("Full", "no")),
-						Serialize(section));
+						Serialize(section))
+					{
+						Group = ParseInt(section.GetValue("Group", "-1"), -1),
+						GuardSlower = IsTrue(section.GetValue("GuardSlower", "no")),
+					};
 				}, StringComparer.OrdinalIgnoreCase);
 			var aiTriggers = Section(ini, "AITriggerTypes").ToDictionary(
 				kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase);
 
-			foreach (var team in teams.Values)
+			foreach (var team in deferExternalAiReferences ? Enumerable.Empty<Ra2MissionTeamType>() : teams.Values)
 			{
 				if (!IsNone(team.TaskForce) && !taskForces.ContainsKey(team.TaskForce))
 					throw new InvalidDataException($"TeamType {team.Key} references missing TaskForce {team.TaskForce}.");
@@ -132,17 +153,23 @@ namespace OpenRA.Mods.RA2.Missions
 			foreach (var kv in Section(ini, section))
 			{
 				var fields = Fields(kv.Value);
-				if (!int.TryParse(At(fields, 0), out var count) || count < 0)
+				if (!int.TryParse(At(fields, 0), out var count) || count < 0 || count > 4096)
 					throw new InvalidDataException($"{section} entry {kv.Key} has an invalid operation count.");
 
 				var operations = new List<Ra2MissionOperation>(count);
+				var offset = 1;
 				for (var i = 0; i < count; i++)
 				{
-					var offset = 1 + i * stride;
 					if (offset >= fields.Length || !int.TryParse(fields[offset], out var opcode))
 						throw new InvalidDataException($"{section} entry {kv.Key} has an invalid opcode at index {i}.");
-					var parameters = fields.Skip(offset + 1).Take(stride - 1).ToArray();
+					// Retail expansion type-count events carry an extra ActorType field.
+					// It belongs to this event, not the next event’s opcode.
+					var width = section == "Events" && (opcode == 60 || opcode == 61) ? 4 : stride;
+					if (width == 4 && offset + width > fields.Length)
+						throw new InvalidDataException($"{section} entry {kv.Key} has a truncated typed event.");
+					var parameters = fields.Skip(offset + 1).Take(width - 1).ToArray();
 					operations.Add(new Ra2MissionOperation(opcode, Array.AsReadOnly(parameters), kv.Value));
+					offset += width;
 				}
 
 				result.Add(kv.Key, new Ra2MissionOperationList(kv.Key, operations.AsReadOnly(), kv.Value));
@@ -154,7 +181,7 @@ namespace OpenRA.Mods.RA2.Missions
 		static Dictionary<string, Ra2MissionTaskForce> ParseTaskForces(IniFile ini)
 		{
 			var result = new Dictionary<string, Ra2MissionTaskForce>(StringComparer.OrdinalIgnoreCase);
-			foreach (var kv in Section(ini, "TaskForces"))
+			foreach (var kv in DefinitionIndex(ini, "TaskForces"))
 			{
 				var id = kv.Value;
 				var section = ini.GetSection(id, true);
@@ -176,7 +203,7 @@ namespace OpenRA.Mods.RA2.Missions
 		static Dictionary<string, Ra2MissionScript> ParseScripts(IniFile ini)
 		{
 			var result = new Dictionary<string, Ra2MissionScript>(StringComparer.OrdinalIgnoreCase);
-			foreach (var kv in Section(ini, "ScriptTypes"))
+			foreach (var kv in DefinitionIndex(ini, "ScriptTypes"))
 			{
 				var id = kv.Value;
 				var section = ini.GetSection(id, true);
@@ -193,6 +220,12 @@ namespace OpenRA.Mods.RA2.Missions
 			}
 
 			return result;
+		}
+
+		static IEnumerable<KeyValuePair<string, string>> DefinitionIndex(IniFile ini, string name)
+		{
+			var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			return Section(ini, name).Where(row => ids.Add(row.Value));
 		}
 
 		static IEnumerable<KeyValuePair<string, string>> Section(IniFile ini, string name)
@@ -217,15 +250,17 @@ namespace OpenRA.Mods.RA2.Missions
 			if (string.IsNullOrWhiteSpace(value))
 				return -1;
 
-			var result = 0;
+			long result = 0;
 			foreach (var character in value.Trim().ToUpperInvariant())
 			{
 				if (character < 'A' || character > 'Z')
 					return -1;
 				result = result * 26 + character - 'A' + 1;
+				if (result > (long)int.MaxValue + 1)
+					return -1;
 			}
 
-			return result - 1;
+			return (int)(result - 1);
 		}
 
 		static bool IsTrue(string value)

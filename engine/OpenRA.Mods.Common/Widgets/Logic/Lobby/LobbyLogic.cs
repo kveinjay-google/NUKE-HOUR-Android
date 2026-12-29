@@ -21,7 +21,7 @@ using OpenRA.Widgets;
 
 namespace OpenRA.Mods.Common.Widgets.Logic
 {
-	public class LobbyLogic : ChromeLogic, INotificationHandler<TextNotification>
+	public partial class LobbyLogic : ChromeLogic, INotificationHandler<TextNotification>
 	{
 		[FluentReference]
 		const string Add = "options-slot-admin.add-bots";
@@ -61,14 +61,14 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 		static readonly Action DoNothing = () => { };
 
-		readonly ModData modData;
+		ModData modData;
 		readonly Action onStart;
 		readonly Action onExit;
 		readonly OrderManager orderManager;
 		readonly WorldRenderer worldRenderer;
 		readonly bool skirmishMode;
-		readonly Ruleset modRules;
-		readonly WebServices services;
+		Ruleset modRules;
+		WebServices services;
 
 		internal enum PanelType { Players, Options, Music, Servers, Kick, ForceStart }
 		PanelType panel = PanelType.Players;
@@ -87,12 +87,16 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		readonly ScrollPanelWidget players;
 
 		readonly Dictionary<string, LobbyFaction> factions = new();
+		ActorInfo factionCatalogWorld;
 
-		readonly IColorPickerManagerInfo colorManager;
+		IColorPickerManagerInfo colorManager;
 
 		readonly TabCompletionLogic tabCompletion = new();
 
 		MapPreview map;
+		ActorInfo displayedWorldInfo;
+		ActorInfo displayedPlayerInfo;
+		bool initialStatePending = true;
 		Session.MapStatus mapStatus;
 
 		bool chatEnabled;
@@ -101,6 +105,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		bool teamChat;
 		bool updateDiscordStatus = true;
 		bool resetOptionsButtonEnabled;
+		bool preferencesApplied;
 		readonly LobbySafeStartRequestState safeStartState = new LobbySafeStartRequestState(0);
 		int startStatusRevision;
 		int cachedStartStatusRevision = -1;
@@ -168,7 +173,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		void BeginSafeStart()
 		{
 			var availability = CurrentStartAvailability();
-			if (!availability.CanStart || safeStartState.IsPending)
+			if (orderManager.RoomMods.Busy || !availability.CanStart || safeStartState.IsPending)
 				return;
 
 			var currentMapUid = orderManager.LobbyInfo.GlobalSettings.Map;
@@ -251,10 +256,11 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			}
 
 			// TODO: This needs to be reworked to support per-map tech levels, bots, etc.
-			modRules = modData.DefaultRules;
+			modRules = this.modData.DefaultRules;
 
-			services = modData.Manifest.Get<WebServices>();
+			services = this.modData.Manifest.Get<WebServices>();
 
+			Game.RoomModDataChanged += RefreshRoomRuntime;
 			Game.LobbyInfoChanged += UpdateCurrentMap;
 			Game.LobbyInfoChanged += UpdatePlayerList;
 			Game.LobbyInfoChanged += UpdateDiscordStatus;
@@ -273,7 +279,23 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 			var name = lobby.GetOrNull<LabelWidget>("SERVER_NAME");
 			if (name != null)
-				name.GetText = () => orderManager.LobbyInfo.GlobalSettings.ServerName;
+			{
+				var serverNameText = new ResponsiveTextCache();
+				name.GetText = () => serverNameText.Update(orderManager.LobbyInfo.GlobalSettings.ServerName,
+					name.Bounds.Width, Game.Renderer.Fonts[name.Font]);
+				if (!skirmishMode)
+				{
+					var inputBadge = new RoomInputModeBadgeWidget
+					{
+						Id = "ROOM_INPUT_MODE",
+						GetMode = () => orderManager.LobbyInfo.GlobalSettings.OptionOrDefault("inputmode", "any"),
+						GetFont = () => Platform.UsesMobileLayout ? "IosRegular" : "Regular",
+						GetColor = () => name.GetColor()
+					};
+					name.Parent.AddChild(inputBadge);
+					inputBadge.PlaceBeforeTitle(name);
+				}
+			}
 
 			var mapContainer = Ui.LoadWidget("MAP_PREVIEW", lobby.Get("MAP_PREVIEW_ROOT"), new WidgetArgs
 			{
@@ -311,11 +333,10 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			emptySlotTemplate = players.Get("TEMPLATE_EMPTY");
 			colorManager = modRules.Actors[SystemActors.World].TraitInfo<IColorPickerManagerInfo>();
 
-			foreach (var f in modRules.Actors[SystemActors.World].TraitInfos<FactionInfo>())
-				factions.Add(f.InternalName, new LobbyFaction { Selectable = f.Selectable, Name = f.Name, Side = f.Side, Description = f.Description });
+			UpdateFactionCatalog();
 
 			var gameStarting = false;
-			Func<bool> configurationDisabled = () => !Game.IsHost || gameStarting ||
+			Func<bool> configurationDisabled = () => orderManager.RoomMods.Busy || !Game.IsHost || gameStarting ||
 				panel == PanelType.Kick || panel == PanelType.ForceStart || !MapIsPlayable ||
 				orderManager.LocalClient == null || orderManager.LocalClient.IsReady;
 
@@ -324,31 +345,31 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			{
 				mapButton.IsVisible = () => lobby.GetOrNull("LOBBY_CONTENT") != null ?
 					PanelShowsMap(panel) : panel != PanelType.Servers;
-				mapButton.IsDisabled = () => gameStarting || panel == PanelType.Kick || panel == PanelType.ForceStart ||
+				mapButton.IsDisabled = () => orderManager.RoomMods.Busy || gameStarting || panel == PanelType.Kick || panel == PanelType.ForceStart ||
 					orderManager.LocalClient == null || orderManager.LocalClient.IsReady;
 				mapButton.OnClick = () =>
 				{
 					var onSelect = new Action<string>(uid =>
 					{
 						// Don't select the same map again, and handle map becoming unavailable
-						var status = modData.MapCache[uid].Status;
+						var status = this.modData.MapCache[uid].Status;
 						if (uid == map.Uid || (status != MapStatus.Available && status != MapStatus.DownloadAvailable))
 							return;
 
-						orderManager.IssueOrder(Order.Command("map " + uid));
+						orderManager.RoomMapTransfer.Select(uid);
 						Game.Settings.Server.Map = uid;
 						Game.Settings.Save();
 					});
 
 					// Check for updated maps, if the user has edited a map we'll preselect it for them
-					modData.MapCache.UpdateMaps();
+					this.modData.MapCache.UpdateMaps();
 
 					Ui.OpenWindow("MAPCHOOSER_PANEL", new WidgetArgs()
 					{
-						{ "initialMap", modData.MapCache.PickLastModifiedMap(MapVisibility.Lobby) ?? map.Uid },
+						{ "initialMap", this.modData.MapCache.PickLastModifiedMap(MapVisibility.Lobby) ?? map.Uid },
 						{ "remoteMapPool", orderManager.ServerMapPool },
 						{ "initialTab", MapClassification.System },
-						{ "onExit", modData.MapCache.UpdateMaps },
+						{ "onExit", this.modData.MapCache.UpdateMaps },
 						{ "onSelect", Game.IsHost ? onSelect : null },
 						{ "filter", MapVisibility.Lobby },
 					});
@@ -361,9 +382,9 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			if (Game.ModData.Manifest.Id == "ra2")
 			{
 				slotsButton.PreferPopupAbove = true;
-				slotsButton.GetPopupSafeBounds = () => IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution).SafeBounds;
+				slotsButton.GetPopupSafeBounds = () => SovietOnlineLayout.Screen(Game.Renderer.Resolution).SafeBounds;
 				slotsButton.PreparePanel = popup => LobbyPositionPickerLayout.Prepare((ScrollPanelWidget)popup,
-					IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution), Platform.UsesMobileLayout);
+					SovietOnlineLayout.Screen(Game.Renderer.Resolution), Platform.UsesMobileLayout);
 			}
 
 				slotsButton.IsVisible = () => panel == PanelType.Players;
@@ -474,6 +495,9 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				{ "getMap", (Func<MapPreview>)(() => map) },
 				{ "configurationDisabled", configurationDisabled }
 			});
+			if (!skirmishMode)
+				optionsBin.Children.OfType<ScrollPanelWidget>().FirstOrDefault()?.LogicObjects
+					.OfType<LobbyOptionsLogic>().FirstOrDefault()?.AttachSpectatorPermission();
 			if (skirmishMode && resetOptionsButton != null)
 				optionsBin.Children.OfType<ScrollPanelWidget>().FirstOrDefault()?.LogicObjects
 					.OfType<LobbyOptionsLogic>().FirstOrDefault()?.AttachInlineReset(resetOptionsButton);
@@ -482,6 +506,11 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			var optionsTitle = optionsBin.GetOrNull<LabelWidget>("TITLE");
 			if (optionsTitle != null)
 				optionsTitle.IsVisible = () => !skirmishMode;
+
+			if (lobby.GetOrNull("LOBBY_CONTENT") != null)
+				optionsBin.Children.OfType<ScrollPanelWidget>().FirstOrDefault()?.LogicObjects
+					.OfType<LobbyOptionsLogic>().FirstOrDefault()?.AttachCategories(lobby, resetOptionsButton,
+						ReturnFromMatchOptions);
 
 			var musicBin = Ui.LoadWidget("LOBBY_MUSIC_BIN", lobby.Get("TOP_PANELS_ROOT"), new WidgetArgs
 			{
@@ -540,14 +569,15 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			// Force start panel
 			void StartGame()
 			{
+				if (orderManager.RoomMods.Busy) return;
 				// Refresh MapCache and check if the selected map is available before attempting to start the game
-				if (modData.MapCache[map.Uid].Status == MapStatus.Available)
+				if (this.modData.MapCache[map.Uid].Status == MapStatus.Available)
 				{
 					gameStarting = true;
 					orderManager.IssueOrder(Order.Command("startgame"));
 				}
 				else
-					modData.MapCache.UpdateMaps();
+					this.modData.MapCache.UpdateMaps();
 			}
 
 			bool StartDisabled() => map.Status != MapStatus.Available ||
@@ -706,27 +736,48 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				lobbyOptionChangedSound = yaml.Value;
 
 			ApplyIosLobbyLayout();
+			posterConfigurationDisabled = configurationDisabled;
+			InitializePosterLobby(logicArgs);
+			InitializeModLibrary();
+		}
+
+		void ReturnFromMatchOptions()
+		{
+			if (posterRoot != null)
+			{
+				foreach (var entry in posterVisibility)
+					entry.Key.IsVisible = entry.Value;
+				posterLegacy = false;
+			}
+
+			panel = PanelType.Players;
+			ApplyIosLobbyLayout();
+			UpdatePosterLobbyLayout();
 		}
 
 		void ApplyIosLobbyLayout()
 		{
+			posterSize = int2.Zero;
 			var content = lobby.GetOrNull("LOBBY_CONTENT");
 			if (!Platform.UsesMobileLayout && content == null)
 				return;
 
 			var resolution = Game.Renderer.Resolution;
-			var snapshot = IosScreenMetrics.SnapshotFor(resolution);
+			var snapshot = SovietOnlineLayout.Screen(resolution);
 			var policy = IosMenuLayoutPolicy.Create(true, snapshot);
 			var bounds = content == null ? policy.ContentBounds :
-				MultiplayerScreenLayout.ContentBounds(snapshot, compactPhone: Platform.UsesMobileLayout);
+				MultiplayerScreenLayout.ContentBounds(snapshot, compactPhone: policy.IsPhone, phoneFrameInset: 2);
 			lobby.Bounds = content == null ? bounds : policy.ViewportBounds;
 			if (content != null)
 				content.Bounds = bounds;
 			var skirmishOptions = skirmishMode && panel == PanelType.Options;
-			var showHeader = Platform.UsesMobileLayout ? !policy.IsPhone : !skirmishOptions;
+			// Poster navigation occupies the full header; do not restore the legacy server title.
+			var showHeader = posterRoot == null && (!skirmishMode || (Platform.UsesMobileLayout ? !policy.IsPhone : !skirmishOptions));
 			IosTouchMenuLogic.ApplyIosFonts(lobby);
 			if (content != null)
 				ApplySovietLobbyStyle(lobby, Platform.UsesMobileLayout);
+			if (LobbyPosterArt.IsMobileSoviet && !policy.IsPhone)
+				ApplySovietRosterFonts(players.Parent);
 			var columnWidths = skirmishMode && !policy.IsPhone ? null : MeasurePlayerColumns(policy);
 			var layout = IosLobbyLayout.Create(bounds.Width, bounds.Height, policy, skirmishMode,
 				content != null && PanelUsesFullWidth(panel), content == null || PanelShowsMap(panel),
@@ -744,6 +795,12 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			{
 				title.Bounds = layout.Header;
 				title.IsVisible = () => showHeader;
+				var inputBadge = lobby.GetOrNull<RoomInputModeBadgeWidget>("ROOM_INPUT_MODE");
+				if (inputBadge != null && title is LabelWidget titleLabel)
+				{
+					inputBadge.IsVisible = () => showHeader;
+					inputBadge.PlaceBeforeTitle(titleLabel);
+				}
 			}
 
 			var mapRoot = lobby.GetOrNull("MAP_PREVIEW_ROOT");
@@ -762,6 +819,9 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					child.Bounds = new WidgetBounds(
 						surface.X - layout.Main.X, surface.Y - layout.Main.Y,
 						surface.Width, surface.Height);
+					if (child.Id == "LOBBY_OPTIONS_BIN")
+						foreach (var optionsScroll in child.Children.OfType<ScrollPanelWidget>())
+							optionsScroll.Bounds = new WidgetBounds(0, 0, child.Bounds.Width, child.Bounds.Height);
 				}
 			}
 
@@ -808,6 +868,24 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			}
 		}
 
+		// The classic roster is denser than poster cards. Keep touch targets intact
+		// while fitting translated headings and values within their original columns.
+		internal static void ApplySovietRosterFonts(Widget root)
+		{
+			if (root is LabelWidget label)
+				label.Font = "SettingsBold";
+			if (root is ButtonWidget button)
+			{
+				button.Font = "SettingsBold";
+				if (button is DropDownButtonWidget)
+					IosResponsiveText.Configure(button);
+			}
+			if (root is TextFieldWidget field)
+				field.Font = "SettingsRegular";
+			foreach (var child in root.Children)
+				ApplySovietRosterFonts(child);
+		}
+
 		int[] MeasurePlayerColumns(IosMenuLayoutPolicy policy)
 		{
 			var widths = new[] { 2 * policy.MinimumTarget, policy.MinimumTarget,
@@ -831,9 +909,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					// text before the new row bounds have been applied.
 					var rawPhoneContent = policy.IsPhone && (widget.Id == "NAME" ||
 						widget.Id == "SLOT_OPTIONS" || widget.Id == "FACTION");
-					var text = rawPhoneContent ? "" : widget is LabelWidget label ? label.GetText() :
-						widget is ButtonWidget button ? button.GetText() :
-						widget is TextFieldWidget field ? field.Text : "";
+					var text = rawPhoneContent ? "" : IosResponsiveText.SourceText(widget);
 					var font = widget is LabelWidget l ? l.Font : widget is ButtonWidget b ? b.Font :
 						widget is TextFieldWidget f ? f.Font : (Platform.UsesMobileLayout ? "IosRegular" : "SettingsRegular");
 					var decoration = widget is DropDownButtonWidget ? Math.Max(16, policy.MinimumTarget / 2) : 0;
@@ -857,6 +933,9 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 						measured = Math.Max(measured, factions.Values.Where(f => f.Selectable)
 							.Select(f => Game.Renderer.Fonts[font].Measure(FluentProvider.GetMessage(f.Name)).X)
 							.DefaultIfEmpty(0).Max());
+					if (i == 3)
+						measured = Math.Max(measured, Game.Renderer.Fonts[font].Measure(
+							FluentProvider.GetMessage("label-no-team")).X);
 					if (i == 4)
 						measured = Math.Max(measured, Game.Renderer.Fonts[font].Measure(
 							FluentProvider.GetMessage("button-color-chooser-random")).X);
@@ -980,6 +1059,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		static void LayoutIosPlayerRow(
 			Widget row, IosLobbyLayout layout, IosMenuLayoutPolicy policy, bool isSkirmish)
 		{
+			if (LobbyPosterArt.IsMobileSoviet && !policy.IsPhone)
+				ApplySovietRosterFonts(row);
 			row.Bounds.X = layout.PlayerRow.X;
 			row.Bounds.Width = layout.PlayerRow.Width;
 			row.Bounds.Height = layout.PlayerRow.Height;
@@ -1088,10 +1169,63 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 		// Only the redesigned RA2 lobby opts into this skin. Common lobby templates
 		// remain reusable by other mods and retain their network and visibility bindings.
+		static void ApplyClassicOptionsStyle(Widget root, bool touch)
+		{
+			if (root is LabelWidget label)
+				label.Font = touch ? "IosRegular" : "SettingsRegular";
+			if (root is CheckboxWidget check)
+				check.Font = touch ? "IosRegular" : "SettingsRegular";
+			else if (root is ButtonWidget b)
+				b.Font = touch ? "IosBold" : "SettingsBold";
+			if (root is CheckboxWidget checkbox)
+			{
+				checkbox.Background = "settings-v2-checkbox";
+				checkbox.BoxSize = 24;
+				// Preserve complete localized labels within compact phone columns.
+				// The checkbox keeps its full touch target when its caption needs a smaller font.
+				var caption = checkbox.GetText?.Invoke() ?? "";
+				var captionWidth = Math.Max(1, checkbox.Bounds.Width - checkbox.BoxSize - 8);
+				if (Game.Renderer != null && Game.Renderer.Fonts[checkbox.Font].Measure(caption).X > captionWidth)
+					checkbox.Font = new[] { "SettingsRegular", "Regular", "Small" }
+						.FirstOrDefault(font => Game.Renderer.Fonts[font].Measure(caption).X <= captionWidth)
+						?? "Small";
+			}
+			else if (root is DropDownButtonWidget dropdown)
+			{
+				dropdown.Background = "settings-v2-control";
+				dropdown.ShowSeparator = false;
+				dropdown.PreparePanel = popup => ApplyClassicOptionsStyle(popup, touch);
+			}
+			else if (root is ScrollItemWidget item)
+				item.SetBackground("settings-v2-control");
+			else if (root is ButtonWidget button)
+				button.Background = "settings-v2-control";
+			else if (root is ScrollPanelWidget panel)
+			{
+				panel.Background = "cc-mp-surface";
+				panel.ScrollBarBackground = "settings-v2-control";
+				panel.Button = "settings-v2-control";
+			}
+			foreach (var child in root.Children)
+				ApplyClassicOptionsStyle(child, touch);
+		}
+
 		internal static void ApplySovietLobbyStyle(Widget root, bool touch)
 		{
+			// Dynamically built room controls own their font sizes, selection and primary states.
+			if (LobbyPosterArt.SovietConsole && (root?.Id is "POSTER_LOBBY" or "ROOM_MAP_DOWNLOAD_PAGE"))
+				return;
 			if (root == null)
 				return;
+			if (root.Id == "LOBBY_OPTIONS_BIN")
+			{
+				if (root.GetOrNull("MATCH_OPTIONS_SKIN") != null)
+					return;
+				var tabletSoviet = LobbyPosterArt.IsMobileSoviet && !IosMenuLayoutPolicy.Create(
+					true, IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution)).IsPhone;
+				ApplyClassicOptionsStyle(root, touch && !tabletSoviet);
+				return;
+			}
 
 			var regular = touch ? "IosRegular" : "SettingsRegular";
 			var bold = touch ? "IosBold" : "SettingsBold";
@@ -1125,7 +1259,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					if (button.Background != "cc-mp-control" || dropdown.PreparePanel == null)
 						dropdown.PreparePanel += popup => ApplySovietLobbyStyle(popup, touch);
 				}
-				button.Background = "cc-mp-control";
+				button.Background = button is LobbyPosterButtonWidget ? "lobby-metal-control" : "cc-mp-control";
 				button.Font = bold;
 			}
 			else if (root is ScrollPanelWidget scroll)
@@ -1143,7 +1277,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				slider.TrackHeight = 4;
 				slider.Ticks = 0;
 			}
-			else if (root is BackgroundWidget background)
+			else if (root is BackgroundWidget background && root is not LobbyPosterPanelWidget)
 				background.Background = "cc-mp-surface";
 
 			foreach (var child in root.Children)
@@ -1366,11 +1500,16 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			if (disposing && !disposed)
 			{
 				disposed = true;
+				orderManager.RoomMods.Changed -= ModLibraryChanged;
 				safeStartState.Reset();
+				posterCountryFlags?.Dispose();
+				posterModPreviews?.Dispose();
+				Game.RoomModDataChanged -= RefreshRoomRuntime;
 				Game.LobbyInfoChanged -= UpdateCurrentMap;
 				Game.LobbyInfoChanged -= UpdatePlayerList;
 				Game.LobbyInfoChanged -= UpdateDiscordStatus;
 				Game.LobbyInfoChanged -= UpdateSpawnOccupants;
+				Game.LobbyInfoChanged -= UpdateOptions;
 				Game.LobbyInfoChanged -= StartStatusLobbyInfoChanged;
 				Game.BeforeGameStart -= OnGameStart;
 				Game.ConnectionStateChanged -= ConnectionStateChanged;
@@ -1395,15 +1534,37 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				return true;
 
 			var resolution = Game.Renderer.Resolution;
-			var snapshot = IosScreenMetrics.SnapshotFor(resolution);
+			var snapshot = SovietOnlineLayout.Screen(resolution);
 			return resolution != iosLayoutResolution || snapshot.NativePointSize != iosNativePointSize ||
 				snapshot.SafeBounds != iosSafeBounds;
 		}
 
 		public override void Tick()
 		{
+			// The room state can arrive before this window is constructed, and map rules
+			// can finish loading without another LobbyInfoChanged notification.
+			if (initialStatePending || !ReferenceEquals(displayedWorldInfo, map?.WorldActorInfo) ||
+				!ReferenceEquals(displayedPlayerInfo, map?.PlayerActorInfo))
+			{
+				initialStatePending = false;
+				displayedWorldInfo = map?.WorldActorInfo;
+				displayedPlayerInfo = map?.PlayerActorInfo;
+				Game.RunAfterTick(() =>
+				{
+					if (disposed)
+						return;
+					UpdateCurrentMap();
+					UpdatePlayerList();
+					UpdateSpawnOccupants();
+					UpdateOptions();
+				});
+			}
+
 			if (IosLobbyLayoutChanged())
 				ApplyIosLobbyLayout();
+
+			UpdatePosterLobbyLayout();
+			LayoutModLibrary();
 
 			if (lobby.GetOrNull("LOBBY_CONTENT") != null && panel == PanelType.Options)
 				ApplySovietLobbyStyle(lobby.GetOrNull("LOBBY_OPTIONS_BIN"), Platform.UsesMobileLayout);
@@ -1442,6 +1603,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 		void INotificationHandler<TextNotification>.Handle(TextNotification notification)
 		{
+			posterNoticeText=notification.Prefix+" "+notification.Text;posterNoticeUntil=Game.RunTime+6000;
 			if (!ShouldDisplayNotification(skirmishMode, notification.Pool))
 				return;
 
@@ -1483,6 +1645,16 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			}
 		}
 
+		public void RefreshRoomRuntime(ModData next)
+		{
+			if (disposed || !ReferenceEquals(orderManager, Game.ActiveOrderManager)) return;
+			modData = next; modRules = next.DefaultRules; services = next.Manifest.Get<WebServices>();
+			colorManager = modRules.Actors[SystemActors.World].TraitInfo<IColorPickerManagerInfo>();
+			map = MapCache.UnknownMap; factionCatalogWorld = null; displayedWorldInfo = null; displayedPlayerInfo = null;
+			safeStartState.Reset(); initialStatePending = true;
+			UpdateCurrentMap(); UpdatePlayerList(); UpdateSpawnOccupants(); UpdateOptions(); StartStatusLobbyInfoChanged();
+		}
+
 		void UpdateCurrentMap()
 		{
 			mapStatus = orderManager.LobbyInfo.GlobalSettings.MapStatus;
@@ -1498,8 +1670,23 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				modData.MapCache.QueryRemoteMapDetails(services.MapRepository, new[] { uid });
 		}
 
+		void UpdateFactionCatalog()
+		{
+			var defaultWorld = modRules.Actors[SystemActors.World];
+			var mode = modData.RuntimeMapOverlay?.ModeId;
+			var world = map?.WorldActorInfo ?? defaultWorld;
+			if (ReferenceEquals(world, factionCatalogWorld))
+				return;
+
+			factionCatalogWorld = world;
+			factions.Clear();
+			foreach (var entry in LobbyFactionCatalog.Create(defaultWorld, world, mode))
+				factions.Add(entry.Key, entry.Value);
+		}
+
 		void UpdatePlayerList()
 		{
+			UpdateFactionCatalog();
 			if (orderManager.LocalClient == null)
 				return;
 
@@ -1622,6 +1809,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				LayoutIosPlayerRows(iosLobbyLayout, iosLayoutPolicy, skirmishMode);
 				if (lobby.GetOrNull("LOBBY_CONTENT") != null)
 					ApplySovietLobbyStyle(players, Platform.UsesMobileLayout);
+				if (LobbyPosterArt.IsMobileSoviet && !iosLayoutPolicy.IsPhone)
+					ApplySovietRosterFonts(players);
 			}
 
 			// Joining clients may occupy a row below the small-screen viewport.
@@ -1693,7 +1882,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 		void UpdateOptions()
 		{
-			if (map == null || map.WorldActorInfo == null)
+			if (map == null || map.WorldActorInfo == null || map.PlayerActorInfo == null)
 				return;
 
 			var mapOptions = map.PlayerActorInfo.TraitInfos<ILobbyOptions>()
@@ -1703,6 +1892,20 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				.OrderBy(o => o.DisplayOrder)
 				.ToArray();
 
+			if (!preferencesApplied && orderManager.LocalClient != null && modData.Manifest.Id == "ra2")
+			{
+				preferencesApplied = true;
+				if (orderManager.LocalClient.IsAdmin && !orderManager.GameStarted)
+				{
+					var saved = LobbyPreferenceSettings.Read(Game.Settings.Game.LobbyPreferences);
+					foreach (var option in mapOptions)
+						if (!option.IsLocked && saved.TryGetValue(option.Id, out var value) && option.Values.ContainsKey(value) &&
+							!orderManager.LobbyInfo.GlobalSettings.OptionStateOrDefault(option.Id, option.DefaultValue).IsLocked &&
+							value != orderManager.LobbyInfo.GlobalSettings.OptionOrDefault(option.Id, option.DefaultValue))
+							orderManager.IssueOrder(Order.Command($"option {option.Id} {value}"));
+				}
+			}
+
 			resetOptionsButtonEnabled = mapOptions.Any(o =>
 				o.DefaultValue != orderManager.LobbyInfo.GlobalSettings.OptionOrDefault(o.Id, o.DefaultValue));
 		}
@@ -1710,6 +1913,12 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		void OnGameStart()
 		{
 			Ui.CloseWindow();
+			if (!skirmishMode && posterRoot != null && !(OpenRA.Saves.GameSaveProgress.Active && OpenRA.Saves.GameSaveProgress.Loading))
+			{
+				LobbyPosterLoadingPresentation.Begin(orderManager.LobbyInfo, factions, map.Title);
+				// This callback runs on the initialized game/render thread, outside UIKit startup.
+				modData.LoadScreen.Display();
+			}
 
 			var state = skirmishMode ? DiscordState.PlayingSkirmish : DiscordState.PlayingMultiplayer;
 			var details = map.Title + " - " + orderManager.LobbyInfo.GlobalSettings.ServerName;
@@ -1725,11 +1934,14 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		public string Name;
 		public string Description;
 		public string Side;
+		public string Icon;
 	}
 
 	sealed class DropDownOption
 	{
 		public string Title;
+		public string Detail;
+		public string PreviewPath;
 		public Func<bool> IsSelected = () => false;
 		public Action OnClick;
 	}

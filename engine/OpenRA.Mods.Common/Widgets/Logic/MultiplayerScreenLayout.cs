@@ -11,14 +11,18 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		}
 
 		public static WidgetBounds ContentBounds(IosScreenSnapshot snapshot, int maximumWidth = 0, int maximumHeight = 0,
-			bool compactPhone = false)
+			bool compactPhone = false, int phoneFrameInset = 26)
 		{
 			var safe = snapshot.SafeBounds;
 			if (compactPhone && IosMenuLayoutPolicy.Create(true, snapshot).IsPhone)
 			{
-				var border = snapshot.LogicalPoints(2);
-				return new WidgetBounds(safe.Left + border, safe.Top + border,
-					Math.Max(1, safe.Width - 2 * border), Math.Max(1, safe.Height - 2 * border));
+				var border = snapshot.LogicalPoints(Math.Max(2, phoneFrameInset));
+				var frameLeft = Math.Max(safe.Left, border);
+				var frameTop = Math.Max(safe.Top, border);
+				var frameRight = Math.Min(safe.Right, snapshot.EffectiveSize.Width - border);
+				var frameBottom = Math.Min(safe.Bottom, snapshot.EffectiveSize.Height - border);
+				return new WidgetBounds(frameLeft, frameTop,
+					Math.Max(1, frameRight - frameLeft), Math.Max(1, frameBottom - frameTop));
 			}
 			var insetX = (int)Math.Ceiling(snapshot.EffectiveSize.Width * .04);
 			var verticalInset = snapshot.NativePointSize.Height >= 600 ? .06 : .04;
@@ -36,6 +40,30 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				height = Math.Min(height, snapshot.LogicalPoints(maximumHeight));
 			return new WidgetBounds(left + (right - left - width) / 2,
 				top + (bottom - top - height) / 2, width, height);
+		}
+
+		// The frame may extend beneath device chrome. Its own inner gutter protects controls.
+		public static WidgetBounds PhoneSurfaceBounds(IosScreenSnapshot snapshot, int innerClearance)
+		{
+			var safe = snapshot.SafeBounds;
+			var left = Math.Max(0, safe.Left - innerClearance);
+			var top = Math.Max(0, safe.Top - innerClearance);
+			var right = Math.Min(snapshot.EffectiveSize.Width, safe.Right + innerClearance);
+			var bottom = Math.Min(snapshot.EffectiveSize.Height, safe.Bottom + innerClearance);
+			return new WidgetBounds(left, top, Math.Max(1, right - left), Math.Max(1, bottom - top));
+		}
+
+		// The poster frame can extend behind the camera, but the full-screen
+		// configuration sheet has its own margins. Derive it from the screen once
+		// and convert back to the poster's local coordinates, even after rotation.
+		public static WidgetBounds ConfigurationBounds(IosScreenSnapshot snapshot, bool touch,
+			WidgetBounds poster, int2 posterOrigin)
+		{
+			if (!touch || !(snapshot.IsCompactPhone || LobbyConfigurationLayout.IsExpandedPhone(snapshot, touch)))
+				return poster;
+
+			var local = IosTouchWidgetPolicy.RelativeToRoot(snapshot.SafeBounds, posterOrigin);
+			return new WidgetBounds(local.X, local.Y, local.Width, local.Height);
 		}
 
 		public static WidgetBounds FilterPanelBounds(IosScreenSnapshot snapshot, int preferredWidth, int rowCount)

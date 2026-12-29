@@ -52,6 +52,9 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			registerPanel(panelID, label, InitPanel, ResetPanel);
 		}
 
+		bool IsDesktop => !Platform.UsesMobileLayout && !IosSettingsLayout.ForPreview(
+			Environment.GetEnvironmentVariable("NUKEHOUR_SETTINGS_PREVIEW"), Game.Renderer.Resolution).Enabled;
+
 		bool IsCustom => selected.Id.StartsWith("custom-", StringComparison.Ordinal);
 		bool IsPhone => (Platform.UsesMobileLayout ? IosSettingsLayout.ForSnapshot(true,
 			IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution)) :
@@ -71,8 +74,10 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			var picker = panel.Get<DropDownButtonWidget>("AI_PRESET");
 			picker.GetText = () => DisplayName(selected);
 			picker.IsDisabled = () => editing;
-			picker.OnClick = () => Show(picker, AiDifficultyCatalog.OfficialProfiles.Concat(profiles), DisplayName, p => p.Id == selected.Id,
-				p => { selected = AiDifficultyCatalog.Normalize(p); Cancel(); });
+			picker.OnClick = () => AiDifficultyPicker.Show(Game.ModData,
+				AiDifficultyCatalog.OfficialProfiles.Concat(profiles).Select(p => new AiDifficultyChoice(
+					DisplayName(p), p, p.Id == selected.Id,
+					() => { selected = AiDifficultyCatalog.Normalize(p); Cancel(); })));
 			var style = panel.Get<DropDownButtonWidget>("AI_STYLE");
 			style.IsDisabled = () => !editing;
 			style.GetText = () => StyleName(draft.Style);
@@ -89,21 +94,18 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			panel.Get<LabelWidget>("AI_BONUSES").GetText = () => FluentProvider.GetMessage(Bonuses,
 				"income", draft.IncomePercent, "speed", draft.ProductionSpeedPercent);
 
-			Button("AI_CREATE", () =>
+			Button("AI_CREATE", CreateDraft, () => editing || profiles.Count >= AiDifficultyPresets.MaximumCount);
+			Button("AI_EDIT", () =>
 			{
-				draft = AiDifficultyCatalog.Normalize(selected);
-				draft.Id = AiDifficultyCatalog.CreateCustom(selected.BaseDifficulty).Id;
-				var prefix = DisplayName(selected);
-				if (prefix.Length > 14) prefix = prefix[..14];
-				var suffix = FluentProvider.GetMessage(CustomSuffix);
-				var index = 1;
-				do { draft.Name = $"{prefix} {suffix} {index++}"; }
-				while (profiles.Any(p => p.Name == draft.Name));
-				editing = true;
-				status = "";
-				Refresh();
-			}, () => editing || profiles.Count >= AiDifficultyPresets.MaximumCount);
-			Button("AI_EDIT", () => { editing = true; status = ""; Refresh(); }, () => editing || !IsCustom);
+				if (!IsCustom)
+					CreateDraft();
+				else
+				{
+					editing = true;
+					status = "";
+					Refresh();
+				}
+			}, () => editing || (!IsCustom && profiles.Count >= AiDifficultyPresets.MaximumCount));
 			Button("AI_SAVE", () =>
 			{
 				draft.Name = name.Text;
@@ -134,8 +136,43 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				panel.Get(id).IsVisible = () => !IsPhone || !editing;
 			foreach (var id in new[] { "AI_NAME_ROW", "AI_STYLE_ROW", "AI_INTERVAL_ROW", "AI_WAVE_ROW", "AI_EXPANSION_ROW", "AI_INCOME_ROW", "AI_SPEED_ROW", "AI_SAVE_ROW", "AI_CANCEL_ROW", "AI_RESET_ROW" })
 				panel.Get(id).IsVisible = () => !IsPhone || editing;
+			if (!IsPhone)
+			{
+				panel.Get("AI_NAME_ROW").IsVisible = () => editing;
+				panel.Get("AI_BONUSES_ROW").IsVisible = () => false;
+				foreach (var id in new[] { "AI_CREATE_ROW", "AI_EDIT_ROW", "AI_DELETE_ROW", "AI_DEFAULT_ROW" })
+					panel.Get(id).IsVisible = () => !editing;
+				foreach (var id in new[] { "AI_SAVE_ROW", "AI_CANCEL_ROW", "AI_RESET_ROW" })
+					panel.Get(id).IsVisible = () => editing;
+				panel.Get<ButtonWidget>("AI_CREATE").GetText = () => FluentProvider.GetMessage("ai-desktop-create");
+				panel.Get<ButtonWidget>("AI_DEFAULT").GetText = () => FluentProvider.GetMessage("ai-desktop-default");
+				panel.Get<ButtonWidget>("AI_EDIT").GetText = () => FluentProvider.GetMessage("ai-desktop-edit");
+				panel.Get<ButtonWidget>("AI_DELETE").GetText = () => FluentProvider.GetMessage("ai-desktop-delete");
+				style.IsVisible = () => editing;
+				panel.Get("AI_STYLE_ROW").AddChild(new LabelWidget(Game.ModData)
+				{
+					Id = "AI_STYLE_VALUE", GetText = () => StyleName(draft.Style), IsVisible = () => !editing
+				});
+				foreach (var id in new[] { "AI_INTERVAL", "AI_WAVE", "AI_EXPANSION", "AI_INCOME", "AI_SPEED" })
+					panel.Get<SliderWidget>(id).IsVisible = () => editing;
+			}
 			Refresh();
 			return () => { Cancel(); return false; };
+		}
+
+		void CreateDraft()
+		{
+			draft = AiDifficultyCatalog.Normalize(selected);
+			draft.Id = AiDifficultyCatalog.CreateCustom(selected.BaseDifficulty).Id;
+			var prefix = DisplayName(selected);
+			if (prefix.Length > 14) prefix = prefix[..14];
+			var suffix = FluentProvider.GetMessage(CustomSuffix);
+			var index = 1;
+			do { draft.Name = $"{prefix} {suffix} {index++}"; }
+			while (profiles.Any(p => p.Name == draft.Name));
+			editing = true;
+			status = "";
+			Refresh();
 		}
 
 		void Button(string id, Action click, Func<bool> disabled)

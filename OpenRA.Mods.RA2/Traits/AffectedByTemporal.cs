@@ -10,6 +10,11 @@
 #endregion
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using OpenRA.Activities;
+using OpenRA.GameRules;
+using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Primitives;
 using OpenRA.Traits;
@@ -23,17 +28,11 @@ namespace OpenRA.Mods.RA2.Traits
 		[Desc("Condition granted while temporal erasure is in progress.")]
 		public readonly string Condition = null;
 
-		[Desc("Ticks without a temporal hit before erasure progress begins to recover.")]
-		public readonly int RevokeDelay = 8;
-
-		[Desc("Temporal damage removed per tick after RevokeDelay. Use 0 to disable recovery.")]
-		public readonly int RecoveryRate = 8;
-
 		[Desc("Fixed temporal damage required to erase the actor. Use -1 to derive it from maximum health.")]
 		public readonly int EraseDamage = -1;
 
 		[Desc("Percentage of maximum health required when EraseDamage is -1.")]
-		public readonly int EraseDamageMultiplier = 500;
+		public readonly int EraseDamageMultiplier = 1000;
 
 		[Desc("Damage types used for kill attribution, objectives, and death-effect filtering.")]
 		public readonly BitSet<DamageType> EraseDamageTypes = new("Temporal");
@@ -56,19 +55,39 @@ namespace OpenRA.Mods.RA2.Traits
 		public override object Create(ActorInitializer init) { return new AffectedByTemporal(init, this); }
 	}
 
-	public sealed class AffectedByTemporal : ConditionalTrait<AffectedByTemporalInfo>, ITick, ISelectionBar
+	public sealed class AffectedByTemporal : ConditionalTrait<AffectedByTemporalInfo>, ITick, ISelectionBar, IAttackDisabled
 	{
 		readonly Actor self;
 		readonly int requiredDamage;
 
-		[Sync]
+		[Sync(IosHashMethod = nameof(HashTemporalDamage))]
 		int temporalDamage;
 
-		[Sync]
-		int recoveryDelay;
-
+		readonly Dictionary<Actor, Channel> channels = new();
+		int nextChannelToken;
 		int conditionToken = Actor.InvalidConditionToken;
 		Actor lastDamager;
+		BitSet<DamageType> eraseDamageTypes;
+
+		sealed class Channel
+		{
+			public Actor Source;
+			public Actor Controller;
+			public Armament Armament;
+			public Player SourceOwner;
+			public Player Owner;
+			public Player TargetOwner;
+			public WPos Origin;
+			public int Generation;
+			public int Damage;
+			public int Token;
+			public Activity Activity;
+			public WeaponInfo Weapon;
+			public BitSet<DamageType> DamageTypes;
+		}
+
+		public bool IsFrozen => !IsTraitDisabled && !self.IsDead && channels.Count > 0;
+		bool IAttackDisabled.AttackDisabled => IsFrozen;
 
 		public AffectedByTemporal(ActorInitializer init, AffectedByTemporalInfo info)
 			: base(info)
@@ -80,48 +99,113 @@ namespace OpenRA.Mods.RA2.Traits
 				(int)Math.Clamp(healthScaledDamage, 1, int.MaxValue);
 		}
 
-		public void AddDamage(int damage, Actor damager, BitSet<DamageType> damageTypes)
+		// Temporal Damage is a per-tick channel strength, not a conventional hit.
+		public void AddDamage(int damage, Actor damager, BitSet<DamageType> damageTypes, WeaponInfo weapon = null)
 		{
-			if (IsTraitDisabled || damage <= 0 || self.IsDead || self.Disposed)
+			if (IsTraitDisabled || damage <= 0 || self.IsDead || self.Disposed || damager == null || damager.IsDead)
 				return;
 
-			lastDamager = damager;
-			recoveryDelay = Math.Max(0, Info.RevokeDelay);
-			temporalDamage = (int)Math.Min(requiredDamage, (long)temporalDamage + damage);
+			// Interrupt outgoing channels immediately, including simultaneous temporal attacks.
+			self.CancelActivity();
+			var armament = weapon == null ? null : damager.TraitsImplementing<Armament>().FirstOrDefault(a => a.Weapon == weapon);
+			var controller = armament?.AttackController ?? damager;
+			nextChannelToken = nextChannelToken == int.MaxValue ? 1 : nextChannelToken + 1;
+			channels[damager] = new Channel
+			{
+				Source = damager, SourceOwner = damager.Owner, Controller = controller, Armament = armament,
+				Owner = controller.Owner, TargetOwner = self.Owner, Origin = controller.CenterPosition,
+				Generation = controller.Generation, Damage = damage, Token = nextChannelToken,
+				Activity = controller.CurrentActivity?.ActivitiesImplementing<Attack>()
+					.FirstOrDefault(a => a.State == ActivityState.Active || a.State == ActivityState.Queued) ?? controller.CurrentActivity,
+				Weapon = weapon,
+				DamageTypes = damageTypes.IsEmpty ? Info.EraseDamageTypes : damageTypes,
+			};
 
 			if (conditionToken == Actor.InvalidConditionToken && !string.IsNullOrEmpty(Info.Condition))
 				conditionToken = self.GrantCondition(Info.Condition);
-
-			if (temporalDamage < requiredDamage)
-				return;
-
-			// A real kill (rather than Dispose) preserves score, campaign objective,
-			// and attacker attribution while the Temporal damage type suppresses
-			// conventional death animations and wrecks.
-			self.Kill(lastDamager, damageTypes.IsEmpty ? Info.EraseDamageTypes : damageTypes);
-			PlayEraseSound();
 		}
+
+		bool ChannelIsActive(Channel channel)
+		{
+			var source = channel.Controller;
+			if (channel.Source.IsDead || channel.Source.Owner != channel.SourceOwner ||
+				(channel.Armament?.AttackController ?? channel.Source) != source ||
+				channel.Source.TraitsImplementing<IAttackDisabled>().Any(t => t.AttackDisabled))
+				return false;
+
+			if (source.IsDead || !source.IsInWorld || source.Owner != channel.Owner || self.Owner != channel.TargetOwner ||
+				source.Generation != channel.Generation || source.CenterPosition != channel.Origin ||
+				source.TraitsImplementing<IAttackDisabled>().Any(t => t.AttackDisabled))
+				return false;
+
+			var target = Target.FromActor(self);
+			if (channel.Weapon != null && !channel.Source.TraitsImplementing<Armament>().Any(a =>
+				!a.IsTraitDisabled && !a.IsTraitPaused && a.Weapon == channel.Weapon &&
+				target.IsInRange(source.CenterPosition, a.MaxRange()) &&
+				(a.Weapon.MinRange == WDist.Zero || !target.IsInRange(source.CenterPosition, a.Weapon.MinRange))))
+				return false;
+
+			if (channel.Activity != null && channel.Activity.State != ActivityState.Active && channel.Activity.State != ActivityState.Queued)
+				return false;
+
+			if (channel.Activity is Attack)
+				return channel.Activity.GetTargets(source).Any(t => t.Type == TargetType.Actor && t.Actor == self);
+
+			// Turrets may fire opportunistically without an activity.
+			return source.TraitsImplementing<AttackFollow>().Any(a =>
+			{
+				if (a.IsTraitDisabled || a.IsTraitPaused)
+					return false;
+
+				var effectiveTarget = a.RequestedTarget.IsValidFor(source) ? a.RequestedTarget : a.OpportunityTarget;
+				return effectiveTarget.Type == TargetType.Actor && effectiveTarget.Actor == self;
+			});
+		}
+
+		public int ChannelTokenFor(Actor source)
+			=> source != null && channels.TryGetValue(source, out var channel) ? channel.Token : 0;
+
+		public bool ChannelActive(Actor source, int token)
+			=> IsFrozen && source != null && channels.TryGetValue(source, out var channel) &&
+				channel.Token == token && ChannelIsActive(channel);
 
 		void ITick.Tick(Actor self)
 		{
-			if (temporalDamage <= 0 || self.IsDead)
+			if (self.IsDead || channels.Count == 0)
 				return;
 
-			// RejectsOrders clears the activity when freezing starts. Keep clearing
-			// any internally generated AutoTarget activity until time resumes too.
-			self.CancelActivity();
-
-			if (recoveryDelay > 0)
+			long damage = 0;
+			foreach (var channel in channels.Values.ToArray())
 			{
-				recoveryDelay--;
+				if (!ChannelIsActive(channel))
+				{
+					channels.Remove(channel.Source);
+					continue;
+				}
+
+				damage += channel.Damage;
+				lastDamager = channel.Source;
+				eraseDamageTypes = channel.DamageTypes;
+			}
+
+			if (channels.Count == 0)
+			{
+				// LetGo in the retail game discards all erasure progress and restores
+				// the target's normal behavior immediately, without changing its HP.
+				temporalDamage = 0;
+				lastDamager = null;
+				RevokeCondition();
 				return;
 			}
 
-			if (Info.RecoveryRate > 0)
-				temporalDamage = Math.Max(0, temporalDamage - Info.RecoveryRate);
+			self.CancelActivity();
+			temporalDamage = (int)Math.Min(requiredDamage, temporalDamage + damage);
+			if (temporalDamage < requiredDamage)
+				return;
 
-			if (temporalDamage == 0)
-				RevokeCondition();
+			// Preserve statistics/objective attribution without conventional death effects.
+			self.Kill(lastDamager, eraseDamageTypes);
+			PlayEraseSound();
 		}
 
 		void PlayEraseSound()
@@ -157,9 +241,11 @@ namespace OpenRA.Mods.RA2.Traits
 		protected override void TraitDisabled(Actor self)
 		{
 			temporalDamage = 0;
-			recoveryDelay = 0;
+			channels.Clear();
 			lastDamager = null;
 			RevokeCondition();
 		}
+
+		static int HashTemporalDamage(object trait) => ((AffectedByTemporal)trait).temporalDamage;
 	}
 }

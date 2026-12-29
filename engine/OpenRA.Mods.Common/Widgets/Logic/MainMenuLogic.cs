@@ -127,7 +127,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					profile == IosMainMenuShellProfile.Tablet ? 0.075 : 0.095));
 				var targetY = Ratio(panel.Height,
 					profile == IosMainMenuShellProfile.Tablet ? 0.844 : 0.846);
-				var auxiliaryY = Math.Min(targetY, panel.Height - auxiliaryHeight);
+				var footerBottom = policy.IsPhone ? policy.SafeBounds.Bottom : panel.Height;
+				var auxiliaryY = Math.Min(targetY, footerBottom - auxiliaryHeight);
 				for (var i = 0; i < auxiliaryCount; i++)
 				{
 					var left = utilityLeft + i * (auxiliaryWidth + utilityGap);
@@ -226,6 +227,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		readonly World world;
 		readonly ContentInstallerFileSystemLoader contentInstaller;
 		readonly Widget mainMenu;
+		readonly Widget singleplayerMenu;
+		readonly Widget[] singleplayerControls;
 		readonly Widget[] mainMenuControls;
 		readonly ButtonWidget languageButton;
 		readonly bool hasSingleplayerMenu;
@@ -242,6 +245,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		static bool fetchedNews;
 
 		protected static MenuPanel lastGameState = MenuPanel.None;
+		static Session skirmishRoomToRestore;
 		static string pendingRankedResultMatchId;
 		static string pendingRankedResultOpponent;
 		MenuType SingleplayerOrMain => hasSingleplayerMenu ? MenuType.Singleplayer : MenuType.Main;
@@ -249,9 +253,17 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		bool newsOpen;
 		readonly Stopwatch skirmishTransition = new();
 
+		static bool ShouldPlayMenuTransition(MenuType previous, MenuType next) =>
+			previous != MenuType.StartupPrompts && previous != MenuType.None &&
+			next != MenuType.None && previous != next;
+
 		void SwitchMenu(MenuType type)
 		{
+			if (ShouldPlayMenuTransition(menuType, type))
+				Ui.PlayMenuSound(type == MenuType.Main ? "MenuClose" : "MenuOpen", completePair: true);
 			menuType = type;
+
+			Game.ReportUpdateMenuState(type == MenuType.Main);
 
 			DiscordService.UpdateStatus(DiscordState.InMenu);
 
@@ -267,8 +279,12 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			if (Platform.IsAndroid && modData.Manifest.Id == "ra2")
 			{
 				// Prepare the last selected lobby map while the startup screen is still visible.
-				var initialMap = modData.MapCache.ChooseInitialMap(modData.MapCache.PickLastModifiedMap(MapVisibility.Lobby) ?? Game.Settings.Server.Map, Game.CosmeticRandom);
-				try { modData.MapCache[initialMap].LoadRuleset(); }
+				try
+				{
+					var initialMap = modData.MapCache.ChooseInitialMap(modData.MapCache.PickLastModifiedMap(MapVisibility.Lobby) ?? Game.Settings.Server.Map, Game.CosmeticRandom);
+					if (!string.IsNullOrEmpty(initialMap))
+						modData.MapCache[initialMap].LoadRuleset();
+				}
 				catch (Exception e) { Log.Write("debug", $"Initial lobby rules warmup failed: {e.Message}"); }
 				var screen = IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution);
 				if (IosMenuLayoutPolicy.Create(true, screen).IsPhone)
@@ -292,23 +308,35 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			mainMenu.IsVisible = () => menuType == MenuType.Main;
 
 			var singleplayerButton = mainMenu.Get<ButtonWidget>("SINGLEPLAYER_BUTTON");
-			singleplayerButton.OnClick = StartSkirmishGame;
+			singleplayerButton.OnClick = () =>
+			{
+				if (hasSingleplayerMenu)
+					SwitchMenu(MenuType.Singleplayer);
+				else
+					StartSkirmishGame();
+			};
 
 			var multiplayerButton = mainMenu.Get<ButtonWidget>("MULTIPLAYER_BUTTON");
 			multiplayerButton.OnClick = OpenMultiplayerPanel;
 
 			var hasMissions = modData.MapCache
 				.Any(p => p.Status == MapStatus.Available && p.Visibility.HasFlag(MapVisibility.MissionSelector));
-			var campaignButton = mainMenu.Get<ButtonWidget>("CAMPAIGN_BUTTON");
+			var homeSettingsButton = mainMenu.GetOrNull<ButtonWidget>("HOME_SETTINGS_BUTTON");
+			var campaignButton = homeSettingsButton ?? mainMenu.Get<ButtonWidget>("CAMPAIGN_BUTTON");
 			campaignButton.OnClick = () => OpenMissionBrowserPanel(
 				modData.MapCache.PickLastModifiedMap(MapVisibility.MissionSelector), MenuType.Main);
-			campaignButton.Disabled = !hasMissions;
+			campaignButton.Disabled = homeSettingsButton == null && !hasMissions && !ReleaseEditionPolicy.RestrictedModes;
+			if (homeSettingsButton != null)
+				homeSettingsButton.OnClick = OpenSettingsPanel;
 
 			contentInstaller = modData.FileSystemLoader as ContentInstallerFileSystemLoader;
 			this.world = world;
 
-			var settingsButton = mainMenu.Get<ButtonWidget>("SETTINGS_BUTTON");
-			settingsButton.OnClick = OpenSettingsPanel;
+			var resourceButton = mainMenu.GetOrNull<ButtonWidget>("RESOURCE_BUTTON");
+			var settingsButton = resourceButton ?? mainMenu.Get<ButtonWidget>("SETTINGS_BUTTON");
+			settingsButton.OnClick = resourceButton != null ? OpenResourceManagement : OpenSettingsPanel;
+			if (resourceButton != null)
+				resourceButton.Disabled = !Platform.UsesMobileLayout && contentInstaller == null;
 
 			var thanksButton = mainMenu.Get<ButtonWidget>("THANKS_BUTTON");
 			thanksButton.OnClick = OpenSpecialThanksPanel;
@@ -322,10 +350,21 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					aboutButton.OnClick = OpenAboutPanel;
 			}
 
-			var quitButton = mainMenu.Get<ButtonWidget>("QUIT_BUTTON");
+			var replayButton = mainMenu.GetOrNull<ButtonWidget>("REPLAYS_BUTTON");
+			var quitButton = replayButton ?? mainMenu.Get<ButtonWidget>("QUIT_BUTTON");
 			quitButton.Visible = true;
-			if (quitButton.Visible)
-				quitButton.OnClick = Game.Exit;
+			var desktopQuit = Platform.CurrentPlatform == PlatformType.OSX && !Platform.UsesMobileLayout;
+			if (desktopQuit)
+				quitButton.GetText = () => FluentProvider.GetMessage("button-quit");
+			if (replayButton != null && !desktopQuit)
+				quitButton.OnClick = OpenGameRecommendationsPanel;
+			else
+				quitButton.OnClick = () => ConfirmationDialogs.ButtonPrompt(modData,
+					title: "dialog-quit-title",
+					text: "dialog-quit-prompt",
+					onConfirm: Game.Exit,
+					confirmText: "button-quit",
+					onCancel: () => { });
 
 			languageButton = mainMenu.GetOrNull<ButtonWidget>("LANGUAGE_BUTTON");
 			if (languageButton != null)
@@ -356,16 +395,22 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					ToggleInterfaceStyle(Game.Settings.Game, Game.Settings.Save);
 			}
 
+			var tacticalBrand = widget.GetOrNull("TACTICAL_HOME_BRAND");
+			if (tacticalBrand != null)
+				tacticalBrand.IsVisible = () => Game.Settings.Game.MenuTheme == MenuThemeMode.TacticalRounded;
+
 			ConfigureRasterWordmark(singleplayerButton, "singleplayer");
 			ConfigureRasterWordmark(multiplayerButton, "multiplayer");
-			ConfigureRasterWordmark(campaignButton, "campaign");
-			ConfigureRasterWordmark(settingsButton, "settings");
+			ConfigureRasterWordmark(campaignButton, homeSettingsButton != null ? "settings" : "campaign");
+			ConfigureRasterWordmark(settingsButton, resourceButton != null ? "content" : "settings");
 			ConfigureRasterWordmark(thanksButton, "thanks");
 			ConfigureRasterWordmark(languageButton, "language");
 			ConfigureRasterWordmark(interfaceStyleButton, "interface",
 				() => Game.Settings.Game.EffectiveInterfaceStyle != InterfaceStyleMode.Classic);
 			ConfigureRasterWordmark(aboutButton, "about");
-			ConfigureRasterWordmark(quitButton, "quit");
+			ConfigureRasterWordmark(replayButton, desktopQuit ? "quit" : "recommendations");
+			if (replayButton == null)
+				ConfigureRasterWordmark(quitButton, "quit");
 
 			var controls = new List<Widget>
 			{
@@ -395,9 +440,9 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 			// Singleplayer menu
 			var hasMaps = modData.MapCache.Any(p => p.Visibility.HasFlag(MapVisibility.Lobby));
-			singleplayerButton.Disabled = !hasMaps;
-			var singleplayerMenu = widget.GetOrNull("SINGLEPLAYER_MENU");
+			singleplayerMenu = widget.GetOrNull("SINGLEPLAYER_MENU");
 			hasSingleplayerMenu = singleplayerMenu != null;
+			singleplayerButton.Disabled = !hasSingleplayerMenu && !hasMaps;
 			if (singleplayerMenu != null)
 			{
 				singleplayerMenu.IsVisible = () => menuType == MenuType.Singleplayer;
@@ -408,7 +453,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				ConfigureRasterWordmark(missionsButton, "campaign");
 				missionsButton.OnClick = () => OpenMissionBrowserPanel(
 					modData.MapCache.PickLastModifiedMap(MapVisibility.MissionSelector));
-				missionsButton.Disabled = !hasMissions;
+				missionsButton.Disabled = !hasMissions && !ReleaseEditionPolicy.RestrictedModes;
 
 				var skirmishButton = singleplayerMenu.Get<ButtonWidget>("SKIRMISH_BUTTON");
 				ConfigureRasterWordmark(skirmishButton, "skirmish");
@@ -427,7 +472,26 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				var singleplayerBackButton = singleplayerMenu.Get<ButtonWidget>("BACK_BUTTON");
 				ConfigureRasterWordmark(singleplayerBackButton, "back");
 				singleplayerBackButton.OnClick = () => SwitchMenu(MenuType.Main);
+				var secondaryThanks = singleplayerMenu.GetOrNull<ButtonWidget>("THANKS_BUTTON");
+				var secondaryAbout = singleplayerMenu.GetOrNull<ButtonWidget>("ABOUT_BUTTON");
+				var secondaryReplay = singleplayerMenu.GetOrNull<ButtonWidget>("REPLAYS_BUTTON");
+				var secondaryQuit = secondaryReplay ?? singleplayerMenu.GetOrNull<ButtonWidget>("QUIT_BUTTON");
+				if (secondaryThanks != null) secondaryThanks.OnClick = OpenSpecialThanksPanel;
+				if (secondaryAbout != null) secondaryAbout.OnClick = OpenAboutPanel;
+				if (desktopQuit && secondaryQuit != null)
+					secondaryQuit.GetText = () => FluentProvider.GetMessage("button-quit");
+				if (secondaryReplay != null && !desktopQuit) secondaryQuit.OnClick = OpenGameRecommendationsPanel;
+				else if (secondaryQuit != null) secondaryQuit.OnClick = Game.Exit;
+				ConfigureRasterWordmark(secondaryThanks, "thanks");
+				ConfigureRasterWordmark(secondaryAbout, "about");
+				ConfigureRasterWordmark(secondaryReplay, desktopQuit ? "quit" : "recommendations");
+				if (secondaryReplay == null)
+					ConfigureRasterWordmark(secondaryQuit, "quit");
+				singleplayerControls = new Widget[] { skirmishButton, missionsButton, loadButton,
+					singleplayerBackButton, secondaryThanks, secondaryAbout, secondaryQuit };
 			}
+
+			ApplyIosMainMenuLayout();
 
 			// Map editor menu
 			var mapEditorMenu = widget.Get("MAP_EDITOR_MENU");
@@ -609,6 +673,13 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 		static string RasterWordmarkCollectionFor(string phrase)
 		{
+			if (phrase == "battle-records" && FluentProvider.CurrentLanguage.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+				return "battle-records-wordmark-zh";
+
+			if (phrase == "recommendations")
+				return FluentProvider.CurrentLanguage.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ?
+					"recommendations-wordmark-zh" : "recommendations-wordmark-en";
+
 			if (phrase == "thanks")
 				return FluentProvider.CurrentLanguage.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ?
 					"cc-soviet-compact-wordmarks-thanks-zh" : "cc-soviet-compact-wordmarks-thanks-en";
@@ -637,11 +708,27 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			if (image == null)
 				return;
 
+			var iconName = phrase == "skirmish" ? "singleplayer" : phrase == "load" ? "content" : phrase;
+			var iconCollection = phrase == "recommendations" ? "recommendations-launcher-icon" :
+				phrase == "thanks" ? "cc-soviet-thanks-icon" :
+				phrase == "about" || phrase == "quit" ? "cc-soviet-system-icons" : "cc-soviet-compact-icons";
+			if (ChromeProvider.TryGetImage(iconCollection, iconName) != null)
+				button.AddChild(new ImageWidget
+				{
+					Id = "TACTICAL_ICON", ImageCollection = iconCollection, ImageName = iconName,
+					StretchToFit = true, ClickThrough = true,
+					IsVisible = () => Game.Settings.Game.MenuTheme == MenuThemeMode.TacticalRounded
+				});
+
 			useRaster ??= () => true;
 			var fallbackText = button.GetText;
+			var originalFont = button.Font;
+			var tacticalFont = phrase == "content" || phrase == "thanks" || phrase == "about" ||
+				phrase == "recommendations" || phrase == "quit" ? "Bold" : "BigBold";
+			button.Font = Game.Settings.Game.MenuTheme == MenuThemeMode.TacticalRounded ? tacticalFont : originalFont;
 			bool HasRaster()
 			{
-				return useRaster() && ChromeProvider.TryGetImage(
+				return Game.Settings.Game.MenuTheme != MenuThemeMode.TacticalRounded && useRaster() && ChromeProvider.TryGetImage(
 					RasterWordmarkCollectionFor(phrase), phrase + "-normal") != null;
 			}
 
@@ -657,7 +744,11 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			image.GetImageCollection = () => RasterWordmarkCollectionFor(phrase);
 			image.GetImageName = () => phrase + "-" + State();
 			image.IsVisible = HasRaster;
-			button.GetText = () => HasRaster() ? string.Empty : fallbackText();
+			button.GetText = () =>
+			{
+				button.Font = Game.Settings.Game.MenuTheme == MenuThemeMode.TacticalRounded ? tacticalFont : originalFont;
+				return HasRaster() ? string.Empty : fallbackText();
+			};
 			button.GetTooltipText = fallbackText;
 		}
 
@@ -705,6 +796,19 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			if (Platform.UsesMobileLayout)
 				IosTouchMenuLogic.ApplyIosFonts(mainMenu);
 
+			if (singleplayerMenu != null && singleplayerControls != null)
+			{
+				singleplayerMenu.Bounds = mainMenu.Bounds;
+				var secondaryLayout = IosMainMenuLayout.Create(policy, singleplayerControls.Length);
+				for (var i = 0; i < singleplayerControls.Length; i++)
+				{
+					if (singleplayerControls[i] == null) continue;
+					singleplayerControls[i].Bounds = secondaryLayout.Controls[i];
+					LayoutControlDecorations(singleplayerControls[i], i < 3, policy.Gap);
+				}
+				if (Platform.UsesMobileLayout) IosTouchMenuLogic.ApplyIosFonts(singleplayerMenu);
+			}
+
 			lastIosResolution = resolution;
 			lastIosNativePointSize = snapshot.NativePointSize;
 			lastIosSafeBounds = snapshot.SafeBounds;
@@ -745,13 +849,18 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		static void LayoutControlDecorations(Widget control, bool route, int gap)
 		{
 			var decorationGap = Math.Max(2, gap / 2);
-			var icon = control.GetOrNull("ICON");
+			var icon = control.GetOrNull("TACTICAL_ICON") ?? control.GetOrNull("ICON");
 			if (icon != null)
 			{
 				var iconSize = Math.Max(1, (int)Math.Round(control.Bounds.Height * (route ? 0.58 : 0.52)));
 				icon.Bounds = new WidgetBounds(
 					Math.Max(decorationGap, control.Bounds.Width / 22),
 					Math.Max(0, (control.Bounds.Height - iconSize) / 2), iconSize, iconSize);
+				if (Game.Settings.Game.MenuTheme == MenuThemeMode.TacticalRounded && control is ButtonWidget button)
+				{
+					button.Align = TextAlign.Left;
+					button.LeftMargin = icon.Bounds.Right + Math.Max(decorationGap, control.Bounds.Height / 10);
+				}
 			}
 
 			var chevron = control.GetOrNull("CHEVRON");
@@ -799,13 +908,15 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					if (settingsLayout.Enabled && !settingsLayout.IsPhone && Ui.CurrentWindow()?.Id == "SETTINGS_PANEL")
 						return false;
 					var activeProfile = IosMainMenuLayout.ProfileFor(resolution.Width, resolution.Height);
-					return (menuType == MenuType.Singleplayer) == singleplayer && activeProfile == profile;
+					var separateSingleplayerBackground = widget.GetOrNull("SINGLEPLAYER_BG_STANDARD") != null;
+					return (!separateSingleplayerBackground || (menuType == MenuType.Singleplayer) == singleplayer) && activeProfile == profile;
 				};
 			}
 		}
 
 		public override void Tick()
 		{
+			Game.ReportUpdateMenuState(menuType == MenuType.Main && world.Type == WorldType.Shellmap);
 			if (!iosMainMenuLayoutEnabled || (!Platform.UsesMobileLayout && Game.ModData.Manifest.Id != "ra2"))
 				return;
 
@@ -979,6 +1090,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 		void RemoveShellmapUI()
 		{
+			Game.ReportUpdateMenuState(false);
 			rootMenu.Parent.RemoveChild(rootMenu);
 		}
 
@@ -997,11 +1109,61 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			ConnectionLogic.Connect(endpoint,
 				"",
 				OpenSkirmishLobbyPanel,
-				() => { Game.CloseServer(); SwitchMenu(MenuType.Main); });
+				() => { Game.CloseServer(); SwitchMenu(SingleplayerOrMain); });
+		}
+
+		internal static void RememberSkirmishRoom(World world)
+		{
+			if (world.Type != WorldType.Regular || world.IsReplay || !world.LobbyInfo.GlobalSettings.Skirmish ||
+				world.LobbyInfo.GlobalSettings.Dedicated || world.LobbyInfo.NonBotClients.Count() != 1)
+				return;
+
+			skirmishRoomToRestore = Session.Deserialize(world.LobbyInfo.Serialize(), nameof(RememberSkirmishRoom));
+			lastGameState = MenuPanel.Skirmish;
+		}
+
+		void RestoreSkirmishRoom()
+		{
+			var room = skirmishRoomToRestore;
+			skirmishRoomToRestore = null;
+			if (room == null)
+			{
+				SwitchMenu(MenuType.Main);
+				return;
+			}
+
+			var map = modData.MapCache.GetUpdatedMap(room.GlobalSettings.Map);
+			if (map == null || map != room.GlobalSettings.Map || modData.MapCache[map].Status != MapStatus.Available)
+			{
+				StartSkirmishGame();
+				return;
+			}
+
+			SwitchMenu(MenuType.None);
+			void OnFailure()
+			{
+				Game.Disconnect();
+				SwitchMenu(SingleplayerOrMain);
+			}
+
+			ConnectionLogic.Connect(Game.CreateLocalServer(map, isSkirmish: true), "", () =>
+			{
+				var manager = Game.ActiveOrderManager;
+				var previousPlayer = room.NonBotClients.Single();
+				if (previousPlayer.Index == manager.LocalClient.Index)
+				{
+					previousPlayer.State = Session.ClientState.NotReady;
+					room.GlobalSettings.RandomSeed = Game.CosmeticRandom.Next();
+					manager.IssueOrder(Order.Command($"sync_lobby {room.Serialize()}"));
+				}
+
+				OpenSkirmishLobbyPanel();
+			}, OnFailure, (_, _) => OnFailure());
 		}
 
 		void OpenMissionBrowserPanel(string map, MenuType? returnMenu = null)
 		{
+			if (ReleaseEditionNotice.BlockRestrictedMode()) return;
 			SwitchMenu(MenuType.None);
 			Game.OpenWindow("MISSIONBROWSER_PANEL", new WidgetArgs
 			{
@@ -1026,7 +1188,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			SwitchMenu(MenuType.None);
 			Game.OpenWindow("SERVER_LOBBY", new WidgetArgs
 			{
-				{ "onExit", () => { Game.Disconnect(); SwitchMenu(MenuType.Main); } },
+				{ "onExit", () => { Game.Disconnect(); SwitchMenu(SingleplayerOrMain); } },
 				{ "onStart", () => { RemoveShellmapUI(); lastGameState = MenuPanel.Skirmish; } },
 				{ "skirmishMode", true }
 			});
@@ -1068,6 +1230,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 		void OpenRankedPanel()
 		{
+			if (ReleaseEditionNotice.BlockRestrictedMode()) return;
 			Ui.OpenWindow("RANKED_MATCH_PANEL", new WidgetArgs
 			{
 				{ "onExit", OpenMultiplayerHub },
@@ -1077,6 +1240,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 		void OpenRankedLeaderboard()
 		{
+			if (ReleaseEditionNotice.BlockRestrictedMode()) return;
 			Ui.OpenWindow("RANKED_LEADERBOARD_PANEL", new WidgetArgs
 			{
 				{ "onExit", OpenMultiplayerHub },
@@ -1120,12 +1284,43 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				() => SwitchMenu(MenuType.Main));
 		}
 
+		void OpenGameRecommendationsPanel()
+		{
+			var returnMenu = menuType == MenuType.Singleplayer ? MenuType.Singleplayer : MenuType.Main;
+			var panel = Game.OpenWindow("GAME_RECOMMENDATIONS_PANEL", new WidgetArgs());
+			var screen = IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution);
+			new GameRecommendationsLayout(screen).Apply(panel);
+			panel.Get<LogicTickerWidget>("LAYOUT_WATCHER").OnTick = () =>
+			{
+				var current = IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution);
+				if (screen.Equals(current)) return;
+				screen = current;
+				new GameRecommendationsLayout(current).Apply(panel);
+			};
+			foreach (var id in GameRecommendationsCatalog.ProjectIds)
+			{
+				var url = GameRecommendationsCatalog.ProjectUrl(id);
+				panel.Get<ButtonWidget>("PROJECT_" + id).OnClick = () =>
+				{
+					if (Platform.UsesMobileLayout) Game.OpenRecommendedProject(url);
+					else OpenOfficialPage(url);
+				};
+			}
+			panel.Get<ButtonWidget>("BACK_BUTTON").OnClick = () =>
+			{
+				Ui.CloseWindow();
+				SwitchMenu(returnMenu);
+			};
+			SwitchMenu(MenuType.None);
+		}
+
 		void OpenReplayBrowserPanel()
 		{
+			var returnMenu = menuType == MenuType.Singleplayer ? MenuType.Singleplayer : MenuType.Main;
 			SwitchMenu(MenuType.None);
 			Ui.OpenWindow("REPLAYBROWSER_PANEL", new WidgetArgs
 			{
-				{ "onExit", () => SwitchMenu(MenuType.Main) },
+				{ "onExit", () => SwitchMenu(returnMenu) },
 				{ "onStart", () => { RemoveShellmapUI(); lastGameState = MenuPanel.Replays; } }
 			});
 		}
@@ -1140,6 +1335,19 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				{ "isSavePanel", false },
 				{ "world", null }
 			});
+		}
+
+		void OpenResourceManagement()
+		{
+			Game.Settings.Save();
+			if (Platform.UsesMobileLayout)
+			{
+				Game.OpenContentManagement();
+				return;
+			}
+
+			if (contentInstaller != null)
+				Game.RunAfterTick(() => Game.InitializeMod(contentInstaller.ContentInstallerMod, new Arguments()));
 		}
 
 		void OpenSettingsPanel() => OpenSettingsPanel(null);
@@ -1184,6 +1392,12 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 		static void OpenOfficialPage(string url)
 		{
+			if (Platform.UsesMobileLayout)
+			{
+				Game.OpenRecommendedProject(url);
+				return;
+			}
+
 			try
 			{
 				using var browser = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("/usr/bin/open")
@@ -1202,14 +1416,14 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		{
 			var aboutPanel = Game.OpenWindow("ABOUT_PANEL", new WidgetArgs());
 			var aboutScreen = IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution);
-			new AboutPanelLayout(aboutScreen).Apply(aboutPanel);
+			new AboutPanelLayout(aboutScreen, Game.Settings.Game.MenuTheme == MenuThemeMode.TacticalRounded).Apply(aboutPanel);
 			aboutPanel.Get<LogicTickerWidget>("ABOUT_LAYOUT_WATCHER").OnTick = () =>
 			{
 				var current = IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution);
 				if (aboutScreen.Equals(current))
 					return;
 				aboutScreen = current;
-				new AboutPanelLayout(current).Apply(aboutPanel);
+				new AboutPanelLayout(current, Game.Settings.Game.MenuTheme == MenuThemeMode.TacticalRounded).Apply(aboutPanel);
 			};
 			aboutPanel.Get<ButtonWidget>("WEBSITE_BUTTON").OnClick = () => OpenOfficialPage("https://nukehour.com");
 			aboutPanel.Get<ButtonWidget>("BACK_BUTTON").OnClick = () =>
@@ -1248,6 +1462,12 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					break;
 				case "connect" when !string.IsNullOrEmpty(argument):
 					ConnectToServerDeepLink(argument);
+					break;
+				case "recommendations":
+					OpenGameRecommendationsPanel();
+					break;
+				case "singleplayer":
+					SwitchMenu(SingleplayerOrMain);
 					break;
 				case "skirmish":
 					StartSkirmishGame();
@@ -1303,11 +1523,22 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					break;
 				case "music":
 					SwitchMenu(MenuType.None);
-					Game.OpenWindow("MUSIC_PANEL", new WidgetArgs
+					var musicPanel = Game.OpenWindow("MUSIC_PANEL", new WidgetArgs
 					{
-						{ "onExit", () => SwitchMenu(MenuType.Main) },
-						{ "world", world }
+						{ "onExit", () => SwitchMenu(MenuType.Main) }
 					});
+					IosTouchMenuLogic.ApplyIosFonts(musicPanel);
+					var musicScreen = IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution);
+					new IngameCommandLayout(musicScreen).ApplyMusic(musicPanel,
+						new BackgroundWidget { Background = Game.Settings.Game.MenuTheme == MenuThemeMode.TacticalRounded
+							? "tactical-harbor-background" : "menu-panel" }, modData);
+					if (Game.Settings.Game.MenuTheme == MenuThemeMode.TacticalRounded)
+					{
+						musicPanel.Get<BackgroundWidget>("COMMAND_MUSIC_SHELL").Background = "tactical-harbor-background";
+						musicPanel.Get<ScrollPanelWidget>("MUSIC_LIST").Background = "lobby-metal-panel";
+						musicPanel.Get<ScrollPanelWidget>("COMMAND_MUSIC_SCROLL").Background = "lobby-metal-panel";
+						musicPanel.Get<SliderWidget>("MUSIC_SLIDER").Thumb = "cc-mp-control";
+					}
 					break;
 				case "content":
 					if (contentInstaller != null)
@@ -1325,23 +1556,23 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				Platform.SupportDir,
 				"Saves",
 				modData.Manifest.Id,
-				modData.Manifest.Metadata.Version,
+				modData.UserContentStorageVersion,
 				saveFilename);
 
 			if (!File.Exists(savePath))
 				return;
 
-			GameSave save;
+			Session.Global settings;
 			try
 			{
-				save = new GameSave(savePath);
+				settings = GameSave.ReadPreviewSettings(savePath);
 			}
 			catch (Exception)
 			{
 				return;
 			}
 
-			var map = modData.MapCache[save.GlobalSettings.Map];
+			var map = modData.MapCache[settings.Map];
 			if (map.Status != MapStatus.Available)
 				return;
 
@@ -1351,7 +1582,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				Order.Command($"state {Session.ClientState.Ready}")
 			};
 
-			Game.CreateAndStartLocalServer(map.Uid, orders);
+			Game.CreateAndStartLocalServer(map.Uid, orders, settings.Skirmish);
 		}
 
 		// Local patch: deep-link straight into a running skirmish, bypassing the lobby UI.
@@ -1395,7 +1626,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 						setupOrders.Add(Order.Command(cmd.Trim()));
 
 			setupOrders.Add(Order.Command($"state {Session.ClientState.Ready}"));
-			Game.CreateAndStartLocalServer(mapUid, setupOrders);
+			Game.CreateAndStartLocalServer(mapUid, setupOrders, isSkirmish: true);
 		}
 
 		// Local patch: deep-link straight into a multiplayer server lobby, bypassing
@@ -1431,6 +1662,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 		protected override void Dispose(bool disposing)
 		{
+			Game.ReportUpdateMenuState(false);
 			if (disposing)
 			{
 				Game.OnRemoteDirectConnect -= OnRemoteDirectConnect;
@@ -1454,7 +1686,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					break;
 
 				case MenuPanel.Skirmish:
-					SwitchMenu(MenuType.Main);
+					RestoreSkirmishRoom();
 					break;
 
 				case MenuPanel.Multiplayer:

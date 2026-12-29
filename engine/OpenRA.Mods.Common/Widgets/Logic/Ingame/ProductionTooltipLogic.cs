@@ -76,6 +76,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			var formatBuildTime = new CachedTransform<int, string>(time => WidgetUtils.FormatTime(time, world.Timestep));
 
 			ActorInfo lastActor = null;
+			var lastCost = 0;
 			var lastPopulation = "";
 			var populationCache = new PopulationTooltipStatusCache((actor, owner) =>
 				world.WorldActor.TraitOrDefault<PopulationLimits>()?.Status(owner, actor) ?? "");
@@ -94,15 +95,10 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 				var population = populationCache.Get(actor, player, Game.RunTime);
 				var hotkey = tooltipIcon.Hotkey?.GetValue() ?? Hotkey.Invalid;
-				if (actor == lastActor && population == lastPopulation && hotkey == lastHotkey && (pm == null || pm.PowerState == lastPowerState))
-					return;
-
-				var tooltip = actor.TraitInfos<TooltipInfo>().FirstOrDefault(info => info.EnabledByDefault);
-				var name = tooltip != null ? FluentProvider.GetMessage(tooltip.Name) : actor.Name;
-				var buildable = actor.TraitInfo<BuildableInfo>();
-
 				var cost = 0;
-				if (tooltipIcon.ProductionQueue != null)
+				if (tooltipIcon.Action != null)
+					cost = tooltipIcon.Action.Cost;
+				else if (tooltipIcon.ProductionQueue != null)
 					cost = tooltipIcon.ProductionQueue.GetProductionCost(actor);
 				else
 				{
@@ -110,6 +106,13 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					if (valued != null)
 						cost = valued.Cost;
 				}
+
+				if (actor == lastActor && cost == lastCost && population == lastPopulation && hotkey == lastHotkey && (pm == null || pm.PowerState == lastPowerState))
+					return;
+
+				var tooltip = actor.TraitInfos<TooltipInfo>().FirstOrDefault(info => info.EnabledByDefault);
+				var name = tooltip != null ? FluentProvider.GetMessage(tooltip.Name) : actor.Name;
+				var buildable = actor.TraitInfo<BuildableInfo>();
 
 				nameLabel.GetText = () => name;
 
@@ -159,7 +162,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					powerSize = font.Measure(powerText);
 				}
 
-				var buildTime = tooltipIcon.ProductionQueue?.GetBuildTime(actor, buildable) ?? 0;
+				var buildTime = tooltipIcon.Action != null ? 0 : tooltipIcon.ProductionQueue?.GetBuildTime(actor, buildable) ?? 0;
 				var timeModifier = pm != null && pm.PowerState != PowerState.Normal ? tooltipIcon.ProductionQueue.Info.LowPowerModifier : 100;
 
 				var timeText = formatBuildTime.Update(buildTime * timeModifier / 100);
@@ -200,6 +203,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 				lastPopulation = population;
 				lastActor = actor;
+				lastCost = cost;
 				lastHotkey = hotkey;
 				if (pm != null)
 					lastPowerState = pm.PowerState;

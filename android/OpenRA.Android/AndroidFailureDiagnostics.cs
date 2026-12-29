@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Runtime.InteropServices;
 using OpenRA;
 using OpenRA.Graphics;
 using OpenRA.Mods.Cnc.Traits;
@@ -9,8 +8,8 @@ using OpenRA.Support;
 
 namespace OpenRA.Android;
 
-// Sample only on the game thread, at a low fixed frequency. Keep values,
-// never World/Actor references, so diagnostics cannot retain a disposed match.
+// World, graphics and Android state stay on the game thread. Only process
+// memory reads run separately, with immutable labels from that observation.
 sealed class AndroidFailureDiagnostics : IDisposable
 {
 	const int Capacity = 30;
@@ -20,8 +19,8 @@ sealed class AndroidFailureDiagnostics : IDisposable
 		"Diagnostic capture failed / 无法生成完整诊断。原始错误原因未能保存。",
 		"Emergency fallback report. Original exception, occurrence timestamp, phase and memory are unavailable. " +
 		"The report ID and timestamp were reserved at application launch. This is not evidence of an out-of-memory failure.", "unavailable");
-	// Outer throttle owns the 2-second cadence; forced warning samples must be fresh.
-	readonly RuntimeResourceSampler sampler = new(1);
+	readonly AndroidDiagnosticMemory memory;
+	readonly AndroidDiagnosticWarnings memoryWarnings;
 	readonly string?[] recent = new string?[Capacity];
     readonly string build;
     readonly string device = global::Android.OS.Build.Manufacturer + " " + global::Android.OS.Build.Model;
@@ -33,6 +32,9 @@ sealed class AndroidFailureDiagnostics : IDisposable
     public AndroidFailureDiagnostics(string build)
     {
         this.build = build;
+        memory = new AndroidDiagnosticMemory(sync);
+        memoryWarnings = new AndroidDiagnosticWarnings(Game.RunAfterTick, () => Observe(force: true));
+        GraphicsFailureDiagnostics.Reset();
         Observe(force: true);
         Game.OnShellmapLoaded += StartObserving;
         Game.AfterGameStart += StartObserving;
@@ -44,7 +46,7 @@ sealed class AndroidFailureDiagnostics : IDisposable
         void SampleNext()
         {
             if (disposed || epoch != generation) return;
-            Observe();
+            Observe(force: memoryWarnings.TakePending());
             Game.RunAfterDelay(2000, SampleNext);
         }
         SampleNext();
@@ -53,6 +55,8 @@ sealed class AndroidFailureDiagnostics : IDisposable
     public void Dispose()
     {
         disposed = true;
+        memoryWarnings.Dispose();
+        memory.Dispose();
         generation++;
         Game.OnShellmapLoaded -= StartObserving;
         Game.AfterGameStart -= StartObserving;
@@ -62,7 +66,6 @@ sealed class AndroidFailureDiagnostics : IDisposable
 	long nextSample;
 	long? peakResident;
 	long? peakManaged;
-	int memoryWarnings;
 	string phase = "startup";
 	string? map;
 	string? counts;
@@ -118,21 +121,17 @@ sealed class AndroidFailureDiagnostics : IDisposable
 			var models = world?.WorldActor?.TraitOrDefault<ModelRenderer>();
 			var model = models == null ? default : models.GetCacheSnapshot();
 			// These are color-pixel estimates, not total GPU RSS: depth/driver overhead is excluded.
-			counts = $"{counts} chromeSheets={chrome.Sheets}; chromeSprites={chrome.Sprites}; " +
+			counts = $"{counts} memoryMode={IosMemoryPolicy.Current.Mode}; lowMemory={IosMemoryPolicy.Current.LowMemory}; physicalMemoryBytes={IosMemoryPolicy.PhysicalMemoryBytes}; systemLowRam={IosMemoryPolicy.SystemReportsLowMemoryDevice}; chromeSheets={chrome.Sheets}; chromeSprites={chrome.Sprites}; " +
 				$"chromePanelSprites={chrome.PanelSprites}; chromeCollectionAliases={chrome.CollectionAliases}; " +
 				$"chrome.colorPixelEstimateBytes={chrome.ColorPixelEstimateBytes}; " +
 				$"modelMappedBuffers={model.MappedBuffers}; modelUnmappedBuffers={model.UnmappedBuffers}; " +
 				$"modelQueuedRenders={model.QueuedRenders}; model.colorPixelEstimateBytes={model.ColorPixelEstimateBytes}";
 
-			var sample = sampler.Sample();
-			peakResident = Peak(peakResident, sample.ResidentMemoryBytes);
-			peakManaged = Peak(peakManaged, sample.ManagedMemoryBytes);
+			string? thermal = null;
+			try { thermal = RuntimeResourceSampler.ThermalStateProvider?.Invoke(); }
+			catch { }
 			sampledAt = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
-			recent[next] = $"{sampledAt} phase={phase} resident={Bytes(sample.ResidentMemoryBytes)} " +
-				$"managed={Bytes(sample.ManagedMemoryBytes)} allocated={Bytes(sample.TotalAllocatedBytes)} " +
-				$"thermal={sample.ThermalState ?? "unavailable"} {counts}";
-			next = (next + 1) % Capacity;
-			count = Math.Min(count + 1, Capacity);
+			RequestMemory(force, sampledAt, phase, thermal, counts);
 		}
 		catch
 		{
@@ -140,12 +139,21 @@ sealed class AndroidFailureDiagnostics : IDisposable
 		}
 	}
 
-	public void RecordMemoryWarning()
+	void RequestMemory(bool force, string at, string stage, string? thermal, string? details)
 	{
-        System.Threading.Interlocked.Increment(ref memoryWarnings);
-        // World traversal must remain on the engine thread, including OS warnings.
-        Game.RunAfterTick(() => { if (!disposed) Observe(force: true); });
+		memory.Request(force, sample =>
+		{
+			peakResident = Peak(peakResident, sample.Resident);
+			peakManaged = Peak(peakManaged, sample.Managed);
+			recent[next] = $"{at} phase={stage} resident={Bytes(sample.Resident)} " +
+				$"managed={Bytes(sample.Managed)} allocated={Bytes(sample.Allocated)} " +
+				$"thermal={thermal ?? "unavailable"} {details}";
+			next = (next + 1) % Capacity;
+			count = Math.Min(count + 1, Capacity);
+		});
 	}
+
+	public void RecordMemoryWarning() => memoryWarnings.Record();
 
 	public AndroidFailureReport CaptureFailure(Exception error)
 	{
@@ -157,12 +165,13 @@ sealed class AndroidFailureDiagnostics : IDisposable
 	{
 		// Do not query the damaged world on failure; use the bounded recent snapshot.
 		var samples = new System.Text.StringBuilder(8192);
-		samples.AppendLine($"sessionPeakResident={Bytes(peakResident)}; sessionPeakManaged={Bytes(peakManaged)}; memoryWarnings={memoryWarnings}");
+		samples.AppendLine($"sessionPeakResident={Bytes(peakResident)}; sessionPeakManaged={Bytes(peakManaged)}; memoryWarnings={memoryWarnings.Count}");
 		for (var i = 0; i < count; i++)
 			samples.AppendLine(recent[(next - 1 - i + Capacity) % Capacity]);
 		return AndroidFailureReport.Capture(error, new AndroidFailureReportContext(
 			Build: build, Device: device, System: system, Phase: phase, Map: map,
-			Counts: counts, MemorySamples: samples.ToString(), SampledAt: sampledAt));
+			Counts: counts, MemorySamples: samples.ToString(), SampledAt: sampledAt,
+			GraphicsLog: GraphicsFailureDiagnostics.GetSnapshot() + "\nTouch diagnostics\n" + MainActivity.ReadNativeTouchDiagnostics()));
 	}
 
 	static long? Peak(long? previous, long? value) => value.HasValue ? Math.Max(previous ?? 0, value.Value) : previous;

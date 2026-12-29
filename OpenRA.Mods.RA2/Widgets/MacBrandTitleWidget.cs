@@ -9,7 +9,7 @@ namespace OpenRA.Mods.RA2.Widgets
 		[ObjectCreator.UseCtor]
 		public MacBrandTitleWidget(ModData modData) : base(modData)
 		{
-			IsVisible = () => Platform.CurrentPlatform == PlatformType.OSX;
+			IsVisible = () => Platform.CurrentPlatform == PlatformType.OSX && Game.Settings.Game.MenuTheme != MenuThemeMode.TacticalRounded;
 			GetText = () => "NUKE HOUR";
 		}
 

@@ -9,13 +9,18 @@ import java.util.concurrent.*;
 
 /** App-owned, bounded LAN intake; never serves the device filesystem. */
 public final class LanImportServer extends NanoHTTPD {
-    static LanImportServer instance;
+    static volatile LanImportServer instance;
     final File directory;
     final String html, host, token;
     final Map<String, Upload> uploads = new LinkedHashMap<>();
     volatile String state = "receiving", message = "";
     volatile boolean claimed;
     volatile long receivedBytes;
+    // Immutable native-UI snapshot: reading progress never waits for serve(),
+    // which may be blocked receiving a network chunk for up to 30 seconds.
+    volatile String nativeProgress = "{}";
+    long lastNativeProgress;
+
     volatile long touched = System.nanoTime();
     final Set<ClientHandler> clients = ConcurrentHashMap.newKeySet();
     final ThreadPoolExecutor workers = new ThreadPoolExecutor(4, 4, 30, TimeUnit.SECONDS,
@@ -30,10 +35,7 @@ public final class LanImportServer extends NanoHTTPD {
         super(host, 0); this.host=host; this.directory=dir; this.html=html;
         if (!dir.mkdirs() && !dir.isDirectory()) throw new IOException("Cannot create intake directory");
         SecureRandom random = new SecureRandom();
-        byte[] secret = new byte[32]; random.nextBytes(secret);
-        StringBuilder text = new StringBuilder();
-        for (byte b : secret) text.append(String.format(Locale.ROOT, "%02x", b & 255));
-        token = text.toString();
+        token = Integer.toString(10000 + random.nextInt(90000));
         setAsyncRunner(new AsyncRunner() {
             public void exec(ClientHandler handler) {
                 clients.add(handler);
@@ -72,6 +74,19 @@ public final class LanImportServer extends NanoHTTPD {
     }
     public static synchronized String summary() {
         return instance == null ? "closed" : Long.toString(instance.receivedBytes);
+    }
+    public static String progress() {
+        LanImportServer server = instance;
+        return server == null ? "{}" : server.nativeProgress;
+    }
+    void publishNativeProgress(Upload current, long currentBytes, boolean force) {
+        long now = System.nanoTime();
+        if (!force && now - lastNativeProgress < TimeUnit.MILLISECONDS.toNanos(250)) return;
+        lastNativeProgress = now;
+        long done = 0, total = 0;
+        for (Upload upload : uploads.values()) { done += upload.file.length(); total += upload.size; }
+        nativeProgress = "{\"name\":\"" + escape(current.file.getName()) + "\",\"current\":" + currentBytes +
+            ",\"size\":" + current.size + ",\"received\":" + done + ",\"registeredTotal\":" + total + "}";
     }
     synchronized String status() {
         long done=0,total=0;
@@ -119,6 +134,7 @@ public final class LanImportServer extends NanoHTTPD {
                     upload=new Upload(new File(directory,name),size,modified); uploads.put(name,upload);
                 }
                 if(upload.size!=size || !upload.modified.equals(modified))return error("File changed; start a new phone session");
+                publishNativeProgress(upload, upload.file.length(), true);
                 return reply(Response.Status.OK,"{\"offset\":"+upload.file.length()+"}");
             }
             if(path.equals("/chunk") && session.getMethod()==Method.PUT) {
@@ -128,10 +144,11 @@ public final class LanImportServer extends NanoHTTPD {
                 try(RandomAccessFile out=new RandomAccessFile(upload.file,"rw")) {
                     out.seek(offset); byte[] buffer=new byte[65536]; long left=size;
                     try {
-                        while(left>0) { int read=session.getInputStream().read(buffer,0,(int)Math.min(left,buffer.length)); if(read<0)throw new EOFException(); out.write(buffer,0,read);left-=read; }
-                    } catch(IOException e) { out.setLength(offset); throw e; }
+                        while(left>0) { int read=session.getInputStream().read(buffer,0,(int)Math.min(left,buffer.length)); if(read<0)throw new EOFException(); out.write(buffer,0,read);left-=read; publishNativeProgress(upload, offset + size - left, false); }
+                    } catch(IOException e) { out.setLength(offset); publishNativeProgress(upload, offset, true); throw e; }
                 }
                 receivedBytes += size;
+                publishNativeProgress(upload, upload.file.length(), true);
                 return reply(Response.Status.OK,"{\"offset\":"+upload.file.length()+"}");
             }
             if(path.equals("/commit") && session.getMethod()==Method.POST) {

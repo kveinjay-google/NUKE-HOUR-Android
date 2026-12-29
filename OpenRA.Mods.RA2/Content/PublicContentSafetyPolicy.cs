@@ -27,7 +27,7 @@ namespace OpenRA.Mods.RA2.Content
 	{
 		static readonly HashSet<string> AcceptedDataExtensions = new(StringComparer.OrdinalIgnoreCase)
 		{
-			".aud", ".bag", ".idx", ".map", ".mix", ".mpr", ".oramap", ".wav", ".yrm", ".zip",
+			".aud", ".bag", ".idx", ".map", ".mix", ".mpr", ".oramap", ".orasav", ".wav", ".yrm", ".zip",
 		};
 
 		static readonly HashSet<string> ExecutableExtensions = new(StringComparer.OrdinalIgnoreCase)

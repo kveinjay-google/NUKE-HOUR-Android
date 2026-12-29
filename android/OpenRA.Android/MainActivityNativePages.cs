@@ -9,48 +9,27 @@ using Android.Util;
 using Android.Views;
 using Android.Widget;
 using OpenRA.Mods.RA2.Content;
+using OpenRA.Mods.RA2.Widgets;
 using Color = Android.Graphics.Color;
 
 namespace OpenRA.Android;
 
 public sealed partial class MainActivity
 {
-    static readonly Color Gold = Color.Rgb(246, 202, 92);
+    static readonly Color Gold = Color.Rgb(240, 235, 223);
     static readonly Color Muted = Color.Rgb(154, 166, 178);
     View? nativeDetailPage;
     Action? refreshNativePage;
     bool engineFailed;
     bool IsNativeTablet => (Resources?.Configuration?.SmallestScreenWidthDp ?? 0) >= 600;
 
-    GradientDrawable PanelBackground(int alpha = 242, float radius = 14, float border = 2)
+    GradientDrawable PanelBackground(int alpha = 255, float radius = 2, float border = 1)
     {
         var drawable = new GradientDrawable();
-        drawable.SetColor(Color.Argb(alpha, 20, 17, 15));
+        drawable.SetColor(Color.Argb(alpha, 16, 23, 25));
         drawable.SetCornerRadius(Dp(radius));
-        drawable.SetStroke(Dp(border), Color.Rgb(151, 55, 39));
+        drawable.SetStroke(Dp(border), Color.Rgb(108, 115, 113));
         return drawable;
-    }
-
-    FrameLayout CreateArtPage(string asset, bool shaded = true)
-    {
-        var page = new FrameLayout(this) { Clickable = true, Focusable = true };
-        page.SetBackgroundColor(Color.Black);
-        var art = new ImageView(this);
-        art.SetScaleType(ImageView.ScaleType.CenterCrop);
-        try
-        {
-            using var stream = Assets!.Open("runtime/mods/ra2/uibits/" + asset);
-            art.SetImageDrawable(Drawable.CreateFromStream(stream, asset));
-        }
-        catch (Exception error) { global::Android.Util.Log.Warn("OpenRA.NativePages", "Artwork unavailable: " + error.GetType().Name); }
-        page.AddView(art, new FrameLayout.LayoutParams(-1, -1));
-        if (shaded)
-        {
-            var shade = new View(this);
-            shade.SetBackgroundColor(Color.Argb(142, 9, 6, 5));
-            page.AddView(shade, new FrameLayout.LayoutParams(-1, -1));
-        }
-        return page;
     }
 
     void ApplySafeMargins(View view, int outerDp)
@@ -72,30 +51,19 @@ public sealed partial class MainActivity
         }
     }
 
-    Button NativeButton(string title, Action action)
+    Button NativeButton(string title, Action action, bool translucent = false)
     {
         var button = new Button(this) { Text = title, Gravity = GravityFlags.Center };
         button.SetAllCaps(false);
         button.SetTextColor(Color.White);
-        button.SetTextSize(ComplexUnitType.Sp, 17);
+        button.SetTextSize(ComplexUnitType.Sp, IsNativeTablet ? 17 : 14);
         button.SetTypeface(Typeface.Create("sans-serif-medium", TypefaceStyle.Normal), TypefaceStyle.Normal);
         button.SetMaxLines(2);
         button.SetPadding(Dp(8), 0, Dp(8), 0);
-        button.SetMinHeight(0);
-        button.SetMinimumHeight(0);
-        var states = new StateListDrawable();
-        GradientDrawable Fill(Color color)
-        {
-            var drawable = new GradientDrawable();
-            drawable.SetColor(color);
-            drawable.SetCornerRadius(Dp(8));
-            drawable.SetStroke(Dp(1), Color.Rgb(157, 67, 46));
-            return drawable;
-        }
-        states.AddState(new[] { -global::Android.Resource.Attribute.StateEnabled }, Fill(Color.Argb(230, 35, 34, 32)));
-        states.AddState(new[] { global::Android.Resource.Attribute.StatePressed }, Fill(Color.Argb(255, 91, 47, 35)));
-        states.AddState(Array.Empty<int>(), Fill(Color.Argb(242, 61, 32, 26)));
-        button.Background = states;
+        button.SetMinHeight(Dp(44));
+        button.SetMinimumHeight(Dp(44));
+        button.Background = ImporterButtonBackground(translucent);
+        button.BackgroundTintList = null;
         button.StateListAnimator = null;
         button.Click += (_, _) => action();
         return button;
@@ -125,7 +93,8 @@ public sealed partial class MainActivity
         {
             rootLayout?.RemoveView(startupOverlay);
             startupOverlay = null;
-            ShowStartupNotice();
+            if (importManagementVisible) ShowImportManagement();
+            else ShowStartupNotice();
         }
         rebuildDetails?.Invoke();
     }
@@ -137,46 +106,53 @@ public sealed partial class MainActivity
         rootLayout?.AddView(page, new FrameLayout.LayoutParams(-1, -1));
     }
 
-    LinearLayout AddDocumentPanel(FrameLayout page, string title, out ScrollView scroll)
+    LinearLayout AddDocumentPanel(FrameLayout page, string title, out ScrollView scroll, string selected = "resources")
     {
-        var panel = new LinearLayout(this) { Orientation = Orientation.Vertical };
-        panel.Background = PanelBackground();
-        var padding = Dp(IsNativeTablet ? 24 : 16);
-        panel.SetPadding(padding, padding, padding, padding);
-        var frame = new FrameLayout.LayoutParams(-1, -1);
-        var outer = Dp(IsNativeTablet ? 34 : 12);
-        frame.SetMargins(outer, outer, outer, outer);
-        page.AddView(panel, frame);
-        page.LayoutChange += (_, _) => ApplySafeMargins(panel, IsNativeTablet ? 34 : 12);
-        var heading = NoticeText(title, 28, Gold);
-        panel.AddView(heading, new LinearLayout.LayoutParams(-1, -2));
+        var panel = AddImporterShell(page, title, selected);
         scroll = new ScrollView(this) { FillViewport = true };
-        var scrollFrame = new LinearLayout.LayoutParams(-1, 0, 1);
-        scrollFrame.SetMargins(0, Dp(12), 0, Dp(12));
-        panel.AddView(scroll, scrollFrame);
+        panel.AddView(scroll, new LinearLayout.LayoutParams(-1, 0, 1) { TopMargin = Dp(4), BottomMargin = Dp(8) });
         return panel;
     }
 
-    void ShowLicensePage()
+    void ShowLicensePage() => ShowLicenseSection(0);
+
+    void ShowLicenseSection(int section)
     {
         RefreshNativeLanguage();
-        var copy = StartupCopy.Current;
-        var page = CreateArtPage("cc-soviet-subpage-legal.png");
-        var panel = AddDocumentPanel(page, copy.ViewLicense, out var scroll);
-        scroll.AddView(NoticeText(copy.Body, 17, Color.Rgb(224, 229, 234)), new FrameLayout.LayoutParams(-1, -2));
-        var actions = new LinearLayout(this) { Orientation = Orientation.Horizontal };
-        AddActionRow(actions, NativeButton(copy.OfficialWebsite, OpenBrandWebsite), NativeButton(copy.Close, CloseNativePage));
-        panel.AddView(actions, new LinearLayout.LayoutParams(-1, Dp(IsNativeTablet ? 54 : 48)));
+        var page = NewImporterPage();
+        var panel = AddImporterShell(page, ShellCopy("许可证", "License"), "license");
+        var titles = new[] { ShellCopy("项目许可", "Project license"), ShellCopy("第三方组件", "Components"), ShellCopy("资源说明", "Resource notice") };
+        AddShellTabs(panel, titles.Select((title, index) =>
+        {
+            var button = NativeButton(title, () => ShowLicenseSection(index));
+            button.Selected = index == section;
+            return button;
+        }).ToArray());
+        var body = AddShellScroll(panel, out _);
+        var text = section == 0 ? ReadLicenseAsset("licenses/NUKE-HOUR.txt") + "\n\nOpenRA\n\n" + ReadLicenseAsset("licenses/OpenRA.txt")
+            : section == 1 ? "NanoHTTPD\n\n" + ReadLicenseAsset("licenses/NanoHTTPD.txt") + "\n\nSDL2\n\n" + ReadLicenseAsset("licenses/SDL2.txt")
+            : StartupCopy.Current.Body;
+        var label = NoticeText(text, IsNativeTablet ? 17 : 15, ShellText);
+        label.SetTextIsSelectable(true);
+        body.AddView(label);
+        AddShellFooter(panel, NativeButton(StartupCopy.Current.OfficialWebsite, OpenBrandWebsite),
+            NativeButton(ShellCopy("返回资源管理", "Back to resources"), ShowImporterHome));
         PresentNativePage(page);
-        refreshNativePage = ShowLicensePage;
+        refreshNativePage = () => ShowLicenseSection(section);
+    }
+
+    string ReadLicenseAsset(string path)
+    {
+        try { using var reader = new System.IO.StreamReader(Assets!.Open(path)); return reader.ReadToEnd(); }
+        catch (Exception error) when (error is not OutOfMemoryException) { return ShellCopy("许可文件不可用，请访问官方网站查看。", "License file unavailable. Please visit the official website."); }
     }
 
     void ShowContentDetails()
     {
-        var page = CreateArtPage("cc-soviet-subpage-import.png");
+        var page = NewImporterPage();
         var panel = AddDocumentPanel(page, StartupCopy.IsChinese ? "查看资源详情" : "View resource details", out var scroll);
         var rows = new LinearLayout(this) { Orientation = Orientation.Vertical };
-        foreach (var file in retailCatalog.Inspect(RetailContentDir).Files)
+        foreach (var file in InspectInstalledContent().Files)
         {
             var row = NoticeText($"●  {file.FileName} — {FilePurpose(file.FileName)} · " +
                 (file.Imported ? StartupCopy.Current.Imported : StartupCopy.Current.NotImported), 17,
@@ -186,118 +162,208 @@ public sealed partial class MainActivity
             rows.AddView(row, new LinearLayout.LayoutParams(-1, -2));
         }
         scroll.AddView(rows, new FrameLayout.LayoutParams(-1, -2));
-        panel.AddView(NativeButton(StartupCopy.Current.Close, CloseNativePage), new LinearLayout.LayoutParams(-1, Dp(48)));
+        AddShellFooter(panel, NativeButton(StartupCopy.Current.Close, CloseNativePage));
         PresentNativePage(page);
         refreshNativePage = ShowContentDetails;
     }
 
-    void ShowThanksPage()
+    void ShowThanksPage(double rowPosition = 0, bool paused = false)
     {
         RefreshNativeLanguage();
         var chinese = StartupCopy.IsChinese;
-        var page = CreateArtPage(IsNativeTablet ? "cc-special-thanks-hall-ios-pad.png" : "cc-special-thanks-hall-ios-phone.png", false);
-        var title = NoticeText(chinese ? "特别鸣谢" : "Special Thanks", IsNativeTablet ? 34 : 26, Color.Rgb(242, 213, 160));
-        title.SetTypeface(title.Typeface, TypefaceStyle.Bold);
+        var page = NewImporterPage();
+        var panel = AddImporterShell(page, chinese ? "特别鸣谢" : "Special Thanks", "thanks");
+        var plaque = new LinearLayout(this) { Orientation = Orientation.Vertical };
+        plaque.Background = ImporterSupporterBackground();
+        plaque.SetPadding(Dp(IsNativeTablet ? 16 : 8), Dp(IsNativeTablet ? 12 : 8), Dp(IsNativeTablet ? 16 : 8), Dp(IsNativeTablet ? 12 : 8));
+        panel.AddView(plaque, new LinearLayout.LayoutParams(-1, 0, 1));
+        var title = NoticeText(chinese ? "支持者" : "Supporters", IsNativeTablet ? 28 : 22, ShellText);
         title.Gravity = GravityFlags.Center;
-        var privacy = NoticeText(chinese ? "仅在支持者本人许可后公开展示名称。" : "Display names are published only with the supporter's permission.", IsNativeTablet ? 15 : 12, Color.Rgb(232, 220, 199));
-        privacy.Gravity = GravityFlags.Center;
-        var scroll = new ScrollView(this) { VerticalScrollBarEnabled = false };
+        plaque.AddView(title);
+        var approvedNames = new[] { "装殓殇", "麦麦", "Imply-", "Imply_", "dick", "咕咕嘎嘎", "H", "幸福门窗", "驴兄", "djh", "Ralnw", "VELPROO", "小易", "风月", "抽象男", "红色大长嘴", "平原", "江衍", "我热爱的", "cwx", "Zhc", "yanbing2017", "铲子888", "Yolo", "Boris", "Yuyuyu", "1111", "哇哒西蛙", "寺贰七", "滑雪侯🏂🏻", "贺儿", "山月", "游械师", "GGGGGLK", "ellHam", "奶龙", "Axuan", "平安", "nne007", "Lonely", "Juveniless", "姜堰刘华强", "80后族", "zh c", "G", "深秋", "海阔天空", "zc", "xm", "灯火楼台", "雨季小水", "大哥", "Lucky譚", "入戏太深", "舒克", "Yung", "Freedoom", "💰峰轻云淡", "艾力哥", "萌新", "Zsn", "美食", "北海", "小杰", "美食4", "姜", "龙华力宏", "许", "Zzz77zzZ" };
+        // Two names per row, retaining the complete roster and the established
+        // wrap/resize/touch-accessibility lifecycle in SupporterScrollView.
+        var columns = IsNativeTablet ? 4 : 3;
+        var pairCount = (approvedNames.Length + columns - 1) / columns;
+        var scroll = new SupporterScrollView(this, pairCount, rowPosition) { Paused = paused };
+        scroll.SetClipChildren(true);
+        scroll.SetClipToPadding(true);
         var names = new LinearLayout(this) { Orientation = Orientation.Vertical };
-        foreach (var name in new[] { "美食", "北海", "小杰", "美食4", "姜", "Lonely", "龙华力宏", "许", "Zzz77zzZ", "Yung" })
+        for (var i = 0; i < pairCount; i++)
         {
-            var label = NoticeText(name, IsNativeTablet ? 28 : 22, Color.Rgb(242, 213, 160));
-            label.Gravity = GravityFlags.Center;
-            names.AddView(label, new LinearLayout.LayoutParams(-1, Dp(IsNativeTablet ? 84 : 62)));
+            var pair = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+            for (var column = 0; column < columns; column++)
+            {
+                var nameIndex = i * columns + column;
+                var label = NoticeText(nameIndex < approvedNames.Length ? approvedNames[nameIndex] : string.Empty, IsNativeTablet ? 23 : 17, ShellText);
+                label.Gravity = GravityFlags.Center;
+                label.SetSingleLine(true);
+                label.Ellipsize = global::Android.Text.TextUtils.TruncateAt.End;
+                pair.AddView(label, new LinearLayout.LayoutParams(0, -1, 1));
+            }
+            names.AddView(pair, new LinearLayout.LayoutParams(-1, Dp(44)));
         }
         scroll.AddView(names);
-        var support = NativeButton(chinese ? "支持一下" : "Support NUKE HOUR", () => OpenOfficialPage("https://nukehour.com/supporters#support"));
-        var supporters = NativeButton(chinese ? "官网查看更多" : "More on Official Website", () => OpenOfficialPage("https://nukehour.com/supporters"));
-        var close = NativeButton(chinese ? "返回首页" : "Return Home", CloseNativePage);
-        foreach (var button in new[] { support, supporters, close })
+        plaque.AddView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        scroll.LayoutChange += (_, _) =>
         {
-            button.Background = null;
-            button.SetTextColor(Color.Rgb(242, 213, 160));
-            button.SetTextSize(ComplexUnitType.Sp, IsNativeTablet ? 18 : 14);
-        }
-        foreach (var view in new View[] { title, scroll, privacy, support, supporters, close }) page.AddView(view);
-        var art = (ImageView)page.GetChildAt(0)!;
-        void Place(View view, double x, double y, double w, double h, bool touch = false)
-        {
-            if (art.Drawable == null || page.Width <= 0 || page.Height <= 0) return;
-            // Use the same center-crop transform as the painting. Text and hit
-            // targets stay centered on its plates at every screen aspect ratio.
-            var artWidth = art.Drawable.IntrinsicWidth;
-            var artHeight = art.Drawable.IntrinsicHeight;
-            var scale = Math.Max((double)page.Width / artWidth, (double)page.Height / artHeight);
-            var width = artWidth * scale;
-            var height = artHeight * scale;
-            var viewWidth = (int)Math.Round(width * w);
-            var paintedHeight = height * h;
-            var viewHeight = (int)Math.Round(touch ? Math.Max(Dp(48), paintedHeight) : paintedHeight);
-            view.LayoutParameters = new FrameLayout.LayoutParams(viewWidth, viewHeight)
-            {
-                LeftMargin = (int)Math.Round((page.Width - width) / 2 + width * x),
-                TopMargin = (int)Math.Round((page.Height - height) / 2 + height * (y + h / 2) - viewHeight / 2d)
-            };
-        }
-        page.LayoutChange += (_, _) =>
-        {
-            if (IsNativeTablet)
-            {
-                Place(title, .365, .145, .27, .055);
-                Place(scroll, .295, .25, .41, .29);
-                Place(privacy, .25, .66, .50, .055);
-                Place(support, .165, .775, .195, .065, true);
-                Place(supporters, .402, .775, .196, .065, true);
-                Place(close, .64, .775, .195, .065, true);
-            }
-            else
-            {
-                Place(title, .365, .085, .27, .075);
-                Place(scroll, .285, .215, .43, .345);
-                Place(privacy, .25, .67, .50, .055);
-                Place(support, .165, .815, .205, .085, true);
-                Place(supporters, .402, .815, .196, .085, true);
-                Place(close, .63, .815, .205, .085, true);
-            }
-            // Four complete rows in the plaque; duplicated rows allow a seamless loop.
-            var rowHeight = Math.Max(1, scroll.LayoutParameters!.Height / 4);
+            // Keep the complete roster readable as the available height changes.
+            var visiblePairs = IsNativeTablet && scroll.Height >= Dp(8 * 30) ? 8 : scroll.Height < Dp(4 * 24) ? 2 : 4;
+            var rowHeight = Math.Max(1, (int)Math.Ceiling(scroll.Height / (double)visiblePairs));
             for (var i = 0; i < names.ChildCount; i++)
-                names.GetChildAt(i)!.LayoutParameters = new LinearLayout.LayoutParams(-1, rowHeight);
+            {
+                var pair = (LinearLayout)names.GetChildAt(i)!;
+                if (pair.LayoutParameters!.Height != rowHeight)
+                    pair.LayoutParameters = new LinearLayout.LayoutParams(-1, rowHeight);
+                for (var column = 0; column < pair.ChildCount; column++)
+                    ((TextView)pair.GetChildAt(column)!).SetTextSize(ComplexUnitType.Px,
+                        (float)Math.Max(1, Math.Min(TypedValue.ApplyDimension(ComplexUnitType.Sp, IsNativeTablet ? 23 : 17, Resources!.DisplayMetrics), rowHeight * .68)));
+            }
+            // Leave a viewport of space after the final row before the roll restarts.
+            names.SetPadding(0, 0, 0, scroll.Height);
+            scroll.SetRowHeight(rowHeight);
         };
+        plaque.ContentDescription = chinese ? "仅在支持者本人许可后公开展示名称。" : "Display names are published only with the supporter's permission.";
+        var support = NativeButton(chinese ? "支持一下" : "Support", () => OpenOfficialPage("https://nukehour.com/supporters#support"));
+        var thanksFooter = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        thanksFooter.SetPadding(Dp(IsNativeTablet ? 24 : 0), 0, Dp(IsNativeTablet ? 24 : 0), 0);
+        foreach (var button in new[] { support })
+            thanksFooter.AddView(button, new LinearLayout.LayoutParams(0, -1, 1) { LeftMargin = button == support ? 0 : Dp(8) });
+        support.Background = LauncherControlBackground(1);
+        panel.AddView(thanksFooter, new LinearLayout.LayoutParams(Dp(IsNativeTablet ? 320 : 240), Dp(ShellActionHeight))
+            { Gravity = GravityFlags.CenterHorizontal, TopMargin = Dp(12) });
         PresentNativePage(page);
-        refreshNativePage = ShowThanksPage;
-        Action? advance = null;
-        advance = () =>
+        refreshNativePage = () => ShowThanksPage(scroll.RowPosition, scroll.Paused);
+    }
+
+    // The view owns exactly one callback and removes it when detached or hidden.
+    sealed class SupporterScrollView : ScrollView
+    {
+        readonly int count;
+        readonly double initialRowPosition;
+        readonly Action advance;
+        readonly global::Android.Views.Accessibility.AccessibilityManager? accessibility;
+        double offset;
+        int rowHeight;
+        long lastFrame;
+        long resumeAfter;
+        bool automaticScroll;
+        bool touching;
+        public bool Paused { get; set; }
+
+        public double RowPosition => rowHeight > 0 ? offset / rowHeight : initialRowPosition;
+
+        public SupporterScrollView(Context context, int count, double rowPosition) : base(context)
         {
-            if (nativeDetailPage != page) return;
-            var next = scroll.ScrollY + Math.Max(1, Dp(.9f));
-            scroll.ScrollTo(0, next >= names.Height / 2 ? 0 : next);
-            page.PostDelayed(advance!, 50);
-        };
-        page.PostDelayed(advance, 2000);
+            this.count = count;
+            initialRowPosition = rowPosition;
+            VerticalScrollBarEnabled = true;
+            accessibility = context.GetSystemService(Context.AccessibilityService)
+                as global::Android.Views.Accessibility.AccessibilityManager;
+            advance = Advance;
+            resumeAfter = SystemClock.UptimeMillis() + 2000;
+        }
+
+        public void SetRowHeight(int height)
+        {
+            if (height <= 0 || height == rowHeight) return;
+            var position = RowPosition;
+            rowHeight = height;
+            offset = WrapOffset(position * height);
+            SetAutomaticOffset();
+        }
+
+        double WrapOffset(double value)
+        {
+            var cycle = (double)count * rowHeight;
+            return cycle > 0 && double.IsFinite(value) ? (value % cycle + cycle) % cycle : 0;
+        }
+
+        void SetAutomaticOffset()
+        {
+            automaticScroll = true;
+            try { ScrollTo(0, (int)Math.Round(offset)); }
+            finally { automaticScroll = false; }
+        }
+
+        void Advance()
+        {
+            if (!IsAttachedToWindow || WindowVisibility != ViewStates.Visible) return;
+            var now = SystemClock.UptimeMillis();
+            var elapsed = lastFrame == 0 ? 0 : (now - lastFrame) / 1000d;
+            lastFrame = now;
+            if (IsShown && !Paused && !touching && now >= resumeAfter && accessibility?.IsTouchExplorationEnabled != true)
+            {
+                offset = WrapOffset(offset + 18 * Math.Clamp(elapsed, 0, .1));
+                SetAutomaticOffset();
+            }
+            PostDelayed(advance, 16);
+        }
+
+        public override bool OnTouchEvent(MotionEvent? e)
+        {
+            if (e != null)
+            {
+                touching = e.ActionMasked != MotionEventActions.Up && e.ActionMasked != MotionEventActions.Cancel;
+                resumeAfter = SystemClock.UptimeMillis() + 8000;
+            }
+            return base.OnTouchEvent(e);
+        }
+
+        protected override void OnScrollChanged(int left, int top, int oldLeft, int oldTop)
+        {
+            base.OnScrollChanged(left, top, oldLeft, oldTop);
+            if (automaticScroll) return;
+            offset = top;
+            // Includes fling/deceleration and accessibility-initiated scrolling.
+            resumeAfter = SystemClock.UptimeMillis() + 8000;
+        }
+
+        protected override void OnAttachedToWindow()
+        {
+            base.OnAttachedToWindow();
+            Restart();
+        }
+
+        protected override void OnWindowVisibilityChanged(ViewStates visibility)
+        {
+            base.OnWindowVisibilityChanged(visibility);
+            if (advance == null) return;
+            RemoveCallbacks(advance);
+            lastFrame = 0;
+            if (visibility == ViewStates.Visible && IsAttachedToWindow) PostDelayed(advance, 16);
+        }
+
+        void Restart()
+        {
+            RemoveCallbacks(advance);
+            lastFrame = 0;
+            PostDelayed(advance, 16);
+        }
+
+        protected override void OnDetachedFromWindow()
+        {
+            RemoveCallbacks(advance);
+            touching = false;
+            lastFrame = 0;
+            base.OnDetachedFromWindow();
+        }
     }
 
     internal void ShowEngineFailure(Exception error, AndroidFailureReport? report = null)
     {
+        FinishGameStartupProgress();
         ReleaseLanDiscoveryLock();
         var chinese = StartupCopy.IsChinese;
-        var page = CreateArtPage("cc-soviet-subpage-import.png");
+        var page = NewImporterPage();
         var panel = AddDocumentPanel(page, chinese ? "需要重新启动游戏" : "Game restart required", out var scroll);
-        var message = chinese ? "游戏已停止，无法安全继续当前会话。下方列出已记录的故障原因。请关闭并重新打开应用；可以复制或导出诊断日志。" :
-            "The game stopped and this session cannot safely continue. The recorded cause is shown below. Close and reopen the app; copy or export the diagnostic report for troubleshooting.";
-        report ??= AndroidFailureReport.Capture(error, new AndroidFailureReportContext(Build: ProductVersionText()));
+        var message = chinese ? "游戏已停止，无法安全继续当前会话。下方列出已记录的故障原因。请先导出诊断日志文件，再关闭并重新打开应用。" :
+            "The game stopped and this session cannot safely continue. The recorded cause is shown below. Export the diagnostic log file, then close and reopen the app.";
+        report ??= AndroidFailureReport.Capture(error, new AndroidFailureReportContext(Build: ProductVersionText(),
+            GraphicsLog: OpenRA.Support.GraphicsFailureDiagnostics.GetSnapshot()));
         scroll.AddView(NoticeText(message + "\n\n" + report.Failure.Code + " · " + report.Id + "\n" + report.Reason, 17, Color.Rgb(224, 229, 234)));
-        var diagnosticActions = new LinearLayout(this) { Orientation = Orientation.Horizontal };
-        AddActionRow(diagnosticActions,
-            NativeButton(chinese ? "复制诊断日志" : "Copy diagnostic report", () =>
-            {
-                if (GetSystemService(ClipboardService) is global::Android.Content.ClipboardManager clipboard)
-                    clipboard.PrimaryClip = ClipData.NewPlainText("NUKE HOUR diagnostic", report.Text);
-            }),
-            NativeButton(chinese ? "导出日志文件…" : "Export report file…", () => ExportFailureReport(report)));
-        var diagnosticParams = new LinearLayout.LayoutParams(-1, Dp(48)) { BottomMargin = Dp(12) };
-        panel.AddView(diagnosticActions, diagnosticParams);
+        panel.AddView(NativeButton(chinese ? "导出日志文件…" : "Export report file…", () => ExportFailureReport(report)),
+            new LinearLayout.LayoutParams(-1, Dp(48)) { BottomMargin = Dp(12) });
         panel.AddView(NativeButton(chinese ? "关闭游戏" : "Close game", () =>
         {
             FinishAndRemoveTask();

@@ -1,4 +1,9 @@
 lcrf:
+	DeliversCash:
+		Payload: 900
+		Type: Recycling
+		CapToActorValue: true
+		Voice: Move
 	Inherits: ^Ship
 	Inherits@MC: ^MindControllable
 	Buildable:
@@ -44,13 +49,28 @@ lcrf:
 	HitShape:
 	WithCargoPipsDecoration:
 		Position: BottomLeft
-		RequiresSelection: true
+		PipCount: 12
+		RequiresSelection: false
 		Palette: pips
 		CustomPipSequences:
 			blue: pip-blue
 			yellow: pip-yellow
 			green: pip-green
 			red: pip-red
+	# Retail Trainable=no: no ranks, rank bonuses or veterancy crate eligibility.
+	-GainsExperience:
+	-FirepowerMultiplier@VETERAN:
+	-FirepowerMultiplier@ELITE:
+	-DamageMultiplier@VETERAN:
+	-DamageMultiplier@ELITE:
+	-SpeedMultiplier@VETERAN:
+	-SpeedMultiplier@ELITE:
+	-ReloadDelayMultiplier@VETERAN:
+	-ReloadDelayMultiplier@ELITE:
+	-ChangesHealth@ELITE:
+	-InaccuracyMultiplier@ELITE:
+	-WithDecoration@VETERAN:
+	-WithDecoration@ELITE:
 
 dest:
 	Inherits: ^Ship
@@ -287,8 +307,6 @@ carrier:
 	Mobile:
 		TurnSpeed: 4
 		Speed: 60
-	RevealsShroud:
-		Range: 7c0
 	AttackFrontal:
 		Voice: Attack
 		FacingTolerance: 512

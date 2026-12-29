@@ -66,6 +66,8 @@ yacnst:
 yapowr:
 	Inherits: ^BaseBuilding
 	Inherits@DISK: ^DiskDrainable
+	DiskDrainTarget:
+		Mode: Power
 	Inherits@shape: ^2x2Shape
 	Buildable:
 		Queue: Building
@@ -84,7 +86,7 @@ yapowr:
 	IsometricSelectable:
 		Height: 45
 	Health:
-		HP: 600
+		HP: 700
 	Armor:
 		Type: Wood
 	RevealsShroud:
@@ -166,12 +168,13 @@ yabrck:
 	Health:
 		HP: 500
 	Armor:
-		Type: Wood
+		Type: Steel
 	RevealsShroud:
 		Range: 5c0
 	Exit@1:
 		SpawnOffset: 0,512,0
 		ExitCell: 1,3
+		EgressDirection: 0,1
 	Production:
 		Produces: Infantry
 		RequiresCondition: !build-incomplete
@@ -210,6 +213,7 @@ yabrck:
 yarefn:
 	Population:
 	Inherits: ^BaseBuilding
+	Inherits@AUTOTARGET: ^AutoTargetGround
 	Inherits@DISK: ^DiskStealable
 	Inherits@shape: ^2x2Shape
 	Buildable:
@@ -231,11 +235,48 @@ yarefn:
 	IsometricSelectable:
 		Height: 60
 	Health:
-		HP: 900
+		HP: 2000
 	Armor:
-		Type: Wood
+		Type: Medium
 	RevealsShroud:
 		Range: 6c0
+	# Retail YAREFN retains SMIN's turret and weapons after deployment.
+	# It defends its work site without chasing enemies or requiring power.
+	AutoTarget:
+		AllowMovement: false
+	Turreted:
+		TurnSpeed: 20
+		InitialFacing: 896
+		Offset: 0,1024,0
+	Armament:
+		Weapon: 20mmrapid
+		LocalOffset: 512,0,1388
+		MuzzleSequence: muzzle
+		RequiresCondition: !rank-elite
+	Armament@elite:
+		Weapon: 20mmrapidE
+		LocalOffset: 512,0,1388
+		MuzzleSequence: muzzle
+		RequiresCondition: rank-elite
+	AttackTurreted:
+		Voice: Attack
+		RequiresCondition: !build-incomplete
+	WithMuzzleOverlay:
+	GainsExperience:
+		Conditions:
+			300: rank-veteran
+			600: rank-elite
+	BodyOrientation:
+		QuantizedFacings: 16
+	RenderVoxels:
+		Image: smin
+		Scale: 11.7
+		LightYaw: 800
+		LightPitch: 150
+		LightAmbientColor: -0.5,-0.5,-0.5
+		LightDiffuseColor: 1.4,1.4,1.4
+	WithVoxelTurret:
+		RequiresCondition: !build-incomplete
 	Refinery:
 		ShowTicks: True
 		TickRate: 10
@@ -329,6 +370,8 @@ yarefn:
 		RequiresCondition: !build-incomplete
 	RenderSprites:
 		Image: yarefn
+	Targetable@BORIS:
+		TargetTypes: BorisGunTarget
 
 yaweap:
 	Inherits: ^BaseBuilding
@@ -346,7 +389,7 @@ yaweap:
 		Prerequisite: vehicles.yuri
 	ProvidesPrerequisite@default:
 	Building:
-		Footprint: xxxx= xxxx= xxxx=
+		Footprint: xxxx= xxxx+ xxxx=
 		Dimensions: 5,3
 	IsometricSelectable:
 		Height: 90
@@ -357,12 +400,13 @@ yaweap:
 	RevealsShroud:
 		Range: 4c0
 	RallyPoint:
-		Path: 5,1
+		Path: 7,1
 		Palette: mouse
 		IsPlayerPalette: false
 	Exit@1:
 		SpawnOffset: -384,-384,0
 		ExitCell: 4,1
+		EgressDirection: 1,0
 	Production:
 		Produces: Vehicle
 		RequiresCondition: !build-incomplete
@@ -436,6 +480,14 @@ yadome:
 		Actors: init, init
 	RenderSprites:
 		Image: yadome
+	PsychicRevealPower:
+		OrderName: PsychicRevealSpecial
+		Icon: psychic-reveal
+		ChargeInterval: 6000
+		Name: actor-yadome.psychic-reveal-name
+		Description: actor-yadome.psychic-reveal-description
+		SelectTargetSpeechNotification: SelectTarget
+	SupportPowerChargeBar:
 
 yawall:
 	Inherits: ^Wall
@@ -456,8 +508,11 @@ yawall:
 		Image: yawall
 
 yaggun:
+	Inherits@DISK: ^DiskDrainable
 	Inherits: ^VoxelLighting
 	Inherits@AUTOTARGET: ^AutoTargetAll
+	# Defensive/support structures require a base but must not extend it.
+	-GivesBuildableArea:
 	Buildable:
 		Queue: Support
 		BuildPaletteOrder: 20
@@ -473,7 +528,7 @@ yaggun:
 	IsometricSelectable:
 		Height: 45
 	Health:
-		HP: 400
+		HP: 810
 	Armor:
 		Type: Steel
 	RevealsShroud:
@@ -483,6 +538,7 @@ yaggun:
 		InitialFacing: 896
 		Offset: 170,0,0
 	AttackTurreted:
+		PauseOnCondition: lowpower
 		Voice: Attack
 		RequiresCondition: !build-incomplete
 	Armament@primary:
@@ -504,10 +560,14 @@ yaggun:
 		Type: pillbox
 	Power:
 		Amount: -50
+	GrantConditionOnPowerState@LOWPOWER:
+		Condition: lowpower
+		ValidPowerStates: Low, Critical
 	RenderSprites:
 		Image: yaggun
 
 yatech:
+	Inherits@force-shield: ^ForceShieldSource
 	Inherits: ^BaseBuilding
 	Inherits@shape: ^3x2Shape
 	Buildable:
@@ -581,6 +641,9 @@ yagrnd:
 	RevealsShroud:
 		Range: 6c0
 	AcceptsDeliveredCash:
+		ValidTypes: Recycling
+		Sounds: bgrinda.wav
+		RequiresCondition: !build-incomplete
 	WithAcceptDeliveredCashAnimation:
 		Sequence: grind
 	Power:
@@ -776,8 +839,11 @@ yayard:
 		Adjacent: 26
 
 yapsyt:
+	Inherits@DISK: ^DiskDrainable
 	Inherits: ^SupportBuilding
 	Inherits@AUTOTARGET: ^AutoTargetGround
+	# Defensive/support structures require a base but must not extend it.
+	-GivesBuildableArea:
 	Buildable:
 		Queue: Support
 		BuildPaletteOrder: 40
@@ -793,7 +859,7 @@ yapsyt:
 	IsometricSelectable:
 		Height: 60
 	Health:
-		HP: 600
+		HP: 455
 	Armor:
 		Type: Steel
 	RevealsShroud:
@@ -805,13 +871,14 @@ yapsyt:
 		Weapon: TowerMindControl
 		LocalOffset: 0,0,960
 		MuzzleSequence: muzzle
-		PauseOnCondition: lowpower
+		PauseOnCondition: lowpower || controlling >= 3
 	AttackOmni:
 		Voice: Attack
 		RequiresCondition: !build-incomplete
-		PauseOnCondition: lowpower
+		PauseOnCondition: lowpower || controlling >= 3
 	MindController:
 		Capacity: 3
+		DiscardOldest: false
 		ControllingCondition: controlling
 		Sounds: iyurat1a.wav
 		PauseOnCondition: lowpower
@@ -824,12 +891,14 @@ yapsyt:
 	AutoTarget:
 	AutoTargetPriority@DEFAULT:
 		ValidTargets: MindControl
-		RequiresCondition: !controlling
+		RequiresCondition: controlling < 3
 	WithIdleOverlay@top:
 		Sequence: idle-top
+		PauseOnCondition: lowpower
 		RequiresCondition: !build-incomplete && !controlling
 	WithIdleOverlay@full:
 		Sequence: idle-full
+		PauseOnCondition: lowpower
 		RequiresCondition: !build-incomplete && controlling
 	WithMuzzleOverlay:
 	Power:
@@ -844,6 +913,8 @@ natbnk:
 	Inherits: ^SupportBuilding
 	Inherits@AUTOTARGET: ^AutoTargetAll
 	Inherits@shape: ^2x2Shape
+	# Defensive/support structures require a base but must not extend it.
+	-GivesBuildableArea:
 	Buildable:
 		Queue: Support
 		BuildPaletteOrder: 30
@@ -873,6 +944,7 @@ natbnk:
 		LoadedCondition: loaded
 		UnloadVoice: Move
 	WithCargoBuilding:
+		LocalOffset: 0,0,512
 		Facing: 384
 		DisplayTypes: Vehicle
 		EnterSounds: btanupa.wav
@@ -899,10 +971,12 @@ natbnk:
 yagntc:
 	Inherits: ^BaseBuilding
 	Inherits@shape: ^3x3Shape
+	# Defensive/support structures require a base but must not extend it.
+	-GivesBuildableArea:
 	Buildable:
 		Queue: Support
 		BuildPaletteOrder: 80
-		Prerequisites: yatech, ~structures.yuri, ~techlevel.unrestricted
+		Prerequisites: yatech, ~structures.yuri, ~techlevel.unrestricted, ~!superweapon-ban.genetic
 		BuildLimit: 1
 		Description: actor-yagntc.description
 	Valued:
@@ -932,7 +1006,8 @@ yagntc:
 		TargetTypes: Ground, C4, DetonateAttack, Structure, SpyInfiltrate
 	IonCannonPower@GENETIC:
 		OrderName: GeneticMutator
-		Icon: invuln
+		Icon: genetic
+		IconLabel: support-power-icon-genetic
 		ChargeInterval: 6000
 		Name: actor-yagntc.power-name
 		Description: actor-yagntc.power-description
@@ -959,10 +1034,12 @@ yagntc:
 yappet:
 	Inherits: ^BaseBuilding
 	Inherits@shape: ^3x3Shape
+	# Defensive/support structures require a base but must not extend it.
+	-GivesBuildableArea:
 	Buildable:
 		Queue: Support
 		BuildPaletteOrder: 90
-		Prerequisites: yatech, ~structures.yuri, ~techlevel.unrestricted
+		Prerequisites: yatech, ~structures.yuri, ~techlevel.unrestricted, ~!superweapon-ban.psychic
 		BuildLimit: 1
 		Description: actor-yappet.description
 	Valued:
@@ -975,7 +1052,7 @@ yappet:
 	IsometricSelectable:
 		Height: 90
 	Health:
-		HP: 1200
+		HP: 1000
 	Armor:
 		Type: Concrete
 	RevealsShroud:
@@ -992,7 +1069,8 @@ yappet:
 		TargetTypes: Ground, C4, DetonateAttack, Structure, SpyInfiltrate
 	IonCannonPower@DOMINATOR:
 		OrderName: PsychicDominator
-		Icon: abomb
+		Icon: psychic
+		IconLabel: support-power-icon-psychic
 		ChargeInterval: 9000
 		Name: actor-yappet.power-name
 		Description: actor-yappet.power-description

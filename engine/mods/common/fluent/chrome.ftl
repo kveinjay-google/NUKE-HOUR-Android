@@ -404,7 +404,7 @@ button-multiplayer-createserver-panel-create = Create
 
 ## multiplayer-directconnect.yaml
 label-directconnect-panel-title = Connect to Server
-label-directconnect-panel-address = Server Address:
+label-directconnect-panel-address = Server address or observation link:
 label-directconnect-panel-port = :
 button-directconnect-panel-join = Join
 
@@ -588,3 +588,62 @@ label-missionbrowser-intel-notes = OPERATIONAL NOTES
 label-container-client-version = Client version
 label-server-client-version-current = Current compatible
 label-server-client-version-unknown = Unspecified
+
+label-container-latency = TCP ms
+label-latency-pending = …
+label-latency-unavailable = N/A
+label-latency-stale = Stale
+label-latency-tcp-tooltip = Estimated TCP connection time (including DNS), not gameplay RTT. In-progress rooms cannot be probed.
+label-performance-latency = Network RTT: { $latency }
+
+checkbox-lobby-allow-spectators = Allow observation
+
+label-observation-loading = Loading observation…
+label-observation-failed = Observation unavailable or expired
+label-observation-map-unavailable = Observation map unavailable
+
+label-observation-stopped = Observation stopped
+label-observation-completed = Observation complete
+label-observation-catching-up = Catching up…
+label-observation-live = Live observation
+
+checkbox-friendly-fire =
+    .label = Friendly fire
+    .description = Allow attacks and damage between teammates in multiplayer. Off by default.
+
+room-input-any = Unrestricted
+room-input-touch = Touch only
+room-input-mouse = Keyboard & mouse only
+dropdown-room-input =
+    .label = Room controls
+    .description = Restricts gameplay input after starting. Connected devices can join; incompatible controls are disabled. Chat and the menu remain available.
+
+label-touch-pan-speed = Two-finger pan speed
+
+checkbox-touch-trails = Touch trails
+
+notification-reconnect-unavailable = Reconnection is unavailable for this match. Keep connected to continue playing.
+
+label-reconnect-connecting = Reconnecting… { $seconds }s remaining
+label-reconnect-progress = Restoring match… { $percent }%
+
+label-multiplayer-room-code-hint = Enter room code
+
+label-server-incompatible-status = Incompatible
+
+label-server-map-column = Map
+
+label-server-client-version-different = Different version
+label-server-detail-mode = Mode    { $mode }
+label-server-detail-connection = Connection    { $latency }
+
+label-server-browser-players = Players
+label-server-browser-compatibility = Compatibility
+label-server-browser-latency = Latency
+button-server-browser-join = Join Room
+label-server-detail-players = Players    { $players } / { $maximum }
+
+label-server-mode-ra2 = Red Alert 2
+
+label-guest-room-joinable = Joinable
+label-guest-room-closed = Closed

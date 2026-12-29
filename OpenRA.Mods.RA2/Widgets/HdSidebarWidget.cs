@@ -21,11 +21,15 @@ namespace OpenRA.Mods.RA2.Widgets
 		Sprite topPanel;
 		Sprite footerPanel;
 		Sprite controlPanel;
+		Sprite factionFrame;
+		Sprite activePanel;
+		Widget radarMinimap;
 		string feedbackFaction;
 		readonly Dictionary<string, Sprite> glyphs = new();
 		SidebarSkinMode skinMode;
 		ProductionPaletteWidget palette;
 		Widget production;
+		int macClassicMaximumRows = 6;
 
 		[ObjectCreator.UseCtor]
 		public HdSidebarWidget(World world) { this.world = world; }
@@ -54,7 +58,7 @@ namespace OpenRA.Mods.RA2.Widgets
 			button.GetText = () => "";
 			if (button is ProductionFooterButtonWidget footer)
 			{
-				footer.ExternalCancelBackground = true;
+				footer.ExternalCancelBackground = false;
 				restore.Add(() => { footer.ExternalCancelBackground = false; footer.ExternalCancelLabelBounds = null; });
 			}
 			if (glyph == "up" || glyph == "down") button.IsVisible = () => true;
@@ -65,6 +69,8 @@ namespace OpenRA.Mods.RA2.Widgets
 
 		void InitializeSkin(SidebarSkinMode mode)
 		{
+			if (Platform.CurrentPlatform == PlatformType.OSX && mode != SidebarSkinMode.ModernHD)
+				macClassicMaximumRows = palette.MaximumRows;
 			Remember(this);
 			Remember(production);
 			if (mode == SidebarSkinMode.ModernHD)
@@ -84,7 +90,20 @@ namespace OpenRA.Mods.RA2.Widgets
 			}
 			var faction = TouchFactionSkin.Resolve(world.LocalPlayer?.Faction.InternalName);
 			feedbackFaction = faction;
-			controlPanel = ChromeProvider.GetImage("classic-sidebar-controls-" + faction, "panel");
+			radarMinimap = GetOrNull("RADAR_MINIMAP");
+			var sidebar = mode == SidebarSkinMode.ModernHD || radarMinimap == null ? null :
+				ClassicProductionLogic.ResolveSidebarCollection(world.LocalPlayer?.Faction.InternalName,
+					world.LocalPlayer?.Spectating != false);
+			controlPanel = ChromeProvider.GetImage(sidebar ?? "classic-sidebar-controls-" + faction, "panel");
+			if (sidebar != null)
+			{
+				factionFrame = ChromeProvider.GetImage(sidebar, "frame");
+				activePanel = ChromeProvider.GetImage(sidebar, "panel-active");
+				Bind("FPS_BUTTON", "fps");
+				Bind("FLOATING_CONTROLS_BUTTON", "controls");
+				Bind("DEBUG_BUTTON", "controls");
+				Bind("OPTIONS_BUTTON", "menu");
+			}
 			if (mode == SidebarSkinMode.ModernHD)
 			{
 				topPanel = ChromeProvider.GetImage("hd-sidebar-" + faction, "top");
@@ -144,6 +163,10 @@ namespace OpenRA.Mods.RA2.Widgets
 				if (hidden != null)
 					hidden.IsVisible = () => false;
 			}
+			if (sidebar != null)
+				foreach (var control in controls)
+					glyphs[control.Glyph] = ChromeProvider.GetImage(sidebar, control.Glyph);
+
 			skinMode = mode;
 		}
 
@@ -156,6 +179,8 @@ namespace OpenRA.Mods.RA2.Widgets
 					IosProductionFooterPolicy.RestoreCurrentMode(control.Button);
 			restore.Clear();
 			controls.Clear();
+			glyphs.Clear();
+			factionFrame = activePanel = null;
 			skinMode = SidebarSkinMode.None;
 			if (palette != null)
 				palette.ExternalSidebarLayout = false;
@@ -218,6 +243,12 @@ namespace OpenRA.Mods.RA2.Widgets
 
 		void LayoutClassicHd()
 		{
+			if (Platform.CurrentPlatform == PlatformType.OSX)
+			{
+				var resolution = Game.Renderer.Resolution;
+				var available = resolution.Height - MacCommandDockLayout.ReservedHeight(resolution.Width) - palette.RenderBounds.Y - 50;
+				palette.ApplyRowLimit(Math.Min(macClassicMaximumRows, Math.Max(1, available / (palette.IconSize.Y + palette.IconMargin.Y))));
+			}
 			var topButtons = Get("TOP_BUTTONS");
 			var bounds = HdSidebarLayout.ClassicActionVisualBounds(Bounds.Width);
 			var touchBounds = HdSidebarLayout.ClassicActionTouchBounds(Bounds.Width);
@@ -267,9 +298,51 @@ namespace OpenRA.Mods.RA2.Widgets
 			}
 		}
 
+		void DrawFactionSidebar()
+		{
+			// The original radar stack, live counters and expand button render above
+			// this empty frame. Only the strip below the radar grows on short phones.
+			var frame = RenderBounds;
+			var radarBottom = radarMinimap.RenderBounds.Bottom;
+			WidgetUtils.DrawSprite(factionFrame, new float2(frame.X, frame.Y),
+				new float2(frame.Width, radarBottom - frame.Y));
+			var height = Math.Max(1, frame.Bottom - radarBottom);
+			WidgetUtils.DrawSprite(controlPanel, new float2(frame.X, radarBottom), new float2(frame.Width, height));
+			foreach (var control in controls)
+			{
+				var button = control.Button;
+				if (!button.IsVisible())
+					continue;
+
+				var sprite = glyphs[control.Glyph];
+				var selected = !button.IsDisabled() && (button.IsHighlighted() || button.IsVisuallyPressed);
+				if (control.Glyph is "fps" or "controls" or "menu")
+				{
+					var r = button.RenderBounds;
+					var tint = button.IsDisabled() ? new float3(.55f, .55f, .55f) :
+						selected ? new float3(1.3f, .68f, .58f) : new float3(1f, 1f, 1f);
+					Game.Renderer.RgbaSpriteRenderer.DrawSprite(sprite,
+						new float3(r.Left, r.Top, 0), new float3(r.Right, r.Top, 0),
+						new float3(r.Right, r.Bottom, 0), new float3(r.Left, r.Bottom, 0), tint, 1f);
+				}
+				else if (selected)
+				{
+					// Every lit slice is cut in exactly the same coordinates as its
+					// idle counterpart. Keep bevels aligned across all display ratios.
+					var scaleX = frame.Width / (float)activePanel.Bounds.Width;
+					var scaleY = height / (float)activePanel.Bounds.Height;
+					WidgetUtils.DrawSprite(sprite,
+						new float2(frame.X + (sprite.Bounds.X - activePanel.Bounds.X) * scaleX,
+							radarBottom + (sprite.Bounds.Y - activePanel.Bounds.Y) * scaleY),
+						new float2(sprite.Bounds.Width * scaleX, sprite.Bounds.Height * scaleY));
+				}
+			}
+		}
+
 		void DrawClassicActivation(Rectangle panel)
 		{
-			// Bounds measured from the original 936 x 312 panel, not the larger touch targets.
+			// Source coordinates stay unchanged when transparent atlas padding is excluded.
+			var sourceHeight = (int)controlPanel.Size.Y;
 			foreach (var control in controls)
 			{
 				if (control.Button.IsDisabled() || !control.Button.IsVisible() ||
@@ -278,11 +351,11 @@ namespace OpenRA.Mods.RA2.Widgets
 				if (source.Width == 0) continue;
 				var symbol = ClassicGoldSymbolBounds(control.Glyph);
 				WidgetUtils.DrawSprite(ChromeProvider.GetImage("classic-button-gold-symbols", control.Glyph),
-					new float2(panel.X + symbol.X * panel.Width / 936f, panel.Y + symbol.Y * panel.Height / 312f),
-					new float2(symbol.Width * panel.Width / 936f, symbol.Height * panel.Height / 312f));
+					new float2(panel.X + symbol.X * panel.Width / 936f, panel.Y + symbol.Y * panel.Height / (float)sourceHeight),
+					new float2(symbol.Width * panel.Width / 936f, symbol.Height * panel.Height / (float)sourceHeight));
 				var rect = new Rectangle(panel.X + source.X * panel.Width / 936,
-					panel.Y + source.Y * panel.Height / 312,
-					source.Width * panel.Width / 936, source.Height * panel.Height / 312);
+					panel.Y + source.Y * panel.Height / sourceHeight,
+					source.Width * panel.Width / 936, source.Height * panel.Height / sourceHeight);
 				ButtonActivationOverlayWidget.DrawLightSprite(
 					ChromeProvider.GetImage("classic-button-activation-light", control.Glyph), rect, .65f);
 			}
@@ -335,7 +408,22 @@ namespace OpenRA.Mods.RA2.Widgets
 			if (desiredMode == SidebarSkinMode.Classic || desiredMode == SidebarSkinMode.ClassicHD)
 			{
 				LayoutClassicHd();
+				if (factionFrame != null)
+				{
+					DrawFactionSidebar();
+					return;
+				}
+
 				base.Draw();
+				// Phone category targets make this widget taller than its native top sprite.
+				// Back the shaped control contour through the production join. The atlas
+				// region ends at its visible bottom rail, so old row dividers cannot show through.
+				var extension = HdSidebarLayout.ClassicBackingExtension(Bounds.Width, Bounds.Height,
+					StretchToFit || CoverToFit ? Bounds.Height : (int)Math.Ceiling(GetSprite().Size.Y));
+				if (extension.Height > 0)
+					WidgetUtils.DrawSprite(ChromeProvider.GetImage(GetImageCollection(), "background-iconrow"),
+						new float2(RenderBounds.X + extension.X, RenderBounds.Y + extension.Y),
+						new float2(extension.Width, extension.Height));
 				var classicSnapshot = IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution);
 				var panel = HdSidebarLayout.ClassicControlPanelBounds(Bounds.Width, Bounds.Height,
 					Platform.UsesMobileLayout && classicSnapshot.IsCompactPhone);
@@ -349,11 +437,15 @@ namespace OpenRA.Mods.RA2.Widgets
 			var snapshot = IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution);
 			var touch = Platform.UsesMobileLayout;
 			var scale = touch ? snapshot.LogicalPerPoint : Math.Max(1, Game.Renderer.Resolution.Height / 1080.0);
-			var l = HdSidebarLayout.Create(Game.Renderer.Resolution, touch, touch && snapshot.IsCompactPhone, scale,
+			var viewport = Game.Renderer.Resolution;
+			if (Platform.CurrentPlatform == PlatformType.OSX)
+				viewport = new Size(viewport.Width, Math.Max(1, viewport.Height - MacCommandDockLayout.ReservedHeight(viewport.Width)));
+			var l = HdSidebarLayout.Create(viewport, touch, touch && snapshot.IsCompactPhone, scale,
 				touch ? snapshot.LogicalPoints(snapshot.SafeAreaInsets.Right) : 0,
 				touch ? snapshot.LogicalPoints(snapshot.SafeAreaInsets.Bottom) : 0,
 				touch && Game.Settings.Game.IosProductionPaletteMode == IosProductionPaletteMode.LargeSingleColumn,
-				touch && Game.Settings.Game.IosProductionPaletteMode == IosProductionPaletteMode.CompactThreeColumns);
+				touch && Game.Settings.Game.IosProductionPaletteMode == IosProductionPaletteMode.CompactThreeColumns,
+				touch && Game.Settings.Game.IosProductionPaletteMode == IosProductionPaletteMode.DoubleColumn);
 			l.FitProductionContent(palette.TotalIconCount);
 			Layout(l);
 			var b = RenderBounds;
@@ -363,17 +455,9 @@ namespace OpenRA.Mods.RA2.Widgets
 			WidgetUtils.DrawSprite(topPanel, new float2(b.X, b.Y), new float2(b.Width, topHeight));
 			var footerTop = b.Y + Math.Max(l.Categories.Bottom, l.Footer.Top - l.Footer.Height / 3);
 			var footerHeight = Math.Min(b.Bottom - footerTop, l.Footer.Height + l.Footer.Height / 3);
-			var footerSprite = touch && Game.Settings.Game.IosProductionCancelButtons
-				? ChromeProvider.GetImage("production-cancel-hd-" + feedbackFaction, "button") : footerPanel;
-			if (touch && Game.Settings.Game.IosProductionCancelButtons)
-				ProductionFooterButtonWidget.DrawCancelSprite(footerSprite,
-					new Rectangle(b.X, (int)footerTop, b.Width, (int)footerHeight),
-					controls.Any(c => c.Button is ProductionFooterButtonWidget && c.Button.IsFooterPressActive));
-			else
-				WidgetUtils.DrawSprite(footerSprite, new float2(b.X, footerTop), new float2(b.Width, footerHeight));
-			foreach (var control in controls)
-				if (control.Button is ProductionFooterButtonWidget footer)
-					footer.ExternalCancelLabelBounds = new Rectangle(b.X, (int)footerTop, b.Width, (int)footerHeight);
+			// Keep the sidebar cap as sidebar artwork. The cancel face is drawn once
+			// by its own widget, at the exact same bounds used for input/hit testing.
+			WidgetUtils.DrawSprite(footerPanel, new float2(b.X, footerTop), new float2(b.Width, footerHeight));
 			DrawControls();
 		}
 

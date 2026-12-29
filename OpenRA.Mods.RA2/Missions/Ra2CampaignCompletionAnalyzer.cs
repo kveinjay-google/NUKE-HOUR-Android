@@ -35,14 +35,16 @@ namespace OpenRA.Mods.RA2.Missions
 			Ra2MissionSource source,
 			IniFile mission,
 			string playerHouse,
-			IEnumerable<int> supportedEventOpcodes)
-			=> Analyze(source, mission, new[] { playerHouse }, supportedEventOpcodes);
+			IEnumerable<int> supportedEventOpcodes,
+			bool retailExpansion = false)
+			=> Analyze(source, mission, new[] { playerHouse }, supportedEventOpcodes, retailExpansion);
 
 		public static Ra2CampaignCompletionAnalysis Analyze(
 			Ra2MissionSource source,
 			IniFile mission,
 			IEnumerable<string> playerAndAlliedHouses,
-			IEnumerable<int> supportedEventOpcodes)
+			IEnumerable<int> supportedEventOpcodes,
+			bool retailExpansion = false)
 		{
 			if (source == null)
 				throw new ArgumentNullException(nameof(source));
@@ -94,7 +96,7 @@ namespace OpenRA.Mods.RA2.Missions
 					}
 
 					var winnerReference = Parameter(win, 1);
-					var winner = Ra2MissionHouseReference.Resolve(mission, winnerReference);
+					var winner = Ra2MissionHouseReference.Resolve(mission, winnerReference, retailExpansion);
 					if (winner == null)
 						unresolved.Add(trigger.Key);
 

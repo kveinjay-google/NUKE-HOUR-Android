@@ -165,6 +165,7 @@ yabrck:
 
 yarefn:
 	Inherits: ^Structure
+	Inherits@muzzle: ^WithMachineGunMuzzle
 	Defaults:
 		Filename: ygrefn.shp
 		Offset: 0, -31, 31
@@ -606,14 +607,14 @@ natbnk:
 			SNOW: natbnk_b.shp
 		Start: 9
 		Length: 1
-		ShadowStart: 19
+		ShadowStart: 29
 	damaged-idle-garrisoned:
 		Filename: ngtbnk_b.shp
 		TilesetFilenames:
 			SNOW: natbnk_b.shp
 		Start: 19
 		Length: 1
-		ShadowStart: 29
+		ShadowStart: 39
 	idle-garrisoned-front:
 		Filename: ngtbnk_a.shp
 		TilesetFilenames:

@@ -12,13 +12,26 @@ namespace OpenRA
 		void HandleTouchPinch(int direction);
 	}
 
+	public interface IWidgetTouchMapGestureTarget : IWidgetTouchGestureTarget
+	{
+		void HandleTouchPan(int2 delta);
+	}
+
 	public sealed class WidgetTouchGestureCapture
 	{
 		IWidgetTouchGestureTarget target;
 		int2 origin;
 		bool ownsSequence, multiple, paired, blocked, pinchApplied;
+		readonly int requiredPinchSteps;
 		int pinchSteps;
 		public bool OwnsSequence => ownsSequence;
+
+		public WidgetTouchGestureCapture() : this(2) { }
+
+		public WidgetTouchGestureCapture(int requiredPinchSteps)
+		{
+			this.requiredPinchSteps = Math.Max(1, requiredPinchSteps);
+		}
 
 		public void Begin(IWidgetTouchGestureTarget candidate, int2 position, bool independentTouchActive = false)
 		{
@@ -55,10 +68,17 @@ namespace OpenRA
 
 			if (multiple)
 			{
+				if (paired && target is IWidgetTouchMapGestureTarget mapTarget)
+				{
+					if (action.Type == TouchPointerActionType.MiddleMove) mapTarget.HandleTouchPan(action.Delta);
+					if (action.Type == TouchPointerActionType.Scroll) mapTarget.HandleTouchPinch(action.Delta.Y);
+					return true;
+				}
+
 				if (paired && !pinchApplied && action.Type == TouchPointerActionType.Scroll && target.AcceptsTouch(origin))
 				{
 					pinchSteps += action.Delta.Y;
-					if (Math.Abs(pinchSteps) >= 2)
+					if (Math.Abs(pinchSteps) >= requiredPinchSteps)
 					{
 						pinchApplied = true;
 						target.HandleTouchPinch(Math.Sign(pinchSteps));

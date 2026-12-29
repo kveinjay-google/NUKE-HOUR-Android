@@ -87,12 +87,14 @@ namespace OpenRA.Server
 		public DedicatedServerOperationalState OperationalState { get; }
 		public string Status => OnlineLobbyRegistrationPolicy.ToRoomStatus(OperationalState);
 		public string Map { get; }
+		public string InputMode { get; }
 		public string Mod { get; }
 		public string ModVersion { get; }
 		public int Players { get; }
 		public int MaxPlayers { get; }
 		public bool HasPassword { get; }
 		public bool Ready { get; }
+		public bool GuestAdmissionOpen { get; }
 		public string EngineCompatibility { get; }
 		public int HandshakeSchemaVersion { get; }
 		public int OrdersVersion { get; }
@@ -103,12 +105,13 @@ namespace OpenRA.Server
 			DedicatedServerOperationalState operationalState, string map, string mod,
 			string modVersion, int players, int maxPlayers, bool hasPassword, bool ready,
 			string engineCompatibility, int handshakeSchemaVersion, int ordersVersion,
-			string runtimeCapability, string roomDescription = "")
+			string runtimeCapability, string roomDescription = "", string inputMode = "any", bool guestAdmissionOpen = false)
 		{
 			ServerEndpoint = serverEndpoint;
 			ServerPort = serverPort;
 			ServerName = serverName;
 			RoomDescription = roomDescription;
+			InputMode = RoomInputPolicy.Normalize(inputMode);
 			Region = region;
 			OperationalState = operationalState;
 			Map = map;
@@ -118,6 +121,7 @@ namespace OpenRA.Server
 			MaxPlayers = maxPlayers;
 			HasPassword = hasPassword;
 			Ready = ready;
+			GuestAdmissionOpen = guestAdmissionOpen;
 			EngineCompatibility = engineCompatibility;
 			HandshakeSchemaVersion = handshakeSchemaVersion;
 			OrdersVersion = ordersVersion;
@@ -138,12 +142,14 @@ namespace OpenRA.Server
 			public string Region { get; init; }
 			public string Status { get; init; }
 			public string Map { get; init; }
+			public string InputMode { get; init; }
 			public string Mod { get; init; }
 			public string ModVersion { get; init; }
 			public int Players { get; init; }
 			public int MaxPlayers { get; init; }
 			public bool HasPassword { get; init; }
 			public bool Ready { get; init; }
+			public bool GuestAdmissionOpen { get; init; }
 			public string EngineCompatibility { get; init; }
 			public int HandshakeSchemaVersion { get; init; }
 			public int OrdersVersion { get; init; }
@@ -155,10 +161,12 @@ namespace OpenRA.Server
 		{
 			public string Status { get; init; }
 			public string Map { get; init; }
+			public string InputMode { get; init; }
 			public int Players { get; init; }
 			public int MaxPlayers { get; init; }
 			public bool HasPassword { get; init; }
 			public bool Ready { get; init; }
+			public bool GuestAdmissionOpen { get; init; }
 		}
 
 		sealed class RegistrationResponse
@@ -222,12 +230,14 @@ namespace OpenRA.Server
 				Region = snapshot.Region,
 				Status = snapshot.Status,
 				Map = snapshot.Map,
+				InputMode = snapshot.InputMode,
 				Mod = snapshot.Mod,
 				ModVersion = snapshot.ModVersion,
 				Players = snapshot.Players,
 				MaxPlayers = snapshot.MaxPlayers,
 				HasPassword = snapshot.HasPassword,
 				Ready = snapshot.Ready,
+				GuestAdmissionOpen = snapshot.GuestAdmissionOpen,
 				EngineCompatibility = snapshot.EngineCompatibility,
 				HandshakeSchemaVersion = snapshot.HandshakeSchemaVersion,
 				OrdersVersion = snapshot.OrdersVersion,
@@ -251,10 +261,12 @@ namespace OpenRA.Server
 			{
 				Status = snapshot.Status,
 				Map = snapshot.Map,
+				InputMode = snapshot.InputMode,
 				Players = snapshot.Players,
 				MaxPlayers = snapshot.MaxPlayers,
 				HasPassword = snapshot.HasPassword,
 				Ready = snapshot.Ready,
+				GuestAdmissionOpen = snapshot.GuestAdmissionOpen,
 			};
 			using var request = Request(
 				HttpMethod.Post, $"v1/servers/{Uri.EscapeDataString(serverId)}/heartbeat",

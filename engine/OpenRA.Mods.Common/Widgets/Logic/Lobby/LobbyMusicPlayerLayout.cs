@@ -50,12 +50,15 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			}
 
 			var status = policy.MinimumReadableTextHeight;
-			var contentHeight = 7 * Gap + 2 * status + 4 * Target;
+			var contentHeight = 6 * Gap + 2 * status + 3 * Target;
 			PlayerContent = new Rectangle(0, 0, cardWidth, Math.Max(contentHeight, PlayerCard.Height));
 			var top = Math.Max(0, (PlayerCard.Height - contentHeight) / 2);
-			Mute = new Rectangle(Gap, top + Gap, Math.Max(0, cardWidth - 2 * Gap), status);
-			Title = new Rectangle(Gap, Mute.Bottom + Gap, Math.Max(0, cardWidth - 2 * Gap), Target);
-			Time = new Rectangle(Gap, Title.Bottom + Gap, Math.Max(0, cardWidth - 2 * Gap), status);
+			Title = new Rectangle(Gap, top + Gap, Math.Max(0, cardWidth - 2 * Gap), status);
+			// Share the status row so an empty mute notice never pushes volume
+			// below the first landscape-phone viewport. Touch rows keep full size.
+			var statusWidth = Math.Max(0, (cardWidth - 3 * Gap) / 2);
+			Mute = new Rectangle(Gap, Title.Bottom + Gap, statusWidth, status);
+			Time = new Rectangle(cardWidth - Gap - statusWidth, Mute.Y, statusWidth, status);
 			var buttonWidth = 4 * Target + 3 * Gap;
 			Buttons = new Rectangle((cardWidth - buttonWidth) / 2, Time.Bottom + Gap, buttonWidth, Target);
 			var iconSize = Math.Min(Target, Math.Max(16, Target / 2));

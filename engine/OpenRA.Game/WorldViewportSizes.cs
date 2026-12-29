@@ -26,6 +26,9 @@ namespace OpenRA
 		public readonly int MaxZoomWindowHeight = 240;
 		public readonly bool AllowNativeZoom = true;
 
+		// Extra scrollable scenery is clipped to stored terrain and does not alter playable cells.
+		public readonly int2 MapEdgeScrollMargin = int2.Zero;
+
 		public readonly Size MinEffectiveResolution = new(1024, 720);
 
 		public int2 GetSizeRange(WorldViewport distance)
@@ -44,7 +47,18 @@ namespace OpenRA
 				return DefaultScale;
 
 			var range = GetSizeRange(distance);
-			return CalculateMinimumZoom(windowHeight, range.X, range.Y) * DefaultScale;
+			var minimum = CalculateMinimumZoom(windowHeight, range.X, range.Y);
+			if (AllowNativeZoom)
+				minimum = Math.Max(minimum, distance == WorldViewport.Close ? 1.5f : distance == WorldViewport.Medium ? 1.25f : 1f);
+			return minimum * DefaultScale;
+		}
+
+		public float GetManualMinimumZoom(WorldViewport distance, int windowHeight, bool mobile)
+		{
+			var defaultZoom = GetMinimumZoom(distance, windowHeight);
+			// Mobile presets set the initial framing; gestures retain the full
+			// extended range while Viewport still enforces the map-fit boundary.
+			return mobile && AllowNativeZoom ? Math.Min(defaultZoom, DefaultScale * ExtendedZoomScale) : defaultZoom;
 		}
 
 		public float GetMaximumZoom(WorldViewport distance, float minimumZoom, int windowHeight)

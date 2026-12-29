@@ -27,7 +27,8 @@ namespace OpenRA
 		public const int MaximumPayloadLength = 4096;
 		static readonly string[] Ids = { "beginner", "easy", "normal", "hard", "brutal", "expert", "master", "nightmare" };
 		static readonly string[] Names = { "新手", "简单", "普通", "困难", "冷酷", "专家", "大师", "噩梦" };
-		static readonly int[] Intervals = { 120, 90, 60, 45, 30, 22, 15, 10 };
+		static readonly int[] Intervals = { 120, 90, 60, 45, 25, 17, 10, 10 };
+		static readonly int[] EconomyAndProduction = { 100, 100, 100, 100, 120, 135, 150, 200 };
 		static readonly int[] Waves = { 4, 6, 10, 14, 18, 22, 26, 30 };
 		static readonly int[] Expansions = { 1, 1, 2, 2, 3, 3, 4, 4 };
 
@@ -50,7 +51,7 @@ namespace OpenRA
 			{
 				Id = Ids[index], Name = Names[index], BaseDifficulty = Ids[index],
 				AttackIntervalSeconds = Intervals[index], WaveSize = Waves[index], Expansion = Expansions[index],
-				IncomePercent = index == 7 ? 200 : 100, ProductionSpeedPercent = index == 7 ? 150 : 100
+				IncomePercent = EconomyAndProduction[index], ProductionSpeedPercent = EconomyAndProduction[index]
 			};
 		}
 
@@ -146,13 +147,37 @@ namespace OpenRA
 		public static int MinedIncome(int value, AiDifficultyProfile profile) => profile == null || value <= 0 ? value
 			: (int)Math.Min(int.MaxValue, (long)value * Math.Clamp(profile.IncomePercent, 100, 300) / 100);
 
-		public static int AttackIntervalTicks(AiDifficultyProfile profile, int timestep, int legacy)
+		public static int AttackIntervalTicks(AiDifficultyProfile profile, int timestep, int legacy, long elapsedMilliseconds = 0)
 		{
 			if (profile == null)
 				return legacy;
 			var style = profile.Style == "defensive" ? 125 : profile.Style == "rush" ? 75 : 100;
-			return Math.Max(5, Math.Clamp(profile.AttackIntervalSeconds, 2, 120) * 10 * style / Math.Max(1, timestep));
+			var interval = Math.Clamp(profile.AttackIntervalSeconds, 2, 120) * 10 * style / Math.Max(1, timestep);
+			return Math.Max(5, interval * PressurePercent(profile, elapsedMilliseconds) / 100);
 		}
+
+		static int PressurePercent(AiDifficultyProfile profile, long elapsedMilliseconds) =>
+			profile == null || AiDifficultyCatalog.TierIndex(profile.BaseDifficulty) < 3 ? 100 :
+			elapsedMilliseconds >= 900000 ? 50 : elapsedMilliseconds >= 300000 ? 75 : 100;
+
+		public static int AttackWaveSize(AiDifficultyProfile profile, long elapsedMilliseconds)
+		{
+			if (profile == null)
+				return 0;
+			// Keep late waves attainable when mine depletion slows reinforcement production.
+			var percent = Math.Max(65, PressurePercent(profile, elapsedMilliseconds));
+			return Math.Max(3, (profile.WaveSize * percent + 99) / 100);
+		}
+
+		public static int DamagePercent(AiDifficultyProfile profile) => profile?.BaseDifficulty switch
+		{
+			"expert" => 120,
+			"master" => 130,
+			"nightmare" => 150,
+			_ => 100
+		};
+
+		public static int PassiveIncome(AiDifficultyProfile profile) => profile?.BaseDifficulty == "nightmare" ? 50 : 0;
 
 		public static int DecisionInterval(AiDifficultyProfile profile, int legacy) => profile == null ? Math.Max(5, legacy)
 			: Math.Max(5, 60 - 7 * AiDifficultyCatalog.TierIndex(profile.BaseDifficulty));

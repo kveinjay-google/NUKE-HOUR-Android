@@ -18,6 +18,42 @@ using SDL2;
 
 namespace OpenRA.Platforms.Default
 {
+	// The Android render thread owns one EGL context. Reuse state only between
+	// Clear and the SDL event pump, which can deactivate or rebind that context.
+	sealed class AndroidDrawState
+	{
+		readonly ITextureInternal[] slots = new ITextureInternal[16];
+		bool active;
+		uint program;
+
+		public void BeginFrame()
+		{
+			EndFrame();
+			active = true;
+		}
+
+		public void EndFrame()
+		{
+			active = false;
+			program = 0;
+			ForgetTextures();
+		}
+
+		public void ForgetTextures() => Array.Clear(slots, 0, slots.Length);
+
+		public bool MatchesProgram(uint id) => active && program != 0 && id == program;
+		public void TrackProgram(uint id) => program = id;
+
+		public bool Matches(int unit, ITextureInternal texture) =>
+			active && (uint)unit < slots.Length && ReferenceEquals(texture, slots[unit]);
+
+		public void Track(int unit, ITextureInternal texture)
+		{
+			if (active && (uint)unit < slots.Length)
+				slots[unit] = texture;
+		}
+	}
+
 	sealed class Shader : ThreadAffine, IShader
 	{
 		readonly Dictionary<string, int> samplers = new();
@@ -26,6 +62,7 @@ namespace OpenRA.Platforms.Default
 		readonly Queue<int> unbindTextures = new();
 		readonly IShaderBindings bindings;
 		readonly uint program;
+		readonly AndroidDrawState drawState;
 
 		static uint CompileShaderObject(int type, string code, string name)
 		{
@@ -38,7 +75,7 @@ namespace OpenRA.Platforms.Default
 			if (shader == 0 || createError != OpenGL.GL_NO_ERROR)
 			{
 				var details = ShaderFailureDetails(shader, createError);
-				Log.Write("graphics", $"Unable to create shader object {name}. {details}");
+				OpenGL.WriteGraphicsLog($"Unable to create shader object {name}. {details}");
 				throw new InvalidProgramException($"Unable to create shader object {name}. {details}");
 			}
 
@@ -55,7 +92,7 @@ namespace OpenRA.Platforms.Default
 			if (compileCallError != OpenGL.GL_NO_ERROR)
 			{
 				var details = ShaderFailureDetails(shader, compileCallError);
-				Log.Write("graphics", $"Unable to compile shader object {name}. {details}");
+				OpenGL.WriteGraphicsLog($"Unable to compile shader object {name}. {details}");
 				throw new InvalidProgramException($"Unable to compile shader object {name}. {details}");
 			}
 
@@ -69,7 +106,7 @@ namespace OpenRA.Platforms.Default
 				OpenGL.glGetShaderInfoLog(shader, len, out _, log);
 
 				var details = ShaderFailureDetails(shader, OpenGL.GL_NO_ERROR);
-				Log.Write("graphics", $"GL Info Log:\n{log}\n{details}");
+				OpenGL.WriteGraphicsLog($"Shader compile error in '{name}'.\nGL Info Log:\n{log}\n{details}");
 				throw new InvalidProgramException($"Compile error in shader object {name}. {details}");
 			}
 
@@ -86,8 +123,9 @@ namespace OpenRA.Platforms.Default
 				$"window=0x{window.ToInt64():X}; GL='{glVersion}'; GLSL='{shaderVersion}'.";
 		}
 
-		public Shader(IShaderBindings bindings)
+		public Shader(IShaderBindings bindings, AndroidDrawState drawState = null)
 		{
+			this.drawState = drawState;
 			var vertexShader = CompileShaderObject(OpenGL.GL_VERTEX_SHADER, bindings.VertexShaderCode, bindings.VertexShaderName);
 			var fragmentShader = CompileShaderObject(OpenGL.GL_FRAGMENT_SHADER, bindings.FragmentShaderCode, bindings.FragmentShaderName);
 
@@ -125,12 +163,11 @@ namespace OpenRA.Platforms.Default
 
 				var log = new StringBuilder(len);
 				OpenGL.glGetProgramInfoLog(program, len, out _, log);
-				Log.Write("graphics", $"GL Info Log:\n{log}");
+				OpenGL.WriteGraphicsLog($"Shader link error in '{bindings.VertexShaderName}' and '{bindings.FragmentShaderName}'.\nGL Info Log:\n{log}");
 				throw new InvalidProgramException($"Link error in shader program '{bindings.VertexShaderName}' and '{bindings.FragmentShaderName}'");
 			}
 
-			OpenGL.glUseProgram(program);
-			OpenGL.CheckGLError();
+			UseProgram();
 
 			OpenGL.glGetProgramiv(program, OpenGL.GL_ACTIVE_UNIFORMS, out var numUniforms);
 
@@ -172,31 +209,58 @@ namespace OpenRA.Platforms.Default
 			}
 		}
 
+		void UseProgram()
+		{
+			if (drawState != null)
+			{
+				if (drawState.MatchesProgram(program))
+					return;
+
+				drawState.TrackProgram(0);
+			}
+
+			OpenGL.glUseProgram(program);
+			OpenGL.CheckGLError();
+			drawState?.TrackProgram(program);
+		}
+
 		public void PrepareRender()
 		{
 			VerifyThreadAffinity();
-			OpenGL.glUseProgram(program);
-			OpenGL.CheckGLError();
+			UseProgram();
 
-			// bind the textures
-			foreach (var kv in textures)
+			try
 			{
-				var texture = (ITextureInternal)kv.Value;
-
-				// Evict disposed textures from the cache
-				if (OpenGL.glIsTexture(texture.ID))
+				foreach (var kv in textures)
 				{
+					var texture = (ITextureInternal)kv.Value;
+					var id = texture.ID;
+					if (id != 0 && drawState != null && drawState.Matches(kv.Key, texture))
+						continue;
+
+					// A deleted GL name can be assigned to another object.
+					if (id == 0 || !OpenGL.glIsTexture(id))
+					{
+						unbindTextures.Enqueue(kv.Key);
+						continue;
+					}
+
 					OpenGL.glActiveTexture(OpenGL.GL_TEXTURE0 + kv.Key);
-					OpenGL.glBindTexture(OpenGL.GL_TEXTURE_2D, texture.ID);
+					OpenGL.glBindTexture(OpenGL.GL_TEXTURE_2D, id);
+					drawState?.Track(kv.Key, texture);
 				}
-				else
-					unbindTextures.Enqueue(kv.Key);
+
+				OpenGL.CheckGLError();
+			}
+			catch
+			{
+				drawState?.ForgetTextures();
+				unbindTextures.Clear();
+				throw;
 			}
 
 			while (unbindTextures.Count > 0)
 				textures.Remove(unbindTextures.Dequeue());
-
-			OpenGL.CheckGLError();
 		}
 
 		public void SetTexture(string name, ITexture t)
@@ -212,8 +276,7 @@ namespace OpenRA.Platforms.Default
 		public void SetBool(string name, bool value)
 		{
 			VerifyThreadAffinity();
-			OpenGL.glUseProgram(program);
-			OpenGL.CheckGLError();
+			UseProgram();
 			OpenGL.glUniform1i(uniformCache[name], value ? 1 : 0);
 			OpenGL.CheckGLError();
 		}
@@ -221,8 +284,7 @@ namespace OpenRA.Platforms.Default
 		public void SetVec(string name, float x)
 		{
 			VerifyThreadAffinity();
-			OpenGL.glUseProgram(program);
-			OpenGL.CheckGLError();
+			UseProgram();
 			OpenGL.glUniform1f(uniformCache[name], x);
 			OpenGL.CheckGLError();
 		}
@@ -230,8 +292,7 @@ namespace OpenRA.Platforms.Default
 		public void SetVec(string name, float x, float y)
 		{
 			VerifyThreadAffinity();
-			OpenGL.glUseProgram(program);
-			OpenGL.CheckGLError();
+			UseProgram();
 			OpenGL.glUniform2f(uniformCache[name], x, y);
 			OpenGL.CheckGLError();
 		}
@@ -239,8 +300,7 @@ namespace OpenRA.Platforms.Default
 		public void SetVec(string name, float x, float y, float z)
 		{
 			VerifyThreadAffinity();
-			OpenGL.glUseProgram(program);
-			OpenGL.CheckGLError();
+			UseProgram();
 			OpenGL.glUniform3f(uniformCache[name], x, y, z);
 			OpenGL.CheckGLError();
 		}
@@ -248,6 +308,7 @@ namespace OpenRA.Platforms.Default
 		public void SetVec(string name, float[] vec, int length)
 		{
 			VerifyThreadAffinity();
+			UseProgram();
 			var param = uniformCache[name];
 			unsafe
 			{
@@ -274,8 +335,7 @@ namespace OpenRA.Platforms.Default
 			if (mtx.Length != 16)
 				throw new InvalidDataException("Invalid 4x4 matrix");
 
-			OpenGL.glUseProgram(program);
-			OpenGL.CheckGLError();
+			UseProgram();
 
 			unsafe
 			{

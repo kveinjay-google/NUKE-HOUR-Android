@@ -1,3 +1,4 @@
+using System;
 using OpenRA.Primitives;
 using OpenRA.Graphics;
 using OpenRA.Widgets;
@@ -8,8 +9,16 @@ namespace OpenRA.Mods.Common.Widgets
 	// One continuous face occupies exactly the union of the original paging slots.
 	public class ProductionFooterButtonWidget : ButtonWidget
 	{
+		public static string ArtworkCollection(string faction, string language)
+		{
+			var skin = faction == "allies" || faction == "yuri" ? faction : "soviets";
+			return "production-cancel-generated-" + skin + "-" +
+				((language ?? "").StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? "zh" : "en");
+		}
+
 		public bool ExternalCancelBackground;
 		public Rectangle? ExternalCancelLabelBounds;
+		internal string SidebarCollection;
 		[ObjectCreator.UseCtor]
 		public ProductionFooterButtonWidget(ModData modData) : base(modData) { }
 		protected ProductionFooterButtonWidget(ProductionFooterButtonWidget other) : base(other) { }
@@ -20,9 +29,15 @@ namespace OpenRA.Mods.Common.Widgets
 		public static float2 CenterGlyphs(Rectangle face, Rectangle glyphs) => new(
 			face.X + (face.Width - glyphs.Width) / 2f - glyphs.X,
 			face.Y + (face.Height - glyphs.Height) / 2f - glyphs.Y);
+		public static float PressBrightness(bool pressed) => pressed ? 1.28f : 1f;
 		public static void DrawCancelSprite(Sprite sprite, Rectangle rect, bool pressed)
 		{
-			var brightness = pressed ? .68f : 1f;
+			// Reuse the exact artwork and alpha silhouette for pressed illumination.
+			// The former generic wide halo used the retired footer's face bounds.
+			DrawFace(sprite, rect, PressBrightness(pressed));
+		}
+		static void DrawFace(Sprite sprite, Rectangle rect, float brightness)
+		{
 			Game.Renderer.RgbaSpriteRenderer.DrawSprite(sprite,
 				new float3(rect.Left, rect.Top, 0), new float3(rect.Right, rect.Top, 0),
 				new float3(rect.Right, rect.Bottom, 0), new float3(rect.Left, rect.Bottom, 0),
@@ -30,6 +45,31 @@ namespace OpenRA.Mods.Common.Widgets
 		}
 		public override void Draw()
 		{
+			if (SidebarCollection != null && !ExternalCancelBackground)
+			{
+				var cancel = Platform.UsesMobileLayout && Game.Settings.Game.IosProductionCancelButtons;
+				var region = cancel ? "cancel" : Id == "SCROLL_UP_BUTTON" ? "up" : "down";
+				var brightness = !cancel && IsDisabled() ? .5f : PressBrightness(IsFooterPressActive || IsVisuallyPressed);
+				DrawFace(ChromeProvider.GetImage(SidebarCollection, region), RenderBounds, brightness);
+				if (cancel)
+				{
+					// These faces are text-free. Centre the localized ink on the red well.
+					var text = GetText();
+					var font = Game.Renderer.Fonts["Bold"];
+					var glyphs = font.MeasureGlyphBounds(text);
+					if (glyphs.Height > RenderBounds.Height * .55f || glyphs.Width > RenderBounds.Width * .64f)
+					{
+						font = Game.Renderer.Fonts["TinyBold"];
+						glyphs = font.MeasureGlyphBounds(text);
+					}
+
+					font.DrawTextWithContrast(text, CenterGlyphs(RenderBounds, glyphs),
+						Color.FromArgb(255, 213, 95), Color.Black, 1);
+				}
+
+				return;
+			}
+
 			if (!Platform.UsesMobileLayout || !Game.Settings.Game.IosProductionCancelButtons)
 			{
 				base.Draw();
@@ -39,31 +79,6 @@ namespace OpenRA.Mods.Common.Widgets
 			var rect = RenderBounds;
 			var disabled = IsDisabled();
 			DrawBackground(rect, disabled, IsFooterPressActive, Ui.MouseOverWidget == this, IsHighlighted());
-			rect = ExternalCancelLabelBounds ?? rect;
-			rect = LabelFaceBounds(rect, ExternalCancelBackground);
-			var text = GetText();
-			if (string.IsNullOrEmpty(text)) return;
-			var font = Game.Renderer.Fonts[Font];
-			var size = font.MeasureGlyphBounds(text);
-			// Reserve the curved end caps and keep the label clear of the outer trim.
-			var width = rect.Width - 4;
-			var height = rect.Height - 4;
-			if (size.Width > width || size.Height > height)
-			{
-				SpriteFont fitting = null;
-				foreach (var candidate in Game.Renderer.Fonts.Values)
-				{
-					var measured = candidate.MeasureGlyphBounds(text);
-					if (measured.Width <= width && measured.Height <= height &&
-						(fitting == null || measured.Height > fitting.MeasureGlyphBounds(text).Height))
-						fitting = candidate;
-				}
-				if (fitting == null) return;
-				font = fitting;
-				size = font.MeasureGlyphBounds(text);
-			}
-			var position = CenterGlyphs(rect, size);
-			font.DrawTextWithContrast(text, position, Color.Gold, Color.Black, 1);
 		}
 		public override void DrawBackground(Rectangle rect, bool disabled, bool pressed, bool hover, bool highlighted)
 		{
@@ -74,11 +89,9 @@ namespace OpenRA.Mods.Common.Widgets
 			}
 			if (!ExternalCancelBackground)
 			{
-				var skin = TouchFactionSkin.Active == "allies" ? "allies" : "soviets";
-				DrawCancelSprite(ChromeProvider.GetImage("production-cancel-classic-" + skin, "button"), rect, pressed);
+				var collection = ArtworkCollection(TouchFactionSkin.Active, FluentProvider.CurrentLanguage);
+				DrawCancelSprite(ChromeProvider.GetImage(collection, "button"), rect, pressed);
 			}
-			if (pressed) ButtonActivationOverlayWidget.DrawLight(
-				LabelFaceBounds(ExternalCancelLabelBounds ?? rect, ExternalCancelBackground), TouchFactionSkin.Active, "wide");
 		}
 	}
 }

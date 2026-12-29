@@ -66,7 +66,7 @@ namespace OpenRA.Mods.Common.Traits
 			var isActive = false;
 			foreach (var x in self.World.ActorsWithTrait<Production>())
 			{
-				if (x.Trait.IsTraitDisabled)
+				if (x.Actor.IsDead || x.Trait.IsTraitDisabled)
 					continue;
 
 				if (x.Actor.Owner != self.Owner || !x.Trait.Info.Produces.Contains(Info.Type))
@@ -104,7 +104,7 @@ namespace OpenRA.Mods.Common.Traits
 		{
 			var productionActor = self.World.ActorsWithTrait<Production>()
 				.Where(x => x.Actor.Owner == self.Owner
-					&& !x.Trait.IsTraitDisabled && x.Trait.Info.Produces.Contains(Info.Type))
+					&& !x.Actor.IsDead && !x.Trait.IsTraitDisabled && x.Trait.Info.Produces.Contains(Info.Type))
 				.OrderBy(x => x.Trait.IsTraitPaused)
 				.ThenByDescending(x => x.Actor.IsPrimaryBuilding())
 				.ThenByDescending(x => x.Actor.ActorID)

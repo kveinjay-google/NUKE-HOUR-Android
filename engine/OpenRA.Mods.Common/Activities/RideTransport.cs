@@ -22,6 +22,10 @@ namespace OpenRA.Mods.Common.Activities
 		Actor enterActor;
 		Cargo enterCargo;
 		Aircraft enterAircraft;
+		bool boardedOffsetTransport;
+
+		// The ramp unload activity already supplies the path from the exit to the reserved cell.
+		protected override bool ShouldReturnToCell => !boardedOffsetTransport;
 
 		public RideTransport(Actor self, in Target target, Color? targetLineColor)
 			: base(self, target, targetLineColor)
@@ -74,7 +78,10 @@ namespace OpenRA.Mods.Common.Activities
 					inl.Loading(self);
 
 				if (enterCargo.Load(enterActor, self))
+				{
+					boardedOffsetTransport = enterCargo.Info.UnloadOffset != WVec.Zero;
 					w.Remove(self);
+				}
 			});
 		}
 

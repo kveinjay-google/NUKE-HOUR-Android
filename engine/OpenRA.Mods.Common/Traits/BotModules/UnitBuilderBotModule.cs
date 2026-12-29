@@ -91,8 +91,11 @@ namespace OpenRA.Mods.Common.Traits
 
 		void IBotTick.BotTick(IBot bot)
 		{
-			if (AiLoadSheddingPolicy.HasReachedUnitLimit(
-				unitsToBuild.Actors.Count(a => !a.IsDead), Info.MaximumUnitCount))
+			// The owner index includes actors awaiting removal. Its count is an upper
+			// bound, so only scan for live actors when the limit can actually apply.
+			if (Info.MaximumUnitCount > 0 && unitsToBuild.Actors.Count >= Info.MaximumUnitCount &&
+				AiLoadSheddingPolicy.HasReachedUnitLimit(
+					unitsToBuild.Actors.Count(a => !a.IsDead), Info.MaximumUnitCount))
 				return;
 
 			// PERF: We shouldn't be queueing new units when we're low on cash
@@ -214,8 +217,11 @@ namespace OpenRA.Mods.Common.Traits
 
 				share = AiDifficultyRuntime.UnitShare(player.AiDifficulty, share, unit.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0);
 				var error = allUnits.Length > 0 ? unitCount * 100 / allUnits.Length - share : -1;
+				if (!HasAdequateAirUnitReloadBuildings(unit))
+					continue;
+
 				if (error < 0)
-					return HasAdequateAirUnitReloadBuildings(unit) ? unit : null;
+					return unit;
 
 				if (error < desiredError)
 				{

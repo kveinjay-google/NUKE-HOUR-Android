@@ -21,7 +21,7 @@ using OpenRA.Widgets;
 
 namespace OpenRA.Mods.Common.Widgets.Logic
 {
-	[ChromeLogicArgsHotkeys("OpenTeamChat", "OpenGeneralChat")]
+	[ChromeLogicArgsHotkeys("OpenTeamChatKey", "OpenGeneralChatKey", "OpenAllChatKey")]
 	public class IngameChatLogic : ChromeLogic, INotificationHandler<TextNotification>
 	{
 		[FluentReference]
@@ -70,6 +70,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			this.world = world;
 			missionMode = world.Map.Visibility.HasFlag(MapVisibility.MissionSelector);
 
+			var beaconMessages = logicArgs.TryGetValue("RetailBeaconMessages", out var beaconArg) &&
+				FieldLoader.GetValue<bool>("RetailBeaconMessages", beaconArg.Value);
 			var chatTraits = world.WorldActor.TraitsImplementing<INotifyChat>().ToArray();
 			var players = world.Players.Where(p => p != world.LocalPlayer && !p.NonCombatant && !p.IsBot);
 			var isObserver = orderManager.LocalClient != null && orderManager.LocalClient.IsObserver;
@@ -161,6 +163,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 							teamNumber = (isObserver || world.LocalPlayer.WinState != WinState.Undefined) ? uint.MaxValue : (uint)orderManager.LocalClient.Team;
 
 						orderManager.IssueOrder(Order.Chat(chatText.Text.Trim(), teamNumber));
+							if (beaconMessages && world.LocalPlayer?.PlayerActor.TraitOrDefault<PlaceBeacon>()?.AwaitingMessage == true)
+								world.IssueOrder(new Order("SetBeaconText", world.LocalPlayer.PlayerActor, false) { TargetString = chatText.Text.Trim() });
 					}
 					else if (chatTraits != null)
 					{
@@ -213,6 +217,10 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				if (logicArgs.TryGetValue("OpenGeneralChatKey", out hotkeyArg))
 					openGeneralChatKey = modData.Hotkeys[hotkeyArg.Value];
 
+				var openAllChatKey = new HotkeyReference();
+				if (logicArgs.TryGetValue("OpenAllChatKey", out hotkeyArg))
+					openAllChatKey = modData.Hotkeys[hotkeyArg.Value];
+
 				var chatClose = chatChrome.Get<ButtonWidget>("CHAT_CLOSE");
 				chatClose.OnClick += CloseChat;
 
@@ -220,12 +228,12 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 				openChatKeyListener.AddHandler(e =>
 				{
-					if (e.Event == KeyInputEvent.Up)
+					if (e.Event == KeyInputEvent.Up || e.IsRepeat)
 						return false;
 
-					if (!chatChrome.IsVisible() && (openTeamChatKey.IsActivatedBy(e) || openGeneralChatKey.IsActivatedBy(e)))
+					if (!chatChrome.IsVisible() && (openTeamChatKey.IsActivatedBy(e) || openGeneralChatKey.IsActivatedBy(e) || openAllChatKey.IsActivatedBy(e)))
 					{
-						teamChat = !disableTeamChat && !openGeneralChatKey.IsActivatedBy(e);
+						teamChat = !disableTeamChat && openTeamChatKey.IsActivatedBy(e);
 
 						OpenChat();
 						return true;

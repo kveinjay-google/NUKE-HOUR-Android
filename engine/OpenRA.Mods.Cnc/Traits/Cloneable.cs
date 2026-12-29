@@ -34,7 +34,7 @@ namespace OpenRA.Mods.Cnc.Traits
 	{
 		readonly CloneableInfo info;
 
-		[Sync]
+		[Sync(IosHashMethod = nameof(HashClonesProduced))]
 		int clonesProduced;
 
 		public Cloneable(CloneableInfo info) { this.info = info; }
@@ -42,5 +42,7 @@ namespace OpenRA.Mods.Cnc.Traits
 		public bool CanClone => info.MaxClonesPerProduction <= 0 || clonesProduced < info.MaxClonesPerProduction;
 
 		public void NotifyCloneProduced() { clonesProduced++; }
+
+		static int HashClonesProduced(object trait) => ((Cloneable)trait).clonesProduced;
 	}
 }

@@ -31,6 +31,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		public int OptionColumnCount => IsPhone ?
 			(ViewportBounds.Width > ViewportBounds.Height ? 2 : 1) : 3;
 		public WidgetBounds ViewportBounds { get; }
+		public Rectangle SafeBounds { get; }
 		public WidgetBounds ContentBounds { get; }
 
 		IosMenuLayoutPolicy(bool enabled, IosScreenSnapshot snapshot)
@@ -48,11 +49,13 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 			if (!enabled)
 			{
-				ContentBounds = new WidgetBounds(0, 0, snapshot.EffectiveSize.Width, snapshot.EffectiveSize.Height);
+				SafeBounds = ViewportBounds.ToRectangle();
+				ContentBounds = ViewportBounds;
 				return;
 			}
 
 			var safe = snapshot.SafeBounds;
+			SafeBounds = safe;
 			var horizontalInset = Math.Min(Point(16), safe.Width / 2);
 			var verticalInset = Math.Min(Point(12), safe.Height / 2);
 			ContentBounds = new WidgetBounds(

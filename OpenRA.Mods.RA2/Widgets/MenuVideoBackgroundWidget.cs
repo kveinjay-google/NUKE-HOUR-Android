@@ -13,7 +13,9 @@ namespace OpenRA.Mods.RA2.Widgets
 	// receives video pixels; existing controls/dialogs are later siblings above it.
 	public class MenuVideoBackgroundWidget : StretchBackgroundWidget
 	{
-		public string Video = "ra2|media/menu-background.mp4";
+		const int RetryDelayMs = 1000;
+		// Share the approved mobile animation across desktop and phone builds.
+		public string Video = "ra2|media/ios-home-background.mp4";
 		public string IosVideo = "ra2|media/ios-home-background.mp4";
 		public string Profile = "standard";
 		MenuVideoDecoder decoder;
@@ -24,6 +26,9 @@ namespace OpenRA.Mods.RA2.Widgets
 		byte[] displayedPixels;
 		readonly List<(int Offset, int Length)> clearRanges = new();
 		readonly Stopwatch clock = new();
+		double playbackSeconds;
+		long retryAt;
+		bool retryUsed;
 		Size lastSize;
 		Rectangle target;
 		bool attempted;
@@ -41,8 +46,9 @@ namespace OpenRA.Mods.RA2.Widgets
 
 		public override OpenRA.Widgets.Widget Clone() => new MenuVideoBackgroundWidget(this);
 
-		// Subpages retain the shell behind them, but only the home menu animates it.
-		public bool ShouldPlayVideo => Parent?.GetOrNull("MAIN_MENU")?.IsVisible() == true;
+		// Main and singleplayer share the same decoder; leaving both releases it.
+		public bool ShouldPlayVideo => Parent?.GetOrNull("MAIN_MENU")?.IsVisible() == true ||
+			Parent?.GetOrNull("SINGLEPLAYER_MENU")?.IsVisible() == true;
 
 		public override void DrawOuter()
 		{
@@ -60,14 +66,26 @@ namespace OpenRA.Mods.RA2.Widgets
 		public override void Draw()
 		{
 			base.Draw();
+			if (Game.Settings.Game.MenuTheme == MenuThemeMode.TacticalRounded)
+			{
+				ReleaseVideo();
+				return;
+			}
 			if (!loggedPlaybackGate)
 			{
 				loggedPlaybackGate = true;
 				Log.Write("debug", $"Home video gate: home={ShouldPlayVideo}, focus={Game.Renderer.WindowHasInputFocus}, paused={Game.Settings.Game.PauseShellmap}");
 			}
-			if (!ShouldPlayVideo || !Game.Renderer.WindowHasInputFocus)
+			if (!IosMemoryPolicy.Current.AllowMenuVideo)
 			{
-				clock.Stop();
+				ReleaseVideo();
+				return;
+			}
+
+			// UIKit stops the frame pump when the scene resigns active.
+			if (!ShouldPlayVideo || (!Platform.IsIOS && !Game.Renderer.WindowHasInputFocus))
+			{
+				clock.Reset();
 				if (!ShouldPlayVideo)
 					ReleaseVideo();
 				return;
@@ -75,9 +93,12 @@ namespace OpenRA.Mods.RA2.Widgets
 
 			if (!attempted)
 			{
+				if (Game.RunTime < retryAt)
+					return;
+
 				attempted = true;
-				var video = Platform.UsesMobileLayout ? IosVideo : Video;
-				if ((OperatingSystem.IsMacOS() || Platform.UsesMobileLayout) &&
+				var video = Platform.IsIOS || Platform.IsAndroid ? IosVideo : Video;
+				if ((OperatingSystem.IsMacOS() || Platform.IsIOS || Platform.IsAndroid) &&
 					Game.ModData.DefaultFileSystem.TryGetPackageContaining(video, out var package, out var file) &&
 					package is Folder)
 					decoder = new MenuVideoDecoder(Platform.ResolvePath(Path.Combine(package.Name, file)));
@@ -85,13 +106,28 @@ namespace OpenRA.Mods.RA2.Widgets
 					Log.Write("debug", "Home video source unavailable: " + video);
 			}
 
-			if (decoder == null || decoder.Failed)
+			if (decoder == null)
 				return;
 			var ready = decoder.TakeReadyFrame();
+			if (decoder.Failed)
+			{
+				ReleaseVideo(resetRetry: false);
+				if (!Platform.IsIOS || retryUsed)
+				{
+					attempted = true;
+					return;
+				}
+
+				retryUsed = true;
+				retryAt = Game.RunTime + RetryDelayMs;
+				Log.Write("debug", "Home video decoder failed; retrying once while the menu is visible.");
+				return;
+			}
+
 			if (ready != null)
 			{
-				if (frame == null && Platform.UsesMobileLayout)
-					{
+				if (frame == null && Platform.IsIOS)
+				{
 					Log.Write("debug", $"Home video ready: {ready.Width}x{ready.Height}, {ready.Fps} fps");
 					Console.WriteLine($"NUKE HOUR home video ready: {ready.Width}x{ready.Height}, {ready.Fps} fps; silent, home-only.");
 				}
@@ -102,9 +138,12 @@ namespace OpenRA.Mods.RA2.Widgets
 			if (frame == null)
 				return;
 			if (Game.Settings.Game.PauseShellmap)
-				clock.Stop();
+				clock.Reset();
 			else
-				clock.Start();
+			{
+				playbackSeconds = MenuVideoAperture.AdvancePlayback(playbackSeconds, clock.Elapsed.TotalSeconds, Platform.IsIOS);
+				clock.Restart();
+			}
 
 			var resized = lastSize != RenderBounds.Size;
 			if (sheet == null || resized)
@@ -120,7 +159,7 @@ namespace OpenRA.Mods.RA2.Widgets
 			}
 
 			WidgetUtils.DrawSprite(sprite, new float2(RenderBounds.X + target.X, RenderBounds.Y + target.Y), target.Size);
-			decoder.Request(MenuVideoAperture.FrameAt(clock.Elapsed.TotalSeconds, frame.Fps, frame.Duration));
+			decoder.Request(MenuVideoAperture.FrameAt(playbackSeconds, frame.Fps, frame.Duration));
 		}
 
 		void ConfigureTexture()
@@ -163,9 +202,16 @@ namespace OpenRA.Mods.RA2.Widgets
 			base.Hidden();
 		}
 
-		void ReleaseVideo()
+		void ReleaseVideo(bool resetRetry = true)
 		{
 			clock.Reset();
+			playbackSeconds = 0;
+			if (resetRetry)
+			{
+				retryAt = 0;
+				retryUsed = false;
+			}
+
 			decoder?.Dispose();
 			decoder = null;
 			if (sheet != null)

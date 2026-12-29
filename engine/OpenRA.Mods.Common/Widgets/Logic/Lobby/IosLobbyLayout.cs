@@ -87,21 +87,21 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			var minimumPlayerWidth = 9 * policy.MinimumTarget + Gap + (policy.IsPhone ? 0 : policy.MinimumTarget);
 			var availableWidth = Math.Max(0, width - Gap);
 			var preferredPlayerWidth = 2 * availableWidth / 3;
+			var maximumPlayerWidth = Math.Max(0, availableWidth - 2 * policy.MinimumTarget);
 
 			// Keep a two-thirds roster on roomy displays, expanding it only when
 			// the multiplayer columns need their physical touch-target widths.
 			var playersWidth = skirmishMode ? preferredPlayerWidth :
-				Math.Min(Math.Max(0, availableWidth - 2 * policy.MinimumTarget),
-					Math.Max(preferredPlayerWidth, minimumPlayerWidth));
-			if (policy.IsPhone && preferredColumnWidths != null)
-				playersWidth = Math.Min(Math.Max(0, availableWidth - 2 * policy.MinimumTarget),
+				Math.Min(maximumPlayerWidth, Math.Max(preferredPlayerWidth, minimumPlayerWidth));
+			// Short labels should not shrink the phone roster. Longer labels can
+			// borrow more room while keeping two touch targets for the map.
+			if (policy.IsPhone && (skirmishMode || preferredColumnWidths != null))
+			{
+				var measuredWidth = preferredColumnWidths == null ? playersWidth :
 					preferredColumnWidths.Take(skirmishMode ? 5 : 6)
-						.Sum(value => Math.Max(policy.MinimumTarget, value)));
-			// Phone skirmish is primarily a roster editor, not a map gallery.
-			// Reserve a compact preview while still allowing long content to grow.
-			if (policy.IsPhone && skirmishMode)
-				playersWidth = Math.Min(Math.Max(0, availableWidth - 2 * policy.MinimumTarget),
-					Math.Max(playersWidth, availableWidth * 3 / 4));
+						.Sum(value => Math.Max(policy.MinimumTarget, value));
+				playersWidth = Math.Min(maximumPlayerWidth, Math.Max(measuredWidth, availableWidth * 3 / 4));
+			}
 			if (fullWidthContent)
 				playersWidth = width;
 
@@ -173,7 +173,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			}
 			var columns = fittedPreferences != null && (policy.IsPhone || !skirmishMode)
 				? FitPlayerColumnsCore(playerRowWidth, policy.MinimumTarget,
-					fittedPreferences.Take(skirmishMode ? 5 : 6).ToArray(), policy.IsPhone)
+					fittedPreferences.Take(skirmishMode ? 5 : 6).ToArray(), policy.IsPhone,
+					spaceColumns: policy.IsPhone && !skirmishMode)
 				: PlayerColumns(playerRowWidth, policy.MinimumTarget, skirmishMode, reclaimedScrollbarWidth);
 			if (HidePlayerUtility)
 				for (var i = 0; i < columns.Length; i++)
@@ -210,29 +211,40 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		public static WidgetBounds[] FitPlayerColumns(int width, int minimumTarget, int[] preferred)
 			=> FitPlayerColumnsCore(width, minimumTarget, preferred, false);
 
-		static WidgetBounds[] FitPlayerColumnsCore(int width, int minimumTarget, int[] preferred, bool preserveName)
+		static WidgetBounds[] FitPlayerColumnsCore(int width, int minimumTarget, int[] preferred, bool preserveName,
+			bool spaceColumns = false)
 		{
 			var widths = preferred.Select(value => Math.Max(minimumTarget, value)).ToArray();
 			// Names are variable-length. Give spare space to the name, not faction;
-			// when constrained, reclaim name padding before shortening fixed labels.
+			// when constrained, retain two targets for a readable name before
+			// sharing the remaining shortage across the other text fields.
+			var nameFloor = Math.Min(widths[0], 2 * minimumTarget);
 			var excess = Math.Max(0, widths.Sum() - width);
-			var fromName = preserveName ? 0 : Math.Min(excess, widths[0] - minimumTarget);
+			var fromName = preserveName ? 0 : Math.Min(excess, widths[0] - nameFloor);
 			widths[0] -= fromName;
 			excess -= fromName;
 			if (excess > 0)
 			{
 				var floor = Math.Min(minimumTarget, width / widths.Length);
-				var available = Math.Max(0, width - floor * widths.Length);
-				var flexible = widths.Sum(value => value - floor);
+				var floors = widths.Select(_ => floor).ToArray();
+				if (!preserveName)
+					floors[0] = Math.Min(nameFloor, Math.Max(floor, width - floor * (widths.Length - 1)));
+				var available = Math.Max(0, width - floors.Sum());
+				var flexible = widths.Select((value, i) => value - floors[i]).Sum();
 				for (var i = 0; i < widths.Length; i++)
-					widths[i] = floor + (flexible > 0 ? (int)((long)(widths[i] - floor) * available / flexible) : 0);
+					widths[i] = floors[i] + (flexible > 0 ? (int)((long)(widths[i] - floors[i]) * available / flexible) : 0);
 			}
-			widths[0] += Math.Max(0, width - widths.Sum());
+			// On phones keep the measured multiplayer controls compact and share
+			// unused width across the gaps. Rounding after compression goes to name.
+			var spare = Math.Max(0, width - widths.Sum());
+			var spacing = spaceColumns && excess == 0 && widths.Length > 1 ? spare : 0;
+			widths[0] += spare - spacing;
 			var columns = new WidgetBounds[widths.Length];
 			var x = 0;
 			for (var i = 0; i < widths.Length; i++)
 			{
-				columns[i] = new WidgetBounds(x, 0, widths[i], minimumTarget);
+				var offset = spacing == 0 ? 0 : (int)((long)i * spacing / (widths.Length - 1));
+				columns[i] = new WidgetBounds(x + offset, 0, widths[i], minimumTarget);
 				x += widths[i];
 			}
 			return columns;

@@ -37,7 +37,9 @@ namespace OpenRA
 
 	public sealed class Sound : IDisposable
 	{
+		const float MaximumVolume = 0.8f;
 		readonly ISoundEngine soundEngine;
+		int optionalSoundWarnings;
 		ISoundLoader[] loaders;
 		IReadOnlyFileSystem fileSystem;
 		Cache<string, ISoundSource> sounds;
@@ -53,6 +55,7 @@ namespace OpenRA
 		public Sound(IPlatform platform, SoundSettings soundSettings)
 		{
 			soundEngine = platform.CreateSound(soundSettings.Device);
+			soundEngine.Volume = MaximumVolume;
 			DummyEngine = soundEngine.Dummy;
 
 			if (soundSettings.Mute)
@@ -62,9 +65,9 @@ namespace OpenRA
 		T LoadSound<T>(string filename, Func<ISoundFormat, T> loadFormat)
 			=> LoadSound(filename, (format, _) => loadFormat(format));
 
-		T LoadSound<T>(string filename, Func<ISoundFormat, Stream, T> loadFormat)
+		T LoadSound<T>(string filename, Func<ISoundFormat, Stream, T> loadFormat, IReadOnlyPackage package = null)
 		{
-			if (!fileSystem.Exists(filename))
+			if (package == null && !fileSystem.Exists(filename))
 			{
 				Log.Write("sound", $"LoadSound, file does not exist: {filename}");
 				return default;
@@ -72,7 +75,7 @@ namespace OpenRA
 
 			try
 			{
-				using (var stream = fileSystem.Open(filename))
+				using (var stream = package != null ? package.GetStream(filename) : fileSystem.Open(filename))
 				{
 					foreach (var loader in loaders)
 					{
@@ -86,6 +89,17 @@ namespace OpenRA
 							}
 						}
 					}
+					stream.Position = 0;
+					var header = new byte[(int)Math.Min(16, stream.Length)];
+					var read = stream.Read(header, 0, header.Length);
+					var source = stream;
+					var offset = 0L;
+					while (source is SegmentStream segment)
+					{
+						offset += segment.BaseOffset;
+						source = segment.BaseStream;
+					}
+					Log.Write("sound", $"Unrecognized audio: {filename}; source={(source as FileStream)?.Name}; offset={offset}; length={stream.Length}; read={read}; header={BitConverter.ToString(header)}; loaders={string.Join(",", Array.ConvertAll(loaders, l => l.GetType().FullName))}");
 				}
 
 				throw new InvalidDataException(filename + " is not a valid sound file!");
@@ -187,6 +201,7 @@ namespace OpenRA
 
 		public void StopAudio()
 		{
+			StopMusic();
 			soundEngine.StopAllSounds();
 		}
 
@@ -209,7 +224,7 @@ namespace OpenRA
 		public void UnmuteAudio()
 		{
 			muted = false;
-			soundEngine.Volume = 1f;
+			soundEngine.Volume = MaximumVolume;
 		}
 
 		public void SetMusicLooped(bool loop)
@@ -298,8 +313,10 @@ namespace OpenRA
 			// Song finished
 			if (MusicPlaying && music.Complete)
 			{
+				// Stop first so a callback can safely start a new track.
+				var then = onMusicComplete;
 				StopMusic();
-				onMusicComplete();
+				then?.Invoke();
 			}
 		}
 
@@ -314,16 +331,23 @@ namespace OpenRA
 			if (m == null || !m.Exists)
 				return;
 
-			onMusicComplete = then;
-
 			if (m == CurrentMusic && music != null)
-			{
-				soundEngine.PauseSound(music, false);
-				MusicPlaying = true;
-				return;
-			}
+				PlayMusic();
+			else
+				PlayMusic(m, Game.Settings.Sound.Repeat);
 
-			PlayMusic(m, Game.Settings.Sound.Repeat);
+			if (MusicPlaying)
+				onMusicComplete = then;
+		}
+
+		public void PlayMusicInterlude(MusicInfo m, Action playlistContinuation)
+		{
+			// Only resume an active playlist that owns the interrupted track.
+			// Script callbacks and playlists from another world must not carry over.
+			var resume = MusicPlaying && onMusicComplete == playlistContinuation;
+			PlayMusic(m);
+			if (resume && MusicPlaying)
+				onMusicComplete = playlistContinuation;
 		}
 
 		public void PlayMusic(MusicInfo m, bool looped = false)
@@ -468,12 +492,19 @@ namespace OpenRA
 			loadWatch.Stop();
 			Log.Write("debug", $"android music load: file={m.Filename} ms={loadWatch.ElapsedMilliseconds} loaded={music != null}");
 #endif
+			if (music == null && fileSystem is IResourceFallbackFileSystem mountedFiles)
+			{
+				foreach (var package in mountedFiles.GetPackagesContainingInPriorityOrder(m.Filename))
+				{
+					music = LoadSound(m.Filename, Stream, package);
+					if (music == null) continue;
+					Log.Write("sound", $"Recovered music '{m.Filename}' from '{package.Name}' after an invalid override.");
+					break;
+				}
+			}
 			IosLoadStageJournal.Record("music-load-end", $"file={m.Filename} loaded={music != null}");
 			if (music == null)
-			{
-				onMusicComplete = null;
 				return;
-			}
 
 			CurrentMusic = m;
 			MusicPlaying = true;
@@ -512,14 +543,15 @@ namespace OpenRA
 
 		void StopMusicCore()
 		{
-			if (music != null)
-			{
-				soundEngine.StopSound(music);
-				music = null;
-			}
-
+			// A playlist callback owns the outgoing world. Drop it even if
+			// the backend already stopped playback during a map transition.
+			var stopped = music;
+			music = null;
+			onMusicComplete = null;
 			CurrentMusic = null;
 			MusicPlaying = false;
+			if (stopped != null)
+				soundEngine.StopSound(stopped);
 		}
 
 		public void PauseMusic()
@@ -587,6 +619,21 @@ namespace OpenRA
 
 		public float VideoSeekPosition => video?.SeekPosition ?? 0;
 
+		bool MissingOptionalSound(string type, string definition)
+		{
+			if (optionalSoundWarnings < 16)
+			{
+				optionalSoundWarnings++;
+				try
+				{
+					Log.Write("sound", $"Optional sound skipped: type={type}; definition={definition}; missing reference.");
+					if (optionalSoundWarnings == 16) Log.Write("sound", "Further missing sound notices suppressed for this audio session.");
+				}
+				catch (Exception) { /* A diagnostic failure must not make optional audio fatal. */ }
+			}
+			return false;
+		}
+
 		// Returns true if played successfully
 		public bool PlayPredefined(SoundType soundType, Ruleset ruleset, Player player, Actor voicedActor, string type, string definition, string variant,
 			bool relative, WPos pos, float volumeModifier, bool attenuateVolume)
@@ -600,7 +647,9 @@ namespace OpenRA
 			if (ruleset.Voices == null || ruleset.Notifications == null)
 				return false;
 
-			var rules = voicedActor != null ? ruleset.Voices[type] : ruleset.Notifications[type];
+			var definitions = voicedActor != null ? ruleset.Voices : ruleset.Notifications;
+			if (string.IsNullOrEmpty(type) || !definitions.TryGetValue(type, out var rules))
+				return MissingOptionalSound(type, definition);
 			if (rules == null)
 				return false;
 
@@ -613,14 +662,14 @@ namespace OpenRA
 			if (voicedActor != null)
 			{
 				if (!rules.VoicePools.Value.TryGetValue(definition, out var p))
-					throw new InvalidOperationException($"Can't find {definition} in voice pool.");
+					return MissingOptionalSound(type, definition);
 
 				pool = p;
 			}
 			else
 			{
 				if (!rules.NotificationsPools.Value.TryGetValue(definition, out var p))
-					throw new InvalidOperationException($"Can't find {definition} in notification pool.");
+					return MissingOptionalSound(type, definition);
 
 				pool = p;
 			}
@@ -637,7 +686,8 @@ namespace OpenRA
 					prefix = p[id % p.Length];
 			}
 
-			var name = prefix + clip + suffix;
+			var name = rules.UseExplicitFilenames && (clip.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) || clip.EndsWith(".aud", StringComparison.OrdinalIgnoreCase))
+				? clip : prefix + clip + suffix;
 			var actorId = voicedActor != null && voicedActor.World.Selection.Contains(voicedActor) ? 0 : id;
 
 			if (!string.IsNullOrEmpty(name) && (player == null || player == player.World.LocalPlayer))

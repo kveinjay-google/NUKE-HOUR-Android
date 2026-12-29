@@ -1,4 +1,5 @@
 StretchBackground@MULTIPLAYER_CREATESERVER_PANEL:
+	PosterSurface: true
 	Logic: ServerCreationLogic, IosTouchMenuLogic
 	Background: cc-mp-form-background
 	PreserveAspectRatio: false
@@ -19,7 +20,7 @@ StretchBackground@MULTIPLAYER_CREATESERVER_PANEL:
 					Align: Center
 					Font: Bold
 				ScrollPanel@CREATE_FORM_SCROLL:
-					Background: cc-mp-surface
+					Background: lobby-metal-panel
 					EnableContentDragging: true
 					ScrollBar: Hidden
 					Children:
@@ -215,21 +216,22 @@ StretchBackground@MULTIPLAYER_CREATESERVER_PANEL:
 											Font: Tiny
 											Align: Left
 											Text: label-notices-upnp-settings-a
-				Container@MAP_PREVIEW_ROOT:
+				Background@MAP_PREVIEW_ROOT:
+					Background: lobby-metal-panel
 					X: PARENT_WIDTH - 194
 					Y: 45
 					Width: 174
 					Height: 250
-				Button@MAP_BUTTON:
-					Background: cc-mp-control
+				LobbyPosterButton@MAP_BUTTON:
+					Background: lobby-metal-control
 					X: 20
 					Y: PARENT_HEIGHT - 45
 					Width: 120
 					Height: 25
 					Text: button-multiplayer-createserver-panel-change-map
 					Font: Bold
-				Button@BACK_BUTTON:
-					Background: cc-mp-control
+				LobbyPosterButton@BACK_BUTTON:
+					Background: lobby-metal-control
 					X: PARENT_WIDTH - WIDTH - 20
 					Y: PARENT_HEIGHT - 45
 					Width: 120
@@ -237,8 +239,8 @@ StretchBackground@MULTIPLAYER_CREATESERVER_PANEL:
 					Text: button-back
 					Font: Bold
 					Key: escape
-				Button@CREATE_BUTTON:
-					Background: cc-mp-control
+				LobbyPosterButton@CREATE_BUTTON:
+					Background: lobby-metal-control
 					Key: return
 					X: PARENT_WIDTH - 2 * WIDTH - 30
 					Y: PARENT_HEIGHT - 45

@@ -78,6 +78,8 @@ nacnst:
 napowr:
 	Inherits: ^BaseBuilding
 	Inherits@DISK: ^DiskDrainable
+	DiskDrainTarget:
+		Mode: Power
 	Inherits@shape: ^3x2Shape
 	Buildable:
 		Queue: Building
@@ -158,39 +160,51 @@ nahand:
 	Exit@n1_0:
 		SpawnOffset: 0,0,0
 		ExitCell: -1, 0
+		EgressDirection: -1,0
 	Exit@0_n1:
 		SpawnOffset: 280,-280,0
 		ExitCell: 0, -1
+		EgressDirection: 0,-1
 	Exit@n1_n1:
 		SpawnOffset: 0,0,0
 		ExitCell: -1, -1
+		EgressDirection: -1,-1
 	Exit@1_n1:
 		SpawnOffset: 0,0,0
 		ExitCell: 1, -1
+		EgressDirection: 0,-1
 	Exit@n1_1:
 		SpawnOffset: -410,-140,0
 		ExitCell: -1, 1
+		EgressDirection: -1,0
 	Exit@2_0:
 		SpawnOffset: 410,140,0
 		ExitCell: 2, 0
+		EgressDirection: 1,0
 	Exit@2_n1:
 		SpawnOffset: 0,0,0
 		ExitCell: 2, -1
+		EgressDirection: 1,-1
 	Exit@2_1:
 		SpawnOffset: 0,0,0
 		ExitCell: 2, 1
+		EgressDirection: 1,0
 	Exit@0_2:
 		SpawnOffset: 0,0,0
 		ExitCell: 0, 2
+		EgressDirection: 0,1
 	Exit@n1_2:
 		SpawnOffset: 0,0,0
 		ExitCell: -1, 2
+		EgressDirection: -1,1
 	Exit@1_2:
 		SpawnOffset: -280,280,0
 		ExitCell: 1, 2
+		EgressDirection: 0,1
 	Exit@2_2:
 		SpawnOffset: 0,0,0
 		ExitCell: 2, 2
+		EgressDirection: 1,1
 	Production:
 		Produces: Infantry
 		RequiresCondition: !build-incomplete
@@ -332,6 +346,16 @@ naradr:
 	SpawnSurvivors:
 		DeathTypes: ExplosionDeath, BulletDeath
 		Actors: e2, e2, e2, e2
+	AirstrikePower@spyplane:
+		OrderName: SpyPlaneSpecial
+		Icon: spyplane
+		Prerequisites: ruleset.yuris-revenge
+		ChargeInterval: 6000
+		Name: actor-naradr.spy-plane-name
+		Description: actor-naradr.spy-plane-description
+		UnitType: spyp
+		SelectTargetSpeechNotification: SelectTarget
+	SupportPowerChargeBar:
 
 naweap:
 	Inherits: ^BaseBuilding
@@ -364,14 +388,15 @@ naweap:
 	RevealsShroud:
 		Range: 4c0
 	RallyPoint:
-		Path: 6,1
+		Path: 8,1
 		Palette: mouse
 		IsPlayerPalette: false
 		Notification: NewRallyPointEstablished
 	CommandBarBlacklist:
 		DisableStop: false
 	Exit@1:
-		ExitCell: 5,1
+		ExitCell: 4,1
+		EgressDirection: 1,0
 	Production:
 		Produces: Vehicle
 		RequiresCondition: !build-incomplete
@@ -620,6 +645,8 @@ nadept:
 nanrct:
 	Inherits: ^BaseBuilding
 	Inherits@DISK: ^DiskDrainable
+	DiskDrainTarget:
+		Mode: Power
 	Inherits@shape: ^4x4Shape
 	Buildable:
 		Queue: Building
@@ -650,6 +677,7 @@ nanrct:
 		Type: CenterPosition
 		Weapon: NukePayload
 		EmptyWeapon: NukePayload
+		DamageModifier: 50
 	Power:
 		Amount: 2000
 		RequiresCondition: !power-outage && !diskdrain
@@ -670,6 +698,7 @@ nanrct:
 		Actors: e2, e2, e2, e2, e2
 
 natech:
+	Inherits@force-shield: ^ForceShieldSource
 	Inherits: ^BaseBuilding
 	Inherits@shape: ^3x3Shape
 	Buildable:
@@ -791,6 +820,8 @@ naclon:
 napsis:
 	Inherits: ^BaseBuilding
 	Inherits@shape: ^2x2Shape
+	# Defensive/support structures require a base but must not extend it.
+	-GivesBuildableArea:
 	Buildable:
 		Queue: Support
 		BuildPaletteOrder: 60
@@ -835,6 +866,8 @@ nabnkr:
 	Inherits: ^SupportBuilding
 	Inherits@AUTOTARGET: ^AutoTargetAll
 	Inherits@shape: ^2x2Shape
+	# Defensive/support structures require a base but must not extend it.
+	-GivesBuildableArea:
 	Buildable:
 		Queue: Support
 		BuildPaletteOrder: 40
@@ -872,26 +905,31 @@ nabnkr:
 		Palette: ra
 		Position: BottomLeft
 		RequiresSelection: true
+	AutoTarget:
+		InitialStance: AttackAnything
 	AttackOpenTopped:
 		Armaments: garrisoned, garrisoned-secondary
+		FallbackArmaments: primary, secondary
 		PortOffsets: 768,0,1024, 448,-682,1024, -448,-682,1024, -768,0,1024, -448,682,1024
 		PauseOnCondition: build-incomplete
 	WithSpriteBody:
-		RequiresCondition: !loaded
+		RequiresCondition: !loaded || build-incomplete
 	WithSpriteBody@GARRISONED:
 		Name: garrisoned
 		Sequence: garrisoned
-		RequiresCondition: loaded
+		RequiresCondition: loaded && !build-incomplete
 	Power:
 		Amount: 0
 
 nairon:
 	Inherits: ^BaseBuilding
 	Inherits@shape: ^3x3Shape
+	# Defensive/support structures require a base but must not extend it.
+	-GivesBuildableArea:
 	Buildable:
 		Queue: Support
 		BuildPaletteOrder: 80
-		Prerequisites: natech, ~structures.soviets, ~techlevel.unrestricted
+		Prerequisites: natech, ~structures.soviets, ~techlevel.unrestricted, ~!superweapon-ban.iron
 		BuildLimit: 1
 		Description: actor-nairon.description
 	Valued:
@@ -917,6 +955,7 @@ nairon:
 		EffectPalette: effect
 		AnimateTarget: true
 		Icon: invuln
+		IconLabel: support-power-icon-iron
 		ChargeInterval: 7500
 		Name: actor-nairon.grantexternalconditionpower-ironcurtain-name
 		Description: actor-nairon.grantexternalconditionpower-ironcurtain-description
@@ -948,10 +987,12 @@ nairon:
 namisl:
 	Inherits: ^BaseBuilding
 	Inherits@shape: ^3x3Shape
+	# Defensive/support structures require a base but must not extend it.
+	-GivesBuildableArea:
 	Buildable:
 		Queue: Support
 		BuildPaletteOrder: 90
-		Prerequisites: natech, ~structures.soviets, ~techlevel.unrestricted
+		Prerequisites: natech, ~structures.soviets, ~techlevel.unrestricted, ~!superweapon-ban.nuclear
 		BuildLimit: 1
 		Description: actor-namisl.description
 	Valued:
@@ -982,6 +1023,7 @@ namisl:
 	NukePower:
 		Cursor: nuke
 		Icon: abomb
+		IconLabel: support-power-icon-nuke
 		ChargeInterval: 15000
 		Name: actor-namisl.nukepower-name
 		Description: actor-namisl.nukepower-description
@@ -1028,8 +1070,11 @@ nawall:
 		Name: actor-nawall.name
 
 naflak:
+	Inherits@DISK: ^DiskDrainable
 	Inherits: ^VoxelLighting
 	Inherits@AUTOTARGET: ^AutoTargetAir
+	# Defensive/support structures require a base but must not extend it.
+	-GivesBuildableArea:
 	Buildable:
 		Queue: Support
 		BuildPaletteOrder: 30
@@ -1079,8 +1124,11 @@ naflak:
 		ValidPowerStates: Low, Critical
 
 tesla:
+	Inherits@DISK: ^DiskDrainable
 	Inherits: ^SupportBuilding
 	Inherits@AUTOTARGET: ^AutoTargetGround
+	# Defensive/support structures require a base but must not extend it.
+	-GivesBuildableArea:
 	Buildable:
 		Queue: Support
 		BuildPaletteOrder: 40
@@ -1138,6 +1186,8 @@ tesla:
 nalasr:
 	Inherits: ^VoxelLighting
 	Inherits@AUTOTARGET: ^AutoTargetGround
+	# Defensive/support structures require a base but must not extend it.
+	-GivesBuildableArea:
 	Buildable:
 		Queue: Support
 		BuildPaletteOrder: 20

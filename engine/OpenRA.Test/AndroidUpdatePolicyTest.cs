@@ -25,6 +25,23 @@ namespace OpenRA.Test
             var json = "{\"schema\":1,\"packageId\":\"com.openra.android.personal\",\"channel\":\"stable\",\"build\":" + build + ",\"version\":\"0.0.32\",\"notes\":\"更新说明\"}";
             Assert.That(AndroidUpdatePolicy.Parse(json, 31) != null, Is.EqualTo(expected));
         }
+        [Test]
+        public void EnglishNotesAreUsedWithoutChangingLegacyChineseFeed()
+        {
+            const string json = "{\"schema\":1,\"packageId\":\"com.openra.android.personal\",\"channel\":\"stable\",\"build\":50,\"version\":\"0.0.50\",\"notes\":\"中文说明\",\"notesEn\":\"Update details\"}";
+            Assert.That(AndroidUpdatePolicy.Parse(json, 49, true).Notes, Is.EqualTo("Update details"));
+            Assert.That(AndroidUpdatePolicy.Parse(json, 49).Notes, Is.EqualTo("中文说明"));
+        }
+
+        [TestCase(false, true, false, true)]
+        [TestCase(true, true, false, false)]
+        [TestCase(true, true, true, true)]
+        [TestCase(true, false, true, false)]
+        public void AutomaticNoticesRequireForegroundAndSafeMenu(bool hostStarted, bool resumed, bool safeMenu, bool expected)
+        {
+            Assert.That(AndroidUpdatePolicy.CanNotify(hostStarted, resumed, safeMenu), Is.EqualTo(expected));
+        }
+
         [TestCase("{}")]
         [TestCase("{\"schema\":2,\"build\":99}")]
         [TestCase("not json")]

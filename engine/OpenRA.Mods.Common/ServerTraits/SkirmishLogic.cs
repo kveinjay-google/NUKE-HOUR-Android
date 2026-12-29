@@ -146,7 +146,7 @@ namespace OpenRA.Mods.Common.Server
 
 		void INotifySyncLobbyInfo.LobbyInfoSynced(S server)
 		{
-			if (server.Type != ServerType.Skirmish)
+			if (server.Type != ServerType.Skirmish || server.RestoringSave)
 				return;
 
 			var path = Path.Combine(Platform.SupportDir, $"skirmish.{server.ModData.Manifest.Id}.yaml");
@@ -164,7 +164,7 @@ namespace OpenRA.Mods.Common.Server
 
 		void IClientJoined.ClientJoined(S server, Connection conn)
 		{
-			if (server.Type != ServerType.Skirmish)
+			if (server.Type != ServerType.Skirmish || server.RestoringSave)
 				return;
 
 			var skirmishFile = Path.Combine(Platform.SupportDir, $"skirmish.{server.ModData.Manifest.Id}.yaml");

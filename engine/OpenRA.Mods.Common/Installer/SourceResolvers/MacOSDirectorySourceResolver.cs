@@ -140,6 +140,29 @@ namespace OpenRA.Mods.Common.Installer
 			}
 		}
 
+		public static bool HasPackageFiles(ModContent.ModSource source, string packageName, string path)
+		{
+			var package = source.Install.FirstOrDefault(node =>
+				(node.Key == "ContentPackage" || node.Key.StartsWith("ContentPackage@", StringComparison.Ordinal)) &&
+				node.Value.NodeWithKeyOrDefault("Name")?.Value.Value == packageName);
+			var actions = package?.Value.NodeWithKeyOrDefault("Actions");
+			if (actions == null)
+				return false;
+
+			try
+			{
+				return actions.Value.Nodes.All(action =>
+					action.Key == "RetailImport" ? IsValidSourcePath(Path.Combine(path, action.Value.Value), source) :
+					(action.Key == "Copy" || action.Key.StartsWith("Copy@", StringComparison.Ordinal)) &&
+					action.Value.Nodes.All(file => File.Exists(FS.ResolveCaseInsensitivePath(
+						Path.Combine(path, action.Value.Value, file.Value.Value)))));
+			}
+			catch (IOException)
+			{
+				return false;
+			}
+		}
+
 		static bool IsSearchableDirectory(string path)
 		{
 			try

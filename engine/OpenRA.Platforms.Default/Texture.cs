@@ -12,11 +12,15 @@
 using System;
 using System.IO;
 using OpenRA.Primitives;
+using OpenRA.Support;
 
 namespace OpenRA.Platforms.Default
 {
 	sealed class Texture : ThreadAffine, ITextureInternal
 	{
+		readonly AndroidDrawState drawState;
+		bool configured;
+		TextureScaleFilter appliedFilter;
 		uint texture;
 		TextureScaleFilter scaleFilter;
 
@@ -35,13 +39,21 @@ namespace OpenRA.Platforms.Default
 				if (scaleFilter == value)
 					return;
 
+				var previous = scaleFilter;
 				scaleFilter = value;
-				PrepareTexture();
+				try { PrepareTexture(); }
+				catch
+				{
+					scaleFilter = previous;
+					configured = false;
+					throw;
+				}
 			}
 		}
 
-		public Texture()
+		public Texture(AndroidDrawState drawState = null)
 		{
+			this.drawState = drawState;
 			OpenGL.glGenTextures(1, out texture);
 			OpenGL.CheckGLError();
 		}
@@ -49,14 +61,22 @@ namespace OpenRA.Platforms.Default
 		void PrepareTexture()
 		{
 			OpenGL.CheckGLError();
+			// Upload binds to the current active slot outside Shader.PrepareRender.
+			drawState?.ForgetTextures();
 			OpenGL.glBindTexture(OpenGL.GL_TEXTURE_2D, texture);
 			OpenGL.CheckGLError();
+			if (configured && appliedFilter == scaleFilter)
+				return;
 
 			var filter = scaleFilter == TextureScaleFilter.Linear ? OpenGL.GL_LINEAR : OpenGL.GL_NEAREST;
 			OpenGL.glTexParameteri(OpenGL.GL_TEXTURE_2D, OpenGL.GL_TEXTURE_MAG_FILTER, filter);
 			OpenGL.CheckGLError();
 			OpenGL.glTexParameteri(OpenGL.GL_TEXTURE_2D, OpenGL.GL_TEXTURE_MIN_FILTER, filter);
 			OpenGL.CheckGLError();
+
+			appliedFilter = scaleFilter;
+			if (configured)
+				return;
 
 			OpenGL.glTexParameterf(OpenGL.GL_TEXTURE_2D, OpenGL.GL_TEXTURE_WRAP_S, OpenGL.GL_CLAMP_TO_EDGE);
 			OpenGL.CheckGLError();
@@ -67,6 +87,7 @@ namespace OpenRA.Platforms.Default
 			OpenGL.CheckGLError();
 			OpenGL.glTexParameteri(OpenGL.GL_TEXTURE_2D, OpenGL.GL_TEXTURE_MAX_LEVEL, 0);
 			OpenGL.CheckGLError();
+			configured = drawState != null;
 		}
 
 		void SetData(IntPtr data, int width, int height)
@@ -99,7 +120,7 @@ namespace OpenRA.Platforms.Default
 		}
 
 		// Both mobile hosts require GLES 3, whose sprite textures support NPOT dimensions.
-		// Keep desktop, float textures, and framebuffer allocation on their POT contract.
+		// Float textures and world readbacks keep their POT contract.
 		internal static bool SupportsSpriteDimensions(int width, int height, PlatformType platform, GLProfile profile) =>
 			SupportsSpriteDimensions(width, height,
 				(platform == PlatformType.iOS || platform == PlatformType.Android) && profile == GLProfile.Embedded);
@@ -119,10 +140,18 @@ namespace OpenRA.Platforms.Default
 			{
 				fixed (float* ptr = &data[0])
 				{
-					PrepareTexture();
-					OpenGL.glTexImage2D(OpenGL.GL_TEXTURE_2D, 0, OpenGL.GL_RGBA16F, width, height,
-						0, OpenGL.GL_RGBA, OpenGL.GL_FLOAT, new IntPtr(ptr));
-					OpenGL.CheckGLError();
+					GraphicsFailureDiagnostics.BeginFloatTextureUpload(width, height);
+					try
+					{
+						PrepareTexture();
+						OpenGL.glTexImage2D(OpenGL.GL_TEXTURE_2D, 0, OpenGL.GL_RGBA16F, width, height,
+							0, OpenGL.GL_RGBA, OpenGL.GL_FLOAT, new IntPtr(ptr));
+						OpenGL.CheckGLError();
+					}
+					finally
+					{
+						GraphicsFailureDiagnostics.EndFloatTextureUpload();
+					}
 				}
 			}
 		}
@@ -133,13 +162,17 @@ namespace OpenRA.Platforms.Default
 			if (!Exts.IsPowerOf2(rect.Width) || !Exts.IsPowerOf2(rect.Height))
 				throw new InvalidDataException($"Non-power-of-two rectangle {rect.Width}x{rect.Height}");
 
+			OpenGL.CheckGLError();
 			PrepareTexture();
+			OpenGL.CheckGLError();
 
+			// Framebuffer copies have no CPU byte-order format. BGRA upload/read
+			// extensions do not make BGRA a legal GLES CopyTexImage internal format.
 			var glInternalFormat = OpenGL.Profile == GLProfile.Embedded
-				? (OperatingSystem.IsIOS() ? OpenGL.GL_RGBA : OpenGL.GL_BGRA)
+				? OpenGL.GL_RGBA
 				: OpenGL.GL_RGBA8;
 			OpenGL.glCopyTexImage2D(OpenGL.GL_TEXTURE_2D, 0, glInternalFormat, rect.X, rect.Y, rect.Width, rect.Height, 0);
-			OpenGL.CheckGLError();
+			OpenGL.CheckGLError(optionalOperation: true);
 		}
 
 		public byte[] GetData()
@@ -189,6 +222,7 @@ namespace OpenRA.Platforms.Default
 			}
 			else
 			{
+				drawState?.ForgetTextures();
 				OpenGL.glBindTexture(OpenGL.GL_TEXTURE_2D, texture);
 				unsafe
 				{
@@ -206,11 +240,14 @@ namespace OpenRA.Platforms.Default
 			return data;
 		}
 
+		internal static bool SupportsFramebufferDimensions(int width, int height, PlatformType platform, GLProfile profile) =>
+			SupportsSpriteDimensions(width, height, platform == PlatformType.Android && profile == GLProfile.Embedded);
+
 		public void SetEmpty(int width, int height)
 		{
 			VerifyThreadAffinity();
-			if (!Exts.IsPowerOf2(width) || !Exts.IsPowerOf2(height))
-				throw new InvalidDataException($"Non-power-of-two array {width}x{height}");
+			if (!SupportsFramebufferDimensions(width, height, Platform.CurrentPlatform, OpenGL.Profile))
+				throw new InvalidDataException($"Unsupported framebuffer texture {width}x{height}");
 
 			Size = new Size(width, height);
 			SetData(IntPtr.Zero, width, height);
@@ -221,7 +258,10 @@ namespace OpenRA.Platforms.Default
 			if (disposed)
 				return;
 			disposed = true;
-			OpenGL.glDeleteTextures(1, ref texture);
+			drawState?.ForgetTextures();
+			var released = texture;
+			texture = 0;
+			OpenGL.glDeleteTextures(1, ref released);
 		}
 	}
 }

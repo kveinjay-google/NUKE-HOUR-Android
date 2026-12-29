@@ -1126,6 +1126,8 @@ class SDLActivity extends Activity implements View.OnSystemUiVisibilityChangeLis
      * This method is called by SDL using JNI.
      */
     public static boolean sendMessage(int command, int param) {
+        if (mSingleton == null && command == COMMAND_TEXTEDIT_HIDE)
+            return AndroidHostBridge.hideTextInput();
         if (mSingleton == null) {
             return false;
         }
@@ -1302,6 +1304,7 @@ class SDLActivity extends Activity implements View.OnSystemUiVisibilityChangeLis
      * This method is called by SDL using JNI.
      */
     public static boolean showTextInput(int x, int y, int w, int h) {
+        if (mSingleton == null) return AndroidHostBridge.showTextInput(x, y, w, h);
         // Transfer the task to the main thread as a Runnable
         return mSingleton.commandHandler.post(new ShowTextInputTask(x, y, w, h));
     }
@@ -1317,6 +1320,9 @@ class SDLActivity extends Activity implements View.OnSystemUiVisibilityChangeLis
     }
 
     public static boolean handleKeyEvent(View v, int keyCode, KeyEvent event, InputConnection ic) {
+        // Leave media volume to Activity/AudioManager, including repeats and key-up.
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
+                keyCode == KeyEvent.KEYCODE_VOLUME_MUTE) return false;
         int deviceId = event.getDeviceId();
         int source = event.getSource();
 
@@ -2013,19 +2019,47 @@ class SDLInputConnection extends BaseInputConnection {
 
     @Override
     public boolean deleteSurroundingText(int beforeLength, int afterLength) {
-        if (Build.VERSION.SDK_INT <= 29 /* Android 10.0 (Q) */) {
-            // Workaround to capture backspace key. Ref: http://stackoverflow.com/questions>/14560344/android-backspace-in-webview-baseinputconnection
-            // and https://bugzilla.libsdl.org/show_bug.cgi?id=2265
-            if (beforeLength > 0 && afterLength == 0) {
-                // backspace(s)
-                while (beforeLength-- > 0) {
-                    nativeGenerateScancodeForUnichar('\b');
-                }
-                return true;
-           }
+        return deleteSurroundingText(beforeLength, afterLength, false);
+    }
+
+    @Override
+    public boolean deleteSurroundingTextInCodePoints(int beforeLength, int afterLength) {
+        return deleteSurroundingText(beforeLength, afterLength, true);
+    }
+
+    private boolean deleteSurroundingText(int beforeLength, int afterLength, boolean codePoints) {
+        if (beforeLength < 0 || afterLength < 0) {
+            return false;
         }
 
-        if (!super.deleteSurroundingText(beforeLength, afterLength)) {
+        final Editable content = getEditable();
+        if (content == null) {
+            return false;
+        }
+
+        // The game owns the field's existing text; this invisible editor only knows
+        // text entered during this input connection. Once its shadow buffer is empty,
+        // Android's deletion is a no-op, so forward backspace to the game on every API.
+        // Do not use this fallback for tracked text, selections, or composing spans:
+        // their changes are already forwarded by updateText().
+        if (beforeLength > 0 && afterLength == 0 && content.length() == 0 &&
+                mCommittedText.isEmpty() && Selection.getSelectionStart(content) <= 0 &&
+                Selection.getSelectionStart(content) == Selection.getSelectionEnd(content) &&
+                getComposingSpanStart(content) < 0 &&
+                getComposingSpanEnd(content) < 0) {
+            // An IME may request an arbitrarily large range. Bound synthesized events
+            // instead of letting an untrusted count monopolize the UI/native queue.
+            final int backspaces = Math.min(beforeLength, 256);
+            for (int i = 0; i < backspaces; i++) {
+                nativeGenerateScancodeForUnichar('\b');
+            }
+            return true;
+        }
+
+        final boolean deleted = codePoints
+                ? super.deleteSurroundingTextInCodePoints(beforeLength, afterLength)
+                : super.deleteSurroundingText(beforeLength, afterLength);
+        if (!deleted) {
             return false;
         }
         updateText();

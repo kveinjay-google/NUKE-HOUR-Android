@@ -44,12 +44,16 @@ e2:
 		RequiresCondition: rank-elite
 	Armament@garrisoned:
 		Name: garrisoned
-		Weapon: M1Carbine
+		Weapon: UCM1Carbine
 		RequiresCondition: !rank-elite
+		MuzzleSequence: garrison-muzzle
+		MuzzlePalette: effect50alpha
 	Armament@elite-garrisoned:
 		Name: garrisoned
-		Weapon: M1CarbineE
+		Weapon: UCEliteM1Carbine
 		RequiresCondition: rank-elite
+		MuzzleSequence: garrison-muzzle
+		MuzzlePalette: effect50alpha
 	WithInfantryBody:
 		DefaultAttackSequence: shoot
 	Voiced:
@@ -58,6 +62,8 @@ e2:
 		Prerequisites: barracks.infiltrated
 	QuantizeFacingsFromSequence:
 		Sequence: stand
+	Armor:
+		Type: Flak
 
 flakt:
 	Inherits@1: ^Infantry
@@ -249,6 +255,20 @@ terror:
 	-TakeCover:
 	QuantizeFacingsFromSequence:
 		Sequence: stand
+	# Retail Trainable=no: no ranks, rank bonuses or veterancy crate eligibility.
+	-GainsExperience:
+	-FirepowerMultiplier@VETERAN:
+	-FirepowerMultiplier@ELITE:
+	-DamageMultiplier@VETERAN:
+	-DamageMultiplier@ELITE:
+	-SpeedMultiplier@VETERAN:
+	-SpeedMultiplier@ELITE:
+	-ReloadDelayMultiplier@VETERAN:
+	-ReloadDelayMultiplier@ELITE:
+	-ChangesHealth@ELITE:
+	-InaccuracyMultiplier@ELITE:
+	-WithDecoration@VETERAN:
+	-WithDecoration@ELITE:
 
 deso:
 	Inherits: ^Infantry
@@ -361,10 +381,6 @@ ivan:
 		EmptyWeapon: IvanDeath
 	Armament@primary:
 		Weapon: IvanBomber
-		RequiresCondition: !rank-elite
-	Armament@elite:
-		Weapon: IvanBomberE
-		RequiresCondition: rank-elite
 	AttackFrontal:
 		Voice: Attack
 		Cursor: bomb
@@ -376,6 +392,20 @@ ivan:
 		IdleSequences: idle1,idle2
 	QuantizeFacingsFromSequence:
 		Sequence: stand
+	# Retail Trainable=no: no ranks, rank bonuses or veterancy crate eligibility.
+	-GainsExperience:
+	-FirepowerMultiplier@VETERAN:
+	-FirepowerMultiplier@ELITE:
+	-DamageMultiplier@VETERAN:
+	-DamageMultiplier@ELITE:
+	-SpeedMultiplier@VETERAN:
+	-SpeedMultiplier@ELITE:
+	-ReloadDelayMultiplier@VETERAN:
+	-ReloadDelayMultiplier@ELITE:
+	-ChangesHealth@ELITE:
+	-InaccuracyMultiplier@ELITE:
+	-WithDecoration@VETERAN:
+	-WithDecoration@ELITE:
 
 civan:
 	Inherits: ivan
@@ -395,6 +425,13 @@ civan:
 		PlayerExperience: 50
 	Health:
 		HP: 100
+	ChronoshiftableWithSpriteEffect:
+		Image: chrono
+		WarpInSequence: warpin
+		WarpOutSequence: warpout
+		ChronoshiftSound: schrmov.wav
+		ReturnToOrigin: false
+		ExplodeInstead: false
 	PortableChrono:
 		UseForNormalMove: true
 		HasDistanceLimit: false
@@ -402,9 +439,18 @@ civan:
 		DeployCursor: chronosphere
 		DeployBlockedCursor: chronosphere
 		Voice: Move
-		ChargeDelay: 300
+		DistanceBasedCharge: true
+		ChronoDistanceFactor: 48
+		ChronoMinimumDelay: 16
+		ChargeCondition: chrono-recharge
+		PauseOnCondition: chronodisable
 		TargetCursor: chronosphere
 	-FireWarheadsOnDeath:
+	Mobile:
+		PauseOnCondition: chronodisable || chrono-recharge
+	WithColoredOverlay@ChronoRecharge:
+		Color: 60C8FF70
+		RequiresCondition: chrono-recharge
 
 yuri:
 	Inherits: ^Infantry
@@ -429,7 +475,7 @@ yuri:
 	UpdatesPlayerStatistics:
 		AddToArmyValue: true
 	DeliversCash:
-		Payload: 600
+		Payload: 400
 		PlayerExperience: 60
 		Voice: Move
 	Tooltip:
@@ -511,10 +557,24 @@ yuripr:
 	UpdatesPlayerStatistics:
 		AddToArmyValue: true
 	DeliversCash:
-		Payload: 1000
+		Payload: 750
 		PlayerExperience: 100
 	Health:
-		HP: 200
+		HP: 150
+	# Hero regeneration replaces generic rank healing; continuous damage resets the cooldown.
+	-ChangesHealth@ELITE:
+	ChangesHealth@HERO:
+		Step: 1
+		Delay: 20
+		StartIfBelow: 100
+		DamageCooldown: 125
+		RequiresCondition: !rank-veteran && !rank-elite
+	ChangesHealth@HERO_UPGRADED:
+		Step: 1
+		Delay: 16
+		StartIfBelow: 100
+		DamageCooldown: 125
+		RequiresCondition: rank-veteran || rank-elite
 	Armor:
 		Type: Flak
 	-Crushable:
@@ -530,7 +590,6 @@ yuripr:
 boris:
 	Inherits: ^Infantry
 	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
-	Inherits@MC: ^MindControllable
 	WithProductionIconOverlay:
 		Types: Veterancy
 		Prerequisites: barracks.infiltrated
@@ -542,11 +601,11 @@ boris:
 		BuildLimit: 1
 		Description: actor-boris.description
 	Valued:
-		Cost: 2000
+		Cost: 1500
 	UpdatesPlayerStatistics:
 		AddToArmyValue: true
 	DeliversCash:
-		Payload: 1000
+		Payload: 750
 		PlayerExperience: 100
 		Voice: Move
 	Tooltip:
@@ -554,7 +613,7 @@ boris:
 	Selectable:
 		Bounds: 482, 1448, 0, -530
 	Health:
-		HP: 150
+		HP: 200
 	Armor:
 		Type: Flak
 	Mobile:
@@ -577,7 +636,8 @@ boris:
 		LocalOffset: 320,128,768
 		Cursor: ability
 		OutsideRangeCursor: generic-blocked
-	AttackFrontal:
+	BorisAirstrike:
+	AttackBoris:
 		Voice: Attack
 		FacingTolerance: 0
 	VoiceAnnouncement:
@@ -588,7 +648,36 @@ boris:
 		Prerequisites: barracks.infiltrated
 	QuantizeFacingsFromSequence:
 		Sequence: stand
-	WithInfantryBody:
+	-WithInfantryBody:
+	WithBorisInfantryBody:
 		DefaultAttackSequence: shoot
 		AttackSequences:
 			secondary: shoot-flare
+	-Crushable:
+	ChangesHealth@BORIS:
+		Step: 1
+		Delay: 20
+		StartIfBelow: 100
+		RequiresCondition: !rank-veteran && !rank-elite
+	ChangesHealth@BORIS_UPGRADED:
+		Step: 1
+		Delay: 16
+		StartIfBelow: 100
+		RequiresCondition: rank-veteran || rank-elite
+	-ChangesHealth@ELITE:
+	GainsExperience:
+		Conditions:
+			300: rank-veteran
+			600: rank-elite
+	FirepowerMultiplier@ELITE:
+		Modifier: 110
+	DamageMultiplier@VETERAN:
+		Modifier: 67
+	DamageMultiplier@ELITE:
+		Modifier: 67
+	ReloadDelayMultiplier@VETERAN:
+		Modifier: 60
+	ReloadDelayMultiplier@ELITE:
+		Modifier: 60
+	-SpeedMultiplier@VETERAN:
+	-SpeedMultiplier@ELITE:

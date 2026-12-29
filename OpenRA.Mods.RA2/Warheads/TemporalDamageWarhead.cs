@@ -9,7 +9,6 @@
  */
 #endregion
 
-using System.Linq;
 using OpenRA.GameRules;
 using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Traits;
@@ -27,9 +26,9 @@ namespace OpenRA.Mods.RA2.Warheads
 			if (affected == null || affected.IsTraitDisabled)
 				return;
 
-			var damage = Util.ApplyPercentageModifiers(
-				Damage, args.DamageModifiers.Append(DamageVersus(victim, shape, args)));
-			affected.AddDamage(damage, firedBy, DamageTypes);
+			// Retail temporal strength is the selected weapon's raw Damage, independent
+			// of ordinary armor, current HP and firepower multipliers.
+			affected.AddDamage(Damage, firedBy, DamageTypes, args.Weapon);
 		}
 	}
 }

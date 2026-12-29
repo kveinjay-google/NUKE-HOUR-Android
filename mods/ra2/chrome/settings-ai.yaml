@@ -60,6 +60,7 @@ Container@AI_PANEL:
 							Width: PARENT_WIDTH - 24
 							Height: 44
 							Font: Bold
+							ShowSeparator: false
 				Container@AI_CREATE_ROW:
 					Width: PARENT_WIDTH - 24
 					Height: 56
@@ -138,6 +139,7 @@ Container@AI_PANEL:
 							Width: PARENT_WIDTH - 24
 							Height: 44
 							Font: Bold
+							ShowSeparator: false
 				Container@AI_INTERVAL_ROW:
 					Width: PARENT_WIDTH - 24
 					Height: 90

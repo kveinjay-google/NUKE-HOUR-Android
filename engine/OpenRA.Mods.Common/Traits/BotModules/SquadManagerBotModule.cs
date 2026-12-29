@@ -50,6 +50,9 @@ namespace OpenRA.Mods.Common.Traits
 		[Desc("Actor types that should generally be excluded from attack squads.")]
 		public readonly HashSet<string> ExcludeFromSquadsTypes = new();
 
+		[Desc("Enemy actor types to prioritize when selecting a strategic attack target.")]
+		public readonly HashSet<string> PriorityAttackActorTypes = new();
+
 		[ActorReference]
 		[Desc("Actor types that are considered construction yards (base builders).")]
 		public readonly HashSet<string> ConstructionYardTypes = new();
@@ -127,6 +130,9 @@ namespace OpenRA.Mods.Common.Traits
 	{
 		public CPos GetRandomBaseCenter()
 		{
+			if (World.ScriptedBaseCenter(Player) is { } center)
+				return center;
+
 			var randomConstructionYard = constructionYardBuildings.Actors
 				.Where(a => a.Owner == Player)
 				.RandomOrDefault(World.LocalRandom);
@@ -171,7 +177,9 @@ namespace OpenRA.Mods.Common.Traits
 		// Use for proactive targeting.
 		public bool IsPreferredEnemyUnit(Actor a)
 		{
-			if (a == null || a.IsDead || Player.RelationshipWith(a.Owner) != PlayerRelationship.Enemy || a.Info.HasTraitInfo<HuskInfo>())
+			// Strategic orders must not reveal a disguise that ordinary unit scans respect.
+			// Explicit player orders and already acquired combat targets are unaffected.
+			if (a == null || a.IsDead || !a.AppearsHostileTo(Player.PlayerActor) || a.Info.HasTraitInfo<HuskInfo>())
 				return false;
 
 			var targetTypes = a.GetEnabledTargetTypes();
@@ -202,9 +210,9 @@ namespace OpenRA.Mods.Common.Traits
 			notifyIdleBaseUnits = self.Owner.PlayerActor.TraitsImplementing<IBotNotifyIdleBaseUnits>().ToArray();
 		}
 
-		int DifficultyAttackInterval => AiDifficultyRuntime.AttackIntervalTicks(Player.AiDifficulty, World.Timestep, Info.MinimumAttackForceDelay);
+		int DifficultyAttackInterval => AiDifficultyRuntime.AttackIntervalTicks(Player.AiDifficulty, World.Timestep, Info.MinimumAttackForceDelay, (long)World.WorldTick * World.Timestep);
 		int DifficultyRushInterval => AiDifficultyRuntime.AttackIntervalTicks(Player.AiDifficulty, World.Timestep, Info.RushInterval);
-		int DifficultyWaveSize => Player.AiDifficulty?.WaveSize ?? Info.SquadSize;
+		int DifficultyWaveSize => Player.AiDifficulty == null ? Info.SquadSize : AiDifficultyRuntime.AttackWaveSize(Player.AiDifficulty, (long)World.WorldTick * World.Timestep);
 
 		protected override void TraitEnabled(Actor self)
 		{
@@ -309,6 +317,14 @@ namespace OpenRA.Mods.Common.Traits
 
 		internal (Actor Actor, WVec Offset) FindClosestEnemy(Actor sourceActor)
 		{
+			if (Info.PriorityAttackActorTypes.Count > 0)
+			{
+				var objective = FindClosestEnemy(World.Actors.Where(a => Info.PriorityAttackActorTypes.Contains(a.Info.Name)
+					&& Player.RelationshipWith(a.Owner) == PlayerRelationship.Enemy), sourceActor);
+				if (objective.Actor != null)
+					return objective;
+			}
+
 			return FindClosestEnemy(World.Actors, sourceActor);
 		}
 

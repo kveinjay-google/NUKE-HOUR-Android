@@ -59,7 +59,7 @@ namespace OpenRA.Server
 
 		static readonly HashSet<string> Operations = new(StringComparer.Ordinal)
 		{
-			"status", "players", "broadcast", "kick", "ban", "reload-policy", "shutdown"
+			"observation-status", "observation-read", "observation-map", "status", "players", "broadcast", "kick", "ban", "reload-policy", "shutdown"
 		};
 
 		readonly string socketPath;

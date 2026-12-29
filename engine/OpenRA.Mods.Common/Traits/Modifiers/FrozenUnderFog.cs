@@ -29,8 +29,10 @@ namespace OpenRA.Mods.Common.Traits
 	public class FrozenUnderFog : ICreatesFrozenActors, IRenderModifier, IDefaultVisibility,
 		ITickRender, ISync, INotifyCreated, INotifyOwnerChanged, INotifyActorDisposing
 	{
-		[Sync]
+		[Sync(IosHashMethod = nameof(HashVisibility))]
 		public int VisibilityHash;
+
+		static int HashVisibility(object trait) => ((FrozenUnderFog)trait).VisibilityHash;
 
 		readonly FrozenUnderFogInfo info;
 		readonly bool startsRevealed;
@@ -143,7 +145,35 @@ namespace OpenRA.Mods.Common.Traits
 			return info.AlwaysVisibleRelationships.HasRelationship(relationship) || IsVisibleInner(byPlayer);
 		}
 
+		// This derived hint starts false on both creation and snapshot restore.
+		// The saved per-view requests remain authoritative, including pending GPS updates.
+		bool renderablesCurrent;
+
+		void ICreatesFrozenActors.OnRenderablesRequested()
+		{
+			renderablesCurrent = false;
+		}
+
 		void ITickRender.TickRender(WorldRenderer wr, Actor self)
+		{
+			if (renderablesCurrent)
+				return;
+
+			// Set before rendering so a new request during the pass schedules another scan.
+			renderablesCurrent = true;
+			try
+			{
+				RefreshRenderables(wr, self);
+			}
+			catch
+			{
+				isRendering = false;
+				renderablesCurrent = false;
+				throw;
+			}
+		}
+
+		void RefreshRenderables(WorldRenderer wr, Actor self)
 		{
 			IRenderable[] renderables = null;
 			Rectangle[] bounds = null;
@@ -164,10 +194,7 @@ namespace OpenRA.Mods.Common.Traits
 					isRendering = false;
 				}
 
-				frozen.NeedRenderables = false;
-				frozen.Renderables = renderables;
-				frozen.ScreenBounds = bounds;
-				frozen.MouseBounds = mouseBounds;
+				frozen.SetRenderables(renderables, bounds, mouseBounds);
 				self.World.ScreenMap.AddOrUpdate(self.World.Players[playerIndex], frozen);
 			}
 		}

@@ -10,21 +10,27 @@
 
 using System;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Linq;
 using System.IO;
 using System.Globalization;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.LoadScreens;
 using OpenRA.Mods.Common.Widgets;
+using OpenRA.Mods.Common.Widgets.Logic;
 using OpenRA.Mods.RA2.Content;
 using OpenRA.Mods.RA2.Widgets;
 using OpenRA.Primitives;
+using OpenRA.Support;
 
 namespace OpenRA.Mods.RA2.LoadScreens
 {
 	// Shared desktop/iOS full-bleed cinematic splash.
 	public sealed class BrandSplashLoadScreen : SheetLoadScreen
 	{
+		public static Action<Action, Action> ImportWorkRunner { get; set; }
+		public static event Action<string, string> ImportProgressChanged;
+
 		[FluentReference]
 		const string Loading = "loadscreen-loading";
 		const string BrandTitle = "NUKE HOUR";
@@ -40,12 +46,13 @@ namespace OpenRA.Mods.RA2.LoadScreens
 		Size lastResolution;
 		Rectangle bounds;
 		string importStage;
-		readonly System.Diagnostics.Stopwatch importClock = new();
+		bool startupComplete;
 		int completed, total;
 		string[] messages = Array.Empty<string>();
 
 		public override void Init(ModData modData, Dictionary<string, string> info)
 		{
+			startupComplete = false;
 			var selectedInfo = new Dictionary<string, string>(info);
 			if (info.TryGetValue("Images", out var pool))
 			{
@@ -81,8 +88,33 @@ namespace OpenRA.Mods.RA2.LoadScreens
 				}
 			}
 
+			if (Game.Settings.Game.MenuTheme == MenuThemeMode.TacticalRounded)
+			{
+				selectedInfo["Image"] = "uibits/lobby-posters/tactical-harbor.png";
+				selectedInfo.Remove("Image2x");
+				selectedInfo.Remove("Image3x");
+				wallpaperSize = new Size(1672, 941);
+			}
+
 			base.Init(modData, selectedInfo);
 			messages = FluentProvider.GetMessage(Loading).Split(',').Select(x => x.Trim()).ToArray();
+		}
+
+		public override void Display()
+		{
+			// UIKit already presents the native launch cover until the first engine
+			// frame. Do not decode/upload a hidden wallpaper or synchronously present
+			// intermediate SDL frames underneath it. Later match loads keep their UI.
+			if (Platform.IsIOS && !startupComplete)
+				return;
+
+			base.Display();
+		}
+
+		public override void StartGame(Arguments args)
+		{
+			try { base.StartGame(args); }
+			finally { startupComplete = true; }
 		}
 
 		public override bool BeforeLoad()
@@ -90,10 +122,41 @@ namespace OpenRA.Mods.RA2.LoadScreens
 			if (!base.BeforeLoad())
 				return false;
 
+			using (new PerfTimer("RetailCameos"))
+				RetailCameoInstaller.EnsureInstalled(ModData);
+
+			var runner = ImportWorkRunner;
+			var updates = new ConcurrentQueue<(string Stage, int Done, int Count)>();
+			void UpdateProgress()
+			{
+				while (updates.TryDequeue(out var update))
+					UpdateImportProgress(update.Stage, update.Done, update.Count);
+			}
+
+			void ReportProgress(string stage, int done, int count)
+			{
+				if (runner == null) UpdateImportProgress(stage, done, count);
+				else updates.Enqueue((stage, done, count));
+			}
+
+			void Import()
+			{
+				// Conversion is CPU/file work. Never render or call UIKit from this worker.
+				using (new PerfTimer("RetailMaps"))
+					RetailMapInstaller.EnsureInstalled(ModData, (done, count, _) => ReportProgress("loadscreen-preparing-maps", done, count));
+				using (new PerfTimer("RetailCampaigns"))
+					RetailCampaignInstaller.EnsureInstalled(ModData, (done, count, _) => ReportProgress("loadscreen-preparing-campaign", done, count));
+			}
+
 			try
 			{
-				RetailMapInstaller.EnsureInstalled(ModData, (done, count, _) => UpdateImportProgress("loadscreen-preparing-maps", done, count));
-				RetailCampaignInstaller.EnsureInstalled(ModData, (done, count, _) => UpdateImportProgress("loadscreen-preparing-campaign", done, count));
+				if (runner != null)
+					runner(Import, UpdateProgress);
+				else
+				{
+					Import();
+					UpdateProgress();
+				}
 			}
 			finally { importStage = null; }
 			Display();
@@ -102,17 +165,26 @@ namespace OpenRA.Mods.RA2.LoadScreens
 
 		void UpdateImportProgress(string stage, int done, int count)
 		{
-			var label = FluentProvider.GetMessage(stage);
-			if (importStage != label)
-				importClock.Restart();
-			importStage = label;
+			importStage = FluentProvider.GetMessage(stage);
 			completed = done;
 			total = count;
+			ImportProgressChanged?.Invoke($"{importStage}  {done}/{count}",
+				FluentProvider.GetMessage("loadscreen-map-initialization-notice"));
 			Display();
 		}
 
 		public override void DisplayInner(Renderer r, Sheet s, int density)
 		{
+			if (OpenRA.Saves.GameSaveProgress.Active && ChromeProvider.IsReady)
+			{
+				SaveProgressPresentation.Draw(r);
+				return;
+			}
+			if (LobbyPosterLoadingPresentation.Active && ChromeProvider.IsReady)
+			{
+				LobbyPosterLoadingPresentation.Draw(r);
+				return;
+			}
 			if (s != lastSheet || density != lastDensity)
 			{
 				lastSheet = s;
@@ -168,14 +240,19 @@ namespace OpenRA.Mods.RA2.LoadScreens
 					var width = Math.Max(1, r.Resolution.Width * 3 / 5);
 					var x = (r.Resolution.Width - width) / 2;
 					var y = r.Resolution.Height * 4 / 5;
-					var remaining = ImportProgressEstimate.RemainingSeconds(completed, total, importClock.Elapsed.TotalSeconds);
-                    var chinese = FluentProvider.CurrentLanguage.StartsWith("zh", StringComparison.OrdinalIgnoreCase);
-                    var eta = remaining.HasValue
-                        ? (chinese ? $"预计剩余 {Math.Ceiling(remaining.Value):0} 秒" : $"About {Math.Ceiling(remaining.Value):0} s remaining")
-                        : (chinese ? "正在估算时间…" : "Estimating time…");
-                    var text = $"3/3  {importStage}  {completed}/{total}  ·  {eta}";
-					var font = r.Fonts["Bold"];
-					font.DrawTextWithShadow(text, new float2(x, y - font.Measure(text).Y - 12), Color.White, Color.Black, 1);
+					var text = $"{importStage}  {completed}/{total}";
+					var font = r.Fonts["BigBold"];
+					font.DrawTextWithShadow(text, new float2((r.Resolution.Width - font.Measure(text).X) / 2,
+						y - font.Measure(text).Y - 12), Color.White, Color.Black, 1);
+					var notice = FluentProvider.GetMessage("loadscreen-map-initialization-notice");
+					var noticeFont = r.Fonts["BigBold"];
+					var lines = WidgetUtils.WrapText(notice, r.Resolution.Width * 9 / 10, noticeFont).Split('\n');
+					var lineHeight = noticeFont.Measure("Ag").Y + 6;
+					for (var i = 0; i < lines.Length; i++)
+						noticeFont.DrawTextWithShadow(lines[i], new float2(
+							(r.Resolution.Width - noticeFont.Measure(lines[i]).X) / 2,
+							y - font.Measure(text).Y - 28 - lineHeight * (lines.Length - i)),
+							Color.White, Color.Black, 1);
 				}
 				else if (messages.Length > 0)
 				{

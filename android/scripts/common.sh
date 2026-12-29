@@ -32,31 +32,10 @@ fi
 export DOTNET_CLI_TELEMETRY_OPTOUT=1
 export MSBUILDDISABLENODEREUSE=1
 
-# Android SDK / JDK (brew layout defaults, overridable via env).
-ANDROID_HOME="${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}"
+# Android SDK / JDK (from environment).
+ANDROID_HOME="${ANDROID_HOME:?Set ANDROID_HOME}"
 export ANDROID_HOME ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
-JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home}"
+JAVA_HOME="${JAVA_HOME:?Set JAVA_HOME}"
 export JAVA_HOME
 PATH="$JAVA_HOME/bin:$PATH"
 export PATH
-
-POC_PACKAGE="com.openra.android.personal"
-POC_ACTIVITY="crc648953fb64c9166e17.MainActivity"
-POC_APK="$REPOSITORY_ROOT/android/OpenRA.Android/bin/Debug/net8.0-android/android-arm64/$POC_PACKAGE-Signed.apk"
-POC_ARTIFACTS="$REPOSITORY_ROOT/artifacts/android-poc"
-POC_APP_FILES="/data/user/0/$POC_PACKAGE/files"
-
-require_adb_device() {
-    command -v adb >/dev/null 2>&1 || { echo "ERROR: adb not found" >&2; exit 2; }
-    if ! adb devices 2>/dev/null | grep -q 'device$'; then
-        echo "ERROR: no Android device/emulator attached" >&2
-        exit 2
-    fi
-}
-
-require_apk() {
-    if [ ! -f "$POC_APK" ]; then
-        echo "ERROR: APK not found: $POC_APK (run 'android-poc.sh build' first)" >&2
-        exit 2
-    fi
-}

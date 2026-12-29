@@ -8,6 +8,9 @@ import android.util.Log;
 import android.view.Surface;
 import android.view.KeyEvent;
 import android.view.View;
+import android.widget.FrameLayout;
+import android.content.Context;
+import android.view.inputmethod.InputMethodManager;
 
 /**
  * Minimal host bridge used by the .NET-owned Android host (Model B).
@@ -30,6 +33,8 @@ final class AndroidHostBridge {
     private static boolean activityResumed;
     private static boolean nativePaused;
     private static float desiredRenderRate;
+
+    public static String touchSnapshot() { return SDLSurface.touchSnapshot(); }
 
     public static synchronized void startManagedHost() {
         managedHostStarted = true;
@@ -88,6 +93,58 @@ final class AndroidHostBridge {
         SDLActivity.mSurface = sdlSurface; // same package: protected static slot
         Log.i(TAG, "SDLSurface created and registered with SDLActivity");
         return sdlSurface;
+    }
+
+    public static boolean showTextInput(final int x, final int y, final int w, final int h) {
+        final Activity activity = hostActivity;
+        if (activity == null || sdlSurface == null) return false;
+        activity.runOnUiThread(new Runnable() {
+            @Override public void run() {
+            if (!(sdlSurface.getParent() instanceof FrameLayout)) return;
+            FrameLayout parent = (FrameLayout) sdlSurface.getParent();
+            if (SDLActivity.mTextEdit == null) SDLActivity.mTextEdit = new DummyEdit(activity);
+            View editor = SDLActivity.mTextEdit;
+            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(Math.max(1, w), Math.max(1, h));
+            params.leftMargin = Math.max(0, x);
+            params.topMargin = Math.max(0, y);
+            if (editor.getParent() == null) parent.addView(editor, params);
+            else editor.setLayoutParams(params);
+            editor.setVisibility(View.VISIBLE);
+            editor.requestFocus();
+            InputMethodManager imm = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
+            imm.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT);
+            SDLActivity.mScreenKeyboardShown = true;
+            }
+        });
+        return true;
+    }
+
+    public static boolean hideTextInput() {
+        final Activity activity = hostActivity;
+        if (activity == null) return false;
+        activity.runOnUiThread(new Runnable() {
+            @Override public void run() {
+            View editor = SDLActivity.mTextEdit;
+            if (editor != null) {
+                InputMethodManager imm = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
+                imm.hideSoftInputFromWindow(editor.getWindowToken(), 0);
+                editor.setVisibility(View.GONE);
+                editor.clearFocus();
+            }
+            SDLActivity.mScreenKeyboardShown = false;
+            if (sdlSurface != null) sdlSurface.requestFocus();
+            }
+        });
+        return true;
+    }
+
+    public static boolean isTextInputShown() {
+        return SDLActivity.mScreenKeyboardShown;
+    }
+
+    public static void dismissTextInput() {
+        SDLActivity.onNativeKeyboardFocusLost();
+        hideTextInput();
     }
 
     public static void sendEscapeKey() {

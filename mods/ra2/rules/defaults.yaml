@@ -166,15 +166,21 @@
 			BottomRight: 3072, 2048
 
 ^PlayerHandicaps:
+	# Retail FactoryPlant UnitsCostBonus; queue identity also covers jumpjets.
+	ProductionCostMultiplier@LegacyFactorynaindpUnitsCostBonus:
+		Multiplier: 75
+		Prerequisites: legacy-factory-naindp
+		Queue: Vehicle, Ship
 	HandicapFirepowerMultiplier:
 	HandicapDamageMultiplier:
 	HandicapProductionTimeMultiplier:
 
 ^GainsExperience:
+	# Retail VeteranRatio=3: 3x own value per rank, 6x cumulative for elite.
 	GainsExperience:
 		Conditions:
-			500: rank-veteran
-			1000: rank-elite
+			300: rank-veteran
+			600: rank-elite
 		LevelUpImage: crate-effects
 		LevelUpNotification: LevelUp
 	FirepowerMultiplier@VETERAN:
@@ -182,34 +188,34 @@
 		Modifier: 110
 	FirepowerMultiplier@ELITE:
 		RequiresCondition: rank-elite
-		Modifier: 130
+		Modifier: 110
 	DamageMultiplier@VETERAN:
 		RequiresCondition: rank-veteran && !rank-elite
-		Modifier: 90
+		Modifier: 67
 	DamageMultiplier@ELITE:
 		RequiresCondition: rank-elite
-		Modifier: 75
+		Modifier: 67
 	SpeedMultiplier@VETERAN:
 		RequiresCondition: rank-veteran && !rank-elite
 		Modifier: 120
 	SpeedMultiplier@ELITE:
 		RequiresCondition: rank-elite
-		Modifier: 140
+		Modifier: 120
 	ReloadDelayMultiplier@VETERAN:
 		RequiresCondition: rank-veteran && !rank-elite
-		Modifier: 90
+		Modifier: 60
 	ReloadDelayMultiplier@ELITE:
 		RequiresCondition: rank-elite
-		Modifier: 75
+		Modifier: 60
 	ChangesHealth@ELITE:
-		Step: 2
-		Delay: 100
+		Step: 1
+		Delay: 24
 		StartIfBelow: 100
-		DamageCooldown: 125
-		RequiresCondition: rank-veteran && !rank-elite
+		DamageCooldown: 0
+		RequiresCondition: rank-elite
 	InaccuracyMultiplier@ELITE:
 		RequiresCondition: rank-elite
-		Modifier: 50
+		Modifier: 100
 	WithDecoration@VETERAN:
 		Image: rank
 		Sequence: veteran
@@ -223,22 +229,33 @@
 		Position: BottomRight
 		RequiresCondition: rank-elite
 
+^CrateCloakable:
+	ExternalCondition@CRATE-CLOAK:
+		Condition: crate-cloak
+		TotalCap: 1
+	Cloak@CRATE:
+		RequiresCondition: crate-cloak
+
 ^CrateStatModifiers:
+	Inherits@crate-cloak: ^CrateCloakable
 	FirepowerMultiplier@CRATES:
 		RequiresCondition: crate-firepower
 		Modifier: 200
 	DamageMultiplier@CRATES:
 		RequiresCondition: crate-damage
-		Modifier: 50
+		Modifier: 67
 	SpeedMultiplier@CRATES:
 		RequiresCondition: crate-speed
-		Modifier: 170
+		Modifier: 120
 	ExternalCondition@CRATE-FIREPOWER:
 		Condition: crate-firepower
+		TotalCap: 1
 	ExternalCondition@CRATE-DAMAGE:
 		Condition: crate-damage
+		TotalCap: 1
 	ExternalCondition@CRATE-SPEED:
 		Condition: crate-speed
+		TotalCap: 1
 
 ^IronCurtainable:
 	WithColoredOverlay@ironcurtain:
@@ -254,9 +271,7 @@
 ^ChronoDisable:
 	AffectedByTemporal:
 		Condition: chronodisable
-		RevokeDelay: 8
-		RecoveryRate: 8
-		EraseDamageMultiplier: 500
+		EraseDamageMultiplier: 1000
 		EraseDamageTypes: Temporal
 		EraseSounds: ichrkill.wav
 		SelectionBarColor: FFFFFF
@@ -385,6 +400,7 @@
 		Voice: Attack
 
 ^Building:
+	Inherits@crate-cloak: ^CrateCloakable
 	Inherits@1: ^ExistsInWorld
 	Inherits@2: ^SpriteActor
 	Inherits@3: ^IronCurtainable
@@ -401,6 +417,7 @@
 		Priority: 3
 		Height: 30
 	WithTextControlGroupDecoration:
+		Font: MediumBold
 		Margin: 1, 1
 	Targetable:
 		TargetTypes: Ground, C4, DetonateAttack, Structure
@@ -410,6 +427,15 @@
 		BuildSounds: uplace.wav
 		UndeploySounds: uselbuil.wav
 		TerrainTypes: Clear, Road, DirtRoad, Rough
+	ToggleConditionOnOrder@SCRIPTPOWER:
+		Condition: script-power-off
+		OrderName: PowerDown
+	GrantCondition@SCRIPTLOWPOWER:
+		Condition: lowpower
+		RequiresCondition: script-power-off
+	PowerMultiplier@SCRIPTPOWER:
+		Modifier: 0
+		RequiresCondition: script-power-off
 	FrozenUnderFog:
 	Capturable:
 		Types: building
@@ -418,12 +444,23 @@
 		DestroyedSounds: bgendiea.wav, bgendieb.wav, bgendiec.wav, bgendied.wav, bgendiee.wav, bgendief.wav
 		DamageTypes: DefaultDeath, ExplosionDeath, BulletDeath, AltBulletDeath, FlameDeath, ElectroDeath, RadiationDeath, PsychicDeath, MutationDeath
 	WithSpriteBody:
+	WithDamageOverlay@NUCLEAR:
+		Image: largesmoke
+		IdleSequence: idle
+		LoopSequence: idle
+		EndSequence: idle
+		Palette: effect
+		MinimumDamageState: Light
+		MaximumDamageState: Critical
+		DamageTypes: NuclearBlast
 	FireWarheadsOnDeath:
 		Type: Footprint
 		Weapon: BuildingExplode
 		RequiresCondition: !chronodisable
 	RepairableBuilding:
 		RepairingNotification: Repairing
+		RepairStep: 8
+		RepairPercent: 15
 	InstantlyRepairable:
 	SpawnActorsOnSell@allies:
 		ActorTypes: e1, e1, e1
@@ -453,6 +490,24 @@
 	CaptureManager:
 	FootprintPlaceBuildingPreview:
 		Palette: effect75alpha
+	ExternalCondition@BORIS:
+		Condition: boris-designated
+	WithColoredOverlay@BORIS:
+		RequiresCondition: boris-designated
+		Color: FF000070
+
+^ForceShieldSource:
+	ForceShieldPower:
+		OrderName: ForceShield
+		Icon: invuln
+		IconLabel: support-power-icon-force-shield
+		Name: support-power-icon-force-shield
+		ChargeInterval: 7500
+		RequiresCondition: !build-incomplete
+		PauseOnCondition: force-shield-low-power
+	GrantConditionOnPowerState@FORCESHIELD:
+		Condition: force-shield-low-power
+		ValidPowerStates: Low, Critical
 
 ^BaseBuilding:
 	Inherits: ^Building
@@ -527,12 +582,18 @@
 		RequiresCondition: loaded
 
 ^DiskDrainable:
+	DiskDrainTarget:
+	GrantCondition@DISKDRAIN:
+		Condition: lowpower
+		RequiresCondition: diskdrain
 	ExternalCondition@DISKDRAIN:
 		Condition: diskdrain
 	Targetable@DISKDRAIN:
 		TargetTypes: DiskDrain
 
 ^DiskStealable:
+	DiskDrainTarget:
+		Mode: Cash
 	Targetable@DISKSTEAL:
 		TargetTypes: DiskSteal
 
@@ -665,11 +726,24 @@
 
 ^DamagedByRadiation:
 	DamagedByTintedCells:
-		Damage: 200
-		DamageLevel: 1
+		Damage: 1
+		DamageLevel: 5
+		DamageInterval: 16
+		Versus:
+			Light: 50
+			Medium: 10
+			Heavy: 10
+			Wood: 0
+			Steel: 0
+			Concrete: 0
 		DamageTypes: RadiationDeath, DefaultDeath
 
 ^Infantry:
+	DeliversCash:
+		Payload: 0
+		Type: Recycling
+		CapToActorValue: true
+		Voice: Move
 	Population:
 	Inherits@1: ^ExistsInWorld
 	Inherits@2: ^SpriteActor
@@ -680,6 +754,7 @@
 	Inherits@handicaps: ^PlayerHandicaps
 	Inherits@7: ^AffectedByTerrorDrone
 	Inherits@CHAOS: ^Berserkable
+	RetailPermanentBerserk:
 	Health:
 	OwnerLostAction:
 		Action: Kill
@@ -697,6 +772,7 @@
 		Locomotor: foot
 		PauseOnCondition: chronodisable
 	WithTextControlGroupDecoration:
+		Font: MediumBold
 	SelectionDecorations:
 		ShowSelectionBox: false
 	Selectable:
@@ -718,6 +794,7 @@
 			PsychicDeath: 5
 			ElectroDeath: 6
 			MutationDeath: 5
+	SpawnVirusCloudOnDeath:
 	SpawnActorOnDeath@flames:
 		Actor: FLAMEGUY
 		DeathType: FlameDeath
@@ -727,9 +804,13 @@
 		OwnerType: Killer
 	TakeCover:
 		DamageModifiers:
+			Prone30Percent: 30
 			Prone50Percent: 50
 			Prone70Percent: 70
+			Prone80Percent: 80
 			Prone100Percent: 100
+			Prone300Percent: 300
+			Prone600Percent: 600
 		DamageTriggers: TriggerProne
 	Passenger:
 		Voice: Move
@@ -769,6 +850,14 @@
 		ExplodeInstead: true
 	MapEditorData:
 		Categories: Infantry
+	ChangesHealth@HOSPITAL:
+		Step: 20
+		Delay: 50
+		StartIfBelow: 100
+		RequiresCondition: hospital-repair
+	GrantConditionOnPrerequisite@HOSPITAL:
+		Prerequisites: tech-hospital
+		Condition: hospital-repair
 
 ^Parachutable:
 	Inherits: ^ParachutableAffectedByTerrorDrone
@@ -959,6 +1048,12 @@
 		Categories: Animal
 
 ^Vehicle:
+	Inherits@radiation: ^DamagedByRadiation
+	DeliversCash:
+		Payload: 0
+		Type: Recycling
+		CapToActorValue: true
+		Voice: Move
 	Crushable@BATTLEFORTRESS:
 		CrushClasses: vehicle
 		CrushedByFriendlies: false
@@ -1013,7 +1108,7 @@
 		Condition: heavy-damage
 		ValidDamageStates: Heavy, Critical
 	FloatingSpriteEmitter@DAMAGE_SMOKE:
-		RequiresCondition: heavy-damage
+		RequiresCondition: heavy-damage || infected
 		Image: smokey2
 		Sequences: idle
 		Lifetime: 25, 40
@@ -1034,6 +1129,7 @@
 		Weight: 3
 	HiddenUnderFog:
 	WithTextControlGroupDecoration:
+		Font: MediumBold
 	ActorLostNotification:
 	ProximityCaptor:
 		Types: Vehicle
@@ -1094,6 +1190,7 @@
 		Categories: Civilian vehicle
 
 ^NeutralAircraft:
+	Inherits@crate-cloak: ^CrateCloakable
 	Inherits@1: ^ExistsInWorld
 	OwnerLostAction:
 		Action: Kill
@@ -1143,6 +1240,7 @@
 		Categories: Aircraft
 
 ^Aircraft:
+	Inherits@radiation: ^DamagedByRadiation
 	GrantConditionOnPrerequisite@MACHINE_SHOP:
 		Prerequisites: machine-shop
 		Condition: machine-shop-repair
@@ -1156,6 +1254,7 @@
 	Inherits@2: ^GainsExperience
 	Inherits@handicaps: ^PlayerHandicaps
 	WithTextControlGroupDecoration:
+		Font: MediumBold
 
 ^Plane:
 	Inherits: ^Aircraft
@@ -1323,7 +1422,8 @@
 	FrozenUnderFog:
 	SeedsResource:
 		ResourceType: Ore
-		Interval: 55
+		# Twice the previous regeneration frequency (46 -> 23 game ticks).
+		Interval: 23
 	WithIdleAnimation:
 	QuantizeFacingsFromSequence:
 	RenderSprites:
@@ -1337,6 +1437,7 @@
 ^Tree:
 	Inherits@1: ^ExistsInWorld
 	Inherits@2: ^SpriteActor
+	RetailTerrainObject:
 	WithSpriteBody:
 	FrozenUnderFog:
 	Building:
@@ -1401,6 +1502,7 @@
 
 ^Rock:
 	Inherits@1: ^SpriteActor
+	RetailTerrainObject:
 	WithSpriteBody:
 	FrozenUnderFog:
 	Building:

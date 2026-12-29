@@ -22,7 +22,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 		public bool Enabled { get; }
 		public bool IsPhone { get; }
-		public bool TabsAreHorizontal => Enabled && IsPhone;
+		public bool CompactSidebar { get; }
+		public bool TabsAreHorizontal => Enabled && IsPhone && !CompactSidebar;
 		public double LogicalPerPoint { get; }
 		public double ViewportScale => LogicalPerPoint;
 		public Rectangle SafeBounds { get; }
@@ -30,6 +31,9 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		public Rectangle Header { get; }
 		public Rectangle Tabs { get; }
 		public Rectangle Content { get; }
+		public Rectangle ContentBody => Inset(Content, Point(10));
+		public Rectangle NavigationFrame => Inset(Tabs, -Point(6));
+		public Rectangle ContentFrame => Inset(Content, -Point(6));
 		public Rectangle Footer { get; }
 		public Rectangle Reset { get; }
 		public Rectangle Back { get; }
@@ -40,13 +44,13 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		public int RowHeight => MinimumTarget;
 		public int SectionHeaderHeight { get; }
 		public int HotkeyActionHeight => MinimumTarget;
-		public int HotkeyColumns => IsPhone && Content.Width < Point(480) ? 1 : 2;
-		public int ScrollbarWidth => MinimumTarget;
+		public int HotkeyColumns => IsPhone && Content.Width >= Point(480) ? 2 : 1;
+		public int ScrollbarWidth => Point(24);
 		public int SettingsScrollbarWidth => IsPhone ? 0 : ScrollbarWidth;
 		public bool HotkeyScrollbarVisible => !IsPhone;
 		public int HotkeyScrollbarWidth => HotkeyScrollbarVisible ? ScrollbarWidth : 0;
 		public int ContentInset { get; }
-		public int SidebarWidth => IsPhone ? 0 : Tabs.Width;
+		public int SidebarWidth => TabsAreHorizontal ? 0 : Tabs.Width;
 		public int TabHeight { get; }
 		public int TabGap { get; }
 		public int ActionHeight => Reset.Height;
@@ -55,16 +59,17 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		public int WindowWidth => Window.Width;
 		public int WindowHeight => Window.Height;
 
-		IosSettingsLayout(bool enabled, IosScreenSnapshot snapshot)
+		IosSettingsLayout(bool enabled, IosScreenSnapshot snapshot, MenuThemeMode theme = MenuThemeMode.SovietMetal, bool compactSidebar = false)
 		{
 			Enabled = enabled;
 			LogicalPerPoint = enabled ? snapshot.LogicalPerPoint : 1;
 			SafeBounds = enabled ? snapshot.SafeBounds : new Rectangle(0, 0, snapshot.EffectiveSize.Width, snapshot.EffectiveSize.Height);
 			IsPhone = enabled && Math.Min(snapshot.NativePointSize.Width, snapshot.NativePointSize.Height) < PhoneHeightBreakpoint;
-			MinimumTarget = Point(48);
+			CompactSidebar = enabled && (compactSidebar || IsPhone);
+			MinimumTarget = Point(CompactSidebar ? 36 : 48);
 			SectionHeaderHeight = Point(IsPhone ? 24 : 36);
-			ContentInset = Point(IsPhone ? 6 : 14);
-			TabGap = Point(IsPhone ? 4 : 8);
+			ContentInset = Point(CompactSidebar ? 10 : IsPhone ? 6 : 14);
+			TabGap = Point(CompactSidebar ? 2 : IsPhone ? 4 : 8);
 			TabHeight = Point(IsPhone ? 48 : 56);
 
 			if (!enabled)
@@ -73,18 +78,39 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				return;
 			}
 
-			Window = IsPhone ? MultiplayerScreenLayout.ContentBounds(snapshot, compactPhone: true).ToRectangle() :
-				Inset(SafeBounds, Point(8));
+			// Keep wallpaper edge to edge. Constrain the interactive frame independently.
+			Window = new Rectangle(0, 0, snapshot.EffectiveSize.Width, snapshot.EffectiveSize.Height);
 			var inner = Inset(Window, ContentInset);
+			if (CompactSidebar)
+			{
+				// Match the iPhone artwork openings, reserving a usable footer on short screens.
+				var compactFrame = new SettingsFrameLayout(Window, theme, Point(82));
+				var navigation = Inset(compactFrame.NavigationFrame, Point(6));
+				Tabs = Rectangle.FromLTRB(Math.Max(navigation.Left, SafeBounds.Left + Point(6)), navigation.Top, navigation.Right, navigation.Bottom);
+				var content = Inset(compactFrame.ContentFrame, Point(6));
+				Content = Rectangle.FromLTRB(content.Left, content.Top,
+					Math.Min(content.Right, SafeBounds.Right - Point(6)), content.Bottom);
+				Header = new Rectangle(Content.X, Content.Y, Content.Width, 0);
+				var compactFooterTop = Math.Min(compactFrame.FooterButtonTop(MinimumTarget, SafeBounds.Bottom),
+					SafeBounds.Bottom - MinimumTarget - Point(2));
+				Footer = new Rectangle(Tabs.X, compactFooterTop, Content.Right - Tabs.X, MinimumTarget);
+				Reset = new Rectangle(Tabs.X, Footer.Y, Tabs.Width, Footer.Height);
+				Back = new Rectangle(Content.Right - Point(144), Footer.Y, Point(144), Footer.Height);
+				HotkeyHeader = new Rectangle(ContentBody.X, ContentBody.Y, ContentBody.Width, MinimumTarget);
+				HotkeyFooter = new Rectangle(ContentBody.X, ContentBody.Bottom - Point(56), ContentBody.Width, Point(56));
+				HotkeyList = Rectangle.FromLTRB(ContentBody.Left, HotkeyHeader.Bottom + Point(6), ContentBody.Right, HotkeyFooter.Top - Point(6));
+				return;
+			}
 			var regionGap = Point(IsPhone ? 4 : 8);
-			var headerHeight = IsPhone ? 0 : Point(64);
-			var footerHeight = Point(IsPhone ? 48 : 64);
-			var contentLeft = IsPhone ? inner.X : Window.X + (int)(Window.Width * .21);
+			var headerHeight = 0;
+			var footerHeight = Point(48);
+			var contentLeft = IsPhone ? inner.X : Window.X + (int)(Window.Width * .23);
 			var contentRight = IsPhone ? inner.Right : Window.X + (int)(Window.Width * .95);
-			var headerTop = IsPhone ? Window.Y : Window.Y + Math.Max(ContentInset, (int)(Window.Height * .11));
+			var headerTop = IsPhone ? Window.Y : Window.Y + Math.Max(ContentInset, (int)(Window.Height * .17));
 			Header = new Rectangle(contentLeft, headerTop, contentRight - contentLeft, headerHeight);
-			var footerBottom = IsPhone ? Window.Bottom : Window.Y + (int)(Window.Height * .94);
-			Footer = new Rectangle(contentLeft, footerBottom - footerHeight, contentRight - contentLeft, footerHeight);
+			var frame = new SettingsFrameLayout(Window, theme);
+			var footerTop = IsPhone ? inner.Bottom - footerHeight : frame.FooterButtonTop(footerHeight, SafeBounds.Bottom - Point(8));
+			Footer = new Rectangle(contentLeft, footerTop, contentRight - contentLeft, footerHeight);
 
 			if (IsPhone)
 			{
@@ -98,23 +124,24 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			else
 			{
 				var navigationTop = Header.Top;
-				var sidebarWidth = Math.Max(MinimumTarget, (int)(Window.Width * .14));
-				var tabsHeight = TabCount * TabHeight + (TabCount - 1) * TabGap;
+				var sidebarWidth = Math.Max(MinimumTarget, (int)(Window.Width * .145));
+				var bodyBottom = Window.Y + (int)(Window.Height * .82);
+				var tabsHeight = bodyBottom - navigationTop;
 				Tabs = new Rectangle(Window.X + (int)(Window.Width * .04), navigationTop, sidebarWidth, tabsHeight);
-				Content = Rectangle.FromLTRB(contentLeft, Header.Bottom + regionGap, contentRight, Footer.Top - regionGap);
-				Reset = new Rectangle(Footer.X, Footer.Y, Math.Max(sidebarWidth, Point(180)), Footer.Height);
+				Content = Rectangle.FromLTRB(contentLeft, Header.Bottom, contentRight, bodyBottom);
+				Reset = new Rectangle(Tabs.X, Footer.Y, Math.Max(sidebarWidth, Point(180)), Footer.Height);
 				var backWidth = Math.Min(Point(220), Math.Max(MinimumTarget, Footer.Width / 3));
 				Back = new Rectangle(Footer.Right - backWidth, Footer.Y, backWidth, Footer.Height);
 			}
 
 			var hotkeyGap = Point(IsPhone ? 2 : 8);
 			var hotkeyFooterHeight = Point(IsPhone ? 64 : 72);
-			HotkeyHeader = new Rectangle(Content.X, Content.Y, Content.Width, MinimumTarget);
-			HotkeyFooter = new Rectangle(Content.X, Content.Bottom - hotkeyFooterHeight, Content.Width, hotkeyFooterHeight);
+			HotkeyHeader = new Rectangle(ContentBody.X, ContentBody.Y, ContentBody.Width, MinimumTarget);
+			HotkeyFooter = new Rectangle(ContentBody.X, ContentBody.Bottom - hotkeyFooterHeight, ContentBody.Width, hotkeyFooterHeight);
 			HotkeyList = Rectangle.FromLTRB(
-				Content.Left,
+				ContentBody.Left,
 				HotkeyHeader.Bottom + hotkeyGap,
-				Content.Right,
+				ContentBody.Right,
 				HotkeyFooter.Top - hotkeyGap);
 		}
 
@@ -131,25 +158,25 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		}
 
 		public static IosSettingsLayout ForScreen(
-			bool isIos, Size effectiveSize, Size nativePointSize, IosSafeAreaInsets safeAreaInsets)
+			bool isIos, Size effectiveSize, Size nativePointSize, IosSafeAreaInsets safeAreaInsets, MenuThemeMode theme = MenuThemeMode.SovietMetal)
 		{
-			return new IosSettingsLayout(isIos, new IosScreenSnapshot(effectiveSize, nativePointSize, safeAreaInsets));
+			return new IosSettingsLayout(isIos, new IosScreenSnapshot(effectiveSize, nativePointSize, safeAreaInsets), theme);
 		}
 
-		public static IosSettingsLayout ForSnapshot(bool isIos, IosScreenSnapshot snapshot)
+		public static IosSettingsLayout ForSnapshot(bool isIos, IosScreenSnapshot snapshot, MenuThemeMode theme = MenuThemeMode.SovietMetal, bool compactSidebar = false)
 		{
-			return new IosSettingsLayout(isIos, snapshot);
+			return new IosSettingsLayout(isIos, snapshot, theme, compactSidebar);
 		}
 
 		// A settings-only renderer preview: this never publishes metrics or changes the host platform.
-		public static IosSettingsLayout ForPreview(string preview, Size effectiveSize)
+		public static IosSettingsLayout ForPreview(string preview, Size effectiveSize, MenuThemeMode theme = MenuThemeMode.SovietMetal)
 		{
 			if (preview == "phone")
-				return ForScreen(true, effectiveSize, new Size(844, 390), new IosSafeAreaInsets(47, 0, 47, 21));
+				return ForScreen(true, effectiveSize, new Size(844, 390), new IosSafeAreaInsets(47, 0, 47, 21), theme);
 			if (preview == "tablet")
-				return ForScreen(true, effectiveSize, new Size(1180, 820), new IosSafeAreaInsets(0, 0, 0, 20));
+				return ForScreen(true, effectiveSize, new Size(1180, 820), new IosSafeAreaInsets(0, 0, 0, 20), theme);
 
-			return ForScreen(false, effectiveSize, effectiveSize, default);
+			return ForScreen(false, effectiveSize, effectiveSize, default, theme);
 		}
 
 		public int Scale(int value)
@@ -167,8 +194,11 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			if (index < 0 || index >= TabCount)
 				throw new ArgumentOutOfRangeException(nameof(index));
 
-			if (!IsPhone)
-				return new Rectangle(Tabs.X, Tabs.Y + index * (TabHeight + TabGap), Tabs.Width, TabHeight);
+			if (!TabsAreHorizontal)
+			{
+				var height = Math.Max(1, (Tabs.Height - (TabCount - 1) * TabGap) / TabCount);
+				return new Rectangle(Tabs.X, Tabs.Y + index * (height + TabGap), Tabs.Width, height);
+			}
 
 			var availableWidth = Tabs.Width - (TabCount - 1) * TabGap;
 			var baseWidth = availableWidth / TabCount;

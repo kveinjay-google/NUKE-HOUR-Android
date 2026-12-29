@@ -1,4 +1,9 @@
 sapc:
+	DeliversCash:
+		Payload: 900
+		Type: Recycling
+		CapToActorValue: true
+		Voice: Move
 	Inherits: ^Ship
 	Inherits@MC: ^MindControllable
 	Buildable:
@@ -42,13 +47,28 @@ sapc:
 	HitShape:
 	WithCargoPipsDecoration:
 		Position: BottomLeft
-		RequiresSelection: true
+		PipCount: 12
+		RequiresSelection: false
 		Palette: pips
 		CustomPipSequences:
 			blue: pip-blue
 			yellow: pip-yellow
 			green: pip-green
 			red: pip-red
+	# Retail Trainable=no: no ranks, rank bonuses or veterancy crate eligibility.
+	-GainsExperience:
+	-FirepowerMultiplier@VETERAN:
+	-FirepowerMultiplier@ELITE:
+	-DamageMultiplier@VETERAN:
+	-DamageMultiplier@ELITE:
+	-SpeedMultiplier@VETERAN:
+	-SpeedMultiplier@ELITE:
+	-ReloadDelayMultiplier@VETERAN:
+	-ReloadDelayMultiplier@ELITE:
+	-ChangesHealth@ELITE:
+	-InaccuracyMultiplier@ELITE:
+	-WithDecoration@VETERAN:
+	-WithDecoration@ELITE:
 
 sub:
 	Inherits: ^Ship
@@ -141,7 +161,7 @@ hyd:
 	Selectable:
 		Bounds: 1206, 1448, 0, -289
 	Health:
-		HP: 300
+		HP: 400
 	Armor:
 		Type: Heavy
 	Mobile:

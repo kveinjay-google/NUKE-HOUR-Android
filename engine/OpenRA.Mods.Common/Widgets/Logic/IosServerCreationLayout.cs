@@ -58,9 +58,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			ChangeMap = new WidgetBounds(MapPreview.X, MapPreview.Bottom + (changeHeight > 0 ? Gap : 0),
 				mapWidth, changeHeight);
 
-			var desiredRowHeight = policy.IsPhone
-				? policy.MinimumReadableTextHeight + Gap + policy.MinimumTarget
-				: policy.MinimumTarget;
+			var desiredRowHeight = policy.MinimumTarget;
 			var rowHeight = Math.Min(desiredRowHeight, bodyHeight);
 			if (scrollForm)
 			{

@@ -13,35 +13,37 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		public Rectangle Header { get; }
 		public Rectangle Tabs { get; }
 		public Rectangle Content { get; }
+		public Rectangle ContentBody => Rectangle.FromLTRB(Content.Left + 10, Content.Top + 10, Content.Right - 10, Content.Bottom - 10);
 		public Rectangle Reset { get; }
 		public Rectangle Back { get; }
 
-		DesktopSettingsLayout(Size viewport)
+		DesktopSettingsLayout(Size viewport, MenuThemeMode theme)
 		{
 			var width = Math.Max(1, viewport.Width);
 			var height = Math.Max(1, viewport.Height);
 			Window = new Rectangle(0, 0, width, height);
-			var left = width * 21 / 100;
-			var right = width * 94 / 100;
-			var top = height * 18 / 100;
-			Header = new Rectangle(left, height * 11 / 100, right - left, Math.Min(38, top - height * 11 / 100));
-			Tabs = new Rectangle(width * 4 / 100, height * 13 / 100, width * 13 / 100, height * 65 / 100);
-			Content = Rectangle.FromLTRB(left, top, right, height * 83 / 100);
-			var footerY = height * 86 / 100;
-			var actionHeight = Math.Min(42, height - footerY);
+			var left = width * 23 / 100;
+			var right = width * 95 / 100;
+			var top = height * 17 / 100;
+			Header = new Rectangle(left, height * 11 / 100, right - left, Math.Max(0, top - height * 11 / 100));
+			Tabs = new Rectangle(width * 4 / 100, top, width * 145 / 1000, height * 65 / 100);
+			Content = Rectangle.FromLTRB(left, top, right, height * 82 / 100);
+			var actionHeight = Math.Min(42, height * 8 / 100);
+			var frame = new SettingsFrameLayout(Window, theme);
+			var footerY = frame.FooterButtonTop(actionHeight, height);
 			var actionWidth = Math.Min(240, (right - left - 16) / 2);
-			Reset = new Rectangle(left, footerY, actionWidth, actionHeight);
+			Reset = new Rectangle(Tabs.X, footerY, actionWidth, actionHeight);
 			Back = new Rectangle(right - actionWidth, footerY, actionWidth, actionHeight);
 		}
 
-		public static DesktopSettingsLayout ForViewport(Size viewport) => new(viewport);
+		public static DesktopSettingsLayout ForViewport(Size viewport, MenuThemeMode theme = MenuThemeMode.SovietMetal) => new(viewport, theme);
 
 		public Rectangle TabBounds(int index, int count)
 		{
 			if (count <= 0 || index < 0 || index >= count)
 				throw new ArgumentOutOfRangeException(nameof(index));
 			const int Gap = 8;
-			var height = Math.Max(1, Math.Min(44, (Tabs.Height - Gap * (count - 1)) / count));
+			var height = Math.Max(1, (Tabs.Height - Gap * (count - 1)) / count);
 			return new Rectangle(Tabs.X, Tabs.Y + index * (height + Gap), Tabs.Width, height);
 		}
 

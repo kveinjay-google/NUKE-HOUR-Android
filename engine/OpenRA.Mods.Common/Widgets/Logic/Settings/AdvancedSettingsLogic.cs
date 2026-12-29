@@ -10,7 +10,6 @@
 #endregion
 
 using System;
-using OpenRA.Mods.Common.FileSystem;
 using OpenRA.Widgets;
 
 namespace OpenRA.Mods.Common.Widgets.Logic
@@ -36,29 +35,25 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			var ds = Game.Settings.Debug;
 			var ss = Game.Settings.Server;
 			var scrollPanel = panel.Get<ScrollPanelWidget>("SETTINGS_SCROLLPANEL");
-			var contentInstaller = Game.ModData.FileSystemLoader as ContentInstallerFileSystemLoader;
-			var resourceButton = panel.Get<ButtonWidget>("RESOURCE_MANAGEMENT_BUTTON");
-			resourceButton.Disabled = !Platform.UsesMobileLayout && contentInstaller == null;
-			resourceButton.OnClick = () =>
-			{
-				Game.Settings.Save();
-				if (Platform.UsesMobileLayout)
-				{
-					Game.OpenContentManagement();
-					return;
-				}
-
-				// Switching mods disposes the current settings widget and world.
-				Game.RunAfterTick(() =>
-				{
-					if (contentInstaller != null)
-						Game.InitializeMod(contentInstaller.ContentInstallerMod, new Arguments());
-				});
-			};
 
 			// Advanced
+			SettingsUtils.BindCheckboxPref(panel, "RECORD_REPLAYS", Game.Settings.Game, "RecordReplays");
+			SettingsUtils.BindCheckboxPref(panel, "UNLOCK_SKIRMISH_HEROES", Game.Settings.Game, "UnlockSkirmishHeroes");
 			SettingsUtils.BindCheckboxPref(panel, "NAT_DISCOVERY", ss, "DiscoverNatDevices");
 			SettingsUtils.BindCheckboxPref(panel, "PERFTEXT_CHECKBOX", ds, "PerfText");
+
+			if (!Platform.UsesMobileLayout && !IosSettingsLayout.ForPreview(
+				Environment.GetEnvironmentVariable("NUKEHOUR_SETTINGS_PREVIEW"), Game.Renderer.Resolution).Enabled)
+			{
+				foreach (var id in new[] { "RECORD_REPLAYS", "UNLOCK_SKIRMISH_HEROES", "NAT_DISCOVERY", "PERFTEXT_CHECKBOX" })
+				{
+					var check = panel.Get<CheckboxWidget>(id);
+					var caption = check.GetText;
+					check.Parent.AddChild(new LabelWidget(Game.ModData) { Id = "DESKTOP_CAPTION", GetText = caption });
+					check.GetText = () => "";
+				}
+
+			}
 
 			SettingsUtils.AdjustSettingsScrollPanelLayout(scrollPanel);
 
@@ -75,6 +70,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			return () =>
 			{
 				ss.DiscoverNatDevices = dss.DiscoverNatDevices;
+				Game.Settings.Game.RecordReplays = false;
+				Game.Settings.Game.UnlockSkirmishHeroes = false;
 				ds.PerfText = dds.PerfText;
 				ds.PerfGraph = dds.PerfGraph;
 				ds.SyncCheckUnsyncedCode = dds.SyncCheckUnsyncedCode;

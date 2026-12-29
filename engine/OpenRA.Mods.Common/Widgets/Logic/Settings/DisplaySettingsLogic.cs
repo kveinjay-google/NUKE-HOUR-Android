@@ -154,12 +154,36 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			}
 		}
 
+		internal static CheckboxWidget CreateQuickbarToggle(ModData modData, string id)
+		{
+			var settings = Game.Settings;
+			return new CheckboxWidget(modData)
+			{
+				Id = id, LabelOnLeft = true, ToggleSwitch = true, VisualHeight = 0, Font = "SettingsRegular",
+				GetText = () => FluentProvider.CurrentLanguage.StartsWith("zh", StringComparison.OrdinalIgnoreCase)
+					? "快捷栏仅显示图标" : "Quickbar icons only",
+				IsChecked = () => settings.Game.QuickbarIconsOnly,
+				OnClick = () =>
+				{
+					settings.Game.QuickbarIconsOnly = !settings.Game.QuickbarIconsOnly;
+					settings.Save();
+				}
+			};
+		}
+
 		Func<bool> InitPanel(Widget panel)
 		{
 			var ds = Game.Settings.Graphics;
 			var gs = Game.Settings.Game;
 			var world = worldRenderer.World;
 			var scrollPanel = panel.Get<ScrollPanelWidget>("SETTINGS_SCROLLPANEL");
+
+			if (Platform.UsesMobileLayout && modData.Manifest.Id == "ra2" && scrollPanel.GetOrNull("QUICKBAR_ICONS_ONLY_CONTAINER") == null)
+			{
+				var cell = new ContainerWidget { Id = "QUICKBAR_ICONS_ONLY_CONTAINER" };
+				cell.AddChild(CreateQuickbarToggle(modData, "QUICKBAR_ICONS_ONLY"));
+				scrollPanel.AddChild(cell);
+			}
 
 			SettingsUtils.BindCheckboxPref(panel, "CURSORDOUBLE_CHECKBOX", ds, "CursorDouble");
 			SettingsUtils.BindCheckboxPref(panel, "FOG_OVERLAY_CHECKBOX", ds, "ShowFogOverlay");
@@ -182,6 +206,25 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 			SettingsUtils.BindCheckboxPref(panel, "HIDE_REPLAY_CHAT_CHECKBOX", gs, "HideReplayChat");
 
+			var memoryDropdown = panel.GetOrNull<DropDownButtonWidget>("IOS_MEMORY_MODE_DROPDOWN");
+			if (memoryDropdown != null)
+			{
+				panel.Get("IOS_MEMORY_MODE_ROW").IsVisible = () => Platform.UsesMobileLayout;
+				memoryDropdown.GetText = () => FluentProvider.GetMessage("ios-memory-mode-" + ds.IosMemoryMode.ToString().ToLowerInvariant());
+				memoryDropdown.OnMouseDown = _ =>
+				{
+					ScrollItemWidget Setup(IosMemoryMode mode, ScrollItemWidget template)
+					{
+						var item = ScrollItemWidget.Setup(template, () => ds.IosMemoryMode == mode, () => ds.IosMemoryMode = mode);
+						item.Get<LabelWidget>("LABEL").GetText = () => FluentProvider.GetMessage("ios-memory-mode-" + mode.ToString().ToLowerInvariant());
+						return item;
+					}
+
+					memoryDropdown.ShowDropDown("LABEL_DROPDOWN_TEMPLATE", 300,
+						new[] { IosMemoryMode.Automatic, IosMemoryMode.Standard, IosMemoryMode.Low }, Setup);
+				};
+			}
+
 			var windowModeDropdown = panel.Get<DropDownButtonWidget>("MODE_DROPDOWN");
 			windowModeDropdown.OnMouseDown = _ => ShowWindowModeDropdown(windowModeDropdown, ds, scrollPanel);
 			windowModeDropdown.GetText = () => ds.Mode == WindowMode.Windowed
@@ -194,7 +237,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			displaySelectionDropDown.GetText = () => displaySelectionLabel.Update(ds.VideoDisplay);
 			displaySelectionDropDown.IsDisabled = () => Game.Renderer.DisplayCount < 2;
 
-			var glProfileLabel = new CachedTransform<GLProfile, string>(p => p.ToString());
+			var glProfileLabel = new CachedTransform<GLProfile, string>(p => p == GLProfile.Automatic ? FluentProvider.GetMessage(Automatic) : p.ToString());
 			var glProfileDropdown = panel.Get<DropDownButtonWidget>("GL_PROFILE_DROPDOWN");
 			var disableProfile = Game.Renderer.SupportedGLProfiles.Length < 2 && ds.GLProfile == GLProfile.Automatic;
 			glProfileDropdown.OnMouseDown = _ => ShowGLProfileDropdown(glProfileDropdown, ds);
@@ -206,6 +249,23 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			languageDropdown.GetText = () => LanguageSelectionPolicy.GetDisplayName(
 				string.IsNullOrWhiteSpace(gs.Language) ? originalLanguagePreference : gs.Language,
 				FluentProvider.CurrentLanguage);
+
+			var themeButton = panel.GetOrNull<DropDownButtonWidget>("MENU_THEME_BUTTON");
+			if (themeButton != null)
+			{
+				string ThemeLabel(MenuThemeMode theme) => FluentProvider.GetMessage(theme == MenuThemeMode.TacticalRounded ? "label-menu-theme-tactical" : "label-menu-theme-soviet");
+				themeButton.GetText = () => ThemeLabel(gs.MenuTheme);
+				themeButton.OnMouseDown = _ =>
+				{
+					ScrollItemWidget Setup(MenuThemeMode theme, ScrollItemWidget template)
+					{
+						var item = ScrollItemWidget.Setup(template, () => gs.MenuTheme == theme, () => { gs.MenuTheme = theme; Game.Settings.Save(); });
+						item.Get<LabelWidget>("LABEL").GetText = () => ThemeLabel(theme);
+						return item;
+					}
+					themeButton.ShowDropDown("LABEL_DROPDOWN_TEMPLATE", 240, new[] { MenuThemeMode.SovietMetal, MenuThemeMode.TacticalRounded }, Setup);
+				};
+			}
 
 			var interfaceStyleButton = panel.GetOrNull<ButtonWidget>("UI_STYLE_BUTTON");
 			if (interfaceStyleButton != null)
@@ -263,6 +323,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				resolution.Height * ds.UIScale < 1.25f * minResolution.Height;
 
 			uiScaleDropdown.IsDisabled = () => disableUIScale;
+			panel.Get("UI_SCALE_DROPDOWN_CONTAINER").IsVisible = () => !Platform.IsTouchFirst;
 
 			panel.Get("DISPLAY_SELECTION_CONTAINER").IsVisible = () => ds.Mode != WindowMode.Windowed;
 			panel.Get("WINDOW_RESOLUTION_CONTAINER").IsVisible = () => ds.Mode == WindowMode.Windowed;
@@ -274,7 +335,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			windowHeight.Text = ds.WindowedSize.Y.ToString(NumberFormatInfo.CurrentInfo);
 
 			var restartDesc = panel.Get("VIDEO_RESTART_REQUIRED_DESC");
-			restartDesc.IsVisible = () => ds.Mode != GraphicsBaseline.Mode ||
+			restartDesc.IsVisible = () => (Platform.UsesMobileLayout && ds.IosMemoryMode != IosMemoryPolicy.Current.Mode) ||
+				ds.Mode != GraphicsBaseline.Mode ||
 				ds.VideoDisplay != GraphicsBaseline.VideoDisplay || ds.GLProfile != GraphicsBaseline.GLProfile ||
 				LanguageRequiresRestart(originalEffectiveLanguage,
 					gs.Language, Game.Settings.SystemLanguageTag) ||
@@ -293,6 +355,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 			var escPressed = false;
 			var nameTextfield = panel.Get<TextFieldWidget>("PLAYERNAME");
+			nameTextfield.SelectAllOnTouchFocus = true;
+			nameTextfield.CenterText = true;
 			nameTextfield.IsDisabled = () => world.Type != WorldType.Shellmap;
 			nameTextfield.Text = Settings.SanitizedPlayerName(ps.Name);
 			nameTextfield.OnLoseFocus = () =>
@@ -332,6 +396,51 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				Game.Settings.Save();
 			});
 			colorDropdown.Get<ColorBlockWidget>("COLORBLOCK").GetColor = () => ps.Color;
+			var swatches = new ContainerWidget { Id = "APPROVED_COLOR_SWATCHES" };
+			colorDropdown.Parent.AddChild(swatches);
+			foreach (var color in colorManager.PresetColors.Take(9))
+			{
+				var swatch = new ColorSwatchButtonWidget(modData)
+				{
+					SwatchColor = color, VisualHeight = 0,
+					IsHighlighted = () => ps.Color == color,
+					IsDisabled = () => world.Type != WorldType.Shellmap,
+					OnClick = () => { ps.Color = color; Game.Settings.Save(); }
+				};
+				swatches.AddChild(swatch);
+			}
+			colorDropdown.IsVisible = () => false;
+
+
+			if (Game.OpenScreenOrientation != null && panel.GetOrNull<Widget>("SCREEN_ORIENTATION_CONTAINER") == null)
+			{
+				var template = panel.Get<Widget>("BATTLEFIELD_CAMERA_DROPDOWN_CONTAINER");
+				var row = new ContainerWidget { Id = "SCREEN_ORIENTATION_ROW", Bounds = template.Parent.Bounds,
+					Width = template.Parent.Width, Height = template.Parent.Height };
+				var control = template.Clone();
+				control.Id = "SCREEN_ORIENTATION_CONTAINER";
+				var title = control.Get<LabelWidget>("BATTLEFIELD_CAMERA");
+				title.Id = "SCREEN_ORIENTATION_LABEL";
+				title.GetText = () => FluentProvider.CurrentLanguage.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? "屏幕方向" : "Screen orientation";
+				var button = control.Get<DropDownButtonWidget>("BATTLEFIELD_CAMERA_DROPDOWN");
+				button.Id = "SCREEN_ORIENTATION_BUTTON";
+				button.GetText = () =>
+				{
+					var chinese = FluentProvider.CurrentLanguage.StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+					return (Game.GetScreenOrientation?.Invoke() ?? 0) switch
+					{
+						1 => chinese ? "固定横屏" : "Fixed landscape",
+						2 => chinese ? "反向横屏（180°）" : "Reverse landscape (180°)",
+						_ => chinese ? "自动横屏" : "Automatic landscape"
+					};
+				};
+				button.OnMouseDown = _ => Game.OpenScreenOrientation();
+				row.AddChild(control);
+				var index = scrollPanel.Children.FindIndex(child => child.Id == "DISPLAY_SECTION_HEADER") + 1;
+				scrollPanel.AddChild(row);
+				scrollPanel.Children.Remove(row);
+				scrollPanel.Children.Insert(Math.Max(0, index), row);
+			}
 
 			SettingsUtils.AdjustSettingsScrollPanelLayout(scrollPanel);
 
@@ -342,7 +451,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				ds.WindowedSize = new int2(x, y);
 				nameTextfield.YieldKeyboardFocus();
 
-				return ds.Mode != GraphicsBaseline.Mode ||
+				return (Platform.UsesMobileLayout && ds.IosMemoryMode != IosMemoryPolicy.Current.Mode) ||
+					ds.Mode != GraphicsBaseline.Mode ||
 					ds.VideoDisplay != GraphicsBaseline.VideoDisplay ||
 					ds.WindowedSize != GraphicsBaseline.WindowedSize ||
 					ds.FullscreenSize != GraphicsBaseline.FullscreenSize ||
@@ -362,6 +472,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			var dgs = new GameSettings();
 			return () =>
 			{
+				ds.IosMemoryMode = dds.IosMemoryMode;
 				ds.CapFramerate = dds.CapFramerate;
 				ds.MaxFramerate = dds.MaxFramerate;
 				ds.CapFramerateToGameFps = dds.CapFramerateToGameFps;
@@ -388,6 +499,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				gs.TextNotificationPoolFilters = dgs.TextNotificationPoolFilters;
 				gs.Language = dgs.Language;
 				gs.UseHighDefinitionUI = dgs.UseHighDefinitionUI;
+				gs.QuickbarIconsOnly = dgs.QuickbarIconsOnly;
+				gs.MenuTheme = dgs.MenuTheme;
 				gs.InterfaceStyle = dgs.InterfaceStyle;
 			};
 		}
@@ -518,7 +631,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					() => s.VideoDisplay == o,
 					() => s.VideoDisplay = o);
 
-				var label = $"Display {o + 1}";
+				var label = FluentProvider.GetMessage(Display, "number", o + 1);
 				item.Get<LabelWidget>("LABEL").GetText = () => label;
 				return item;
 			}
@@ -534,7 +647,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					() => s.GLProfile == o,
 					() => s.GLProfile = o);
 
-				var label = o.ToString();
+				var label = o == GLProfile.Automatic ? FluentProvider.GetMessage(Automatic) : o.ToString();
 				item.Get<LabelWidget>("LABEL").GetText = () => label;
 				return item;
 			}
@@ -567,23 +680,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 		public static List<WorldViewport> GetAvailableViewportSizes(WorldViewportSizes viewportSizes, int windowHeight)
 		{
-			var validSizes = new List<WorldViewport>() { WorldViewport.Close };
-			if (viewportSizes.GetSizeRange(WorldViewport.Medium).X < windowHeight)
-				validSizes.Add(WorldViewport.Medium);
-
-			var farRange = viewportSizes.GetSizeRange(WorldViewport.Far);
-			if (farRange.X < windowHeight)
-				validSizes.Add(WorldViewport.Far);
-
-			if (viewportSizes.AllowNativeZoom)
-			{
-				if (farRange.Y < windowHeight)
-					validSizes.Add(WorldViewport.Native);
-
-				validSizes.Add(WorldViewport.Extended);
-			}
-
-			return validSizes;
+			return new List<WorldViewport> { WorldViewport.Close, WorldViewport.Medium, WorldViewport.Far, WorldViewport.Extended };
 		}
 
 		public static void ApplyBattlefieldCameraSelection(

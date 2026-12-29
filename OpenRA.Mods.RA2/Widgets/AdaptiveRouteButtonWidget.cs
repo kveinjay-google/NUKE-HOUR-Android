@@ -36,6 +36,12 @@ namespace OpenRA.Mods.RA2.Widgets
 		public override void DrawBackground(
 			Rectangle rect, bool disabled, bool pressed, bool hover, bool highlighted)
 		{
+			if (Game.Settings.Game.MenuTheme == MenuThemeMode.TacticalRounded)
+			{
+				ButtonWidget.DrawBackground("tactical-theme-cc-mp-control", rect, disabled, pressed, hover, highlighted);
+				return;
+			}
+
 			// The final shell already owns the complete metal route plate. Normal
 			// state must therefore draw nothing; generated selected-material deltas
 			// are composited for hover/press/disabled feedback.
@@ -60,7 +66,7 @@ namespace OpenRA.Mods.RA2.Widgets
 			// This is a single 1024x384 crop of the shell's light sources. The panel
 			// renderer tiles/crops its center at native pixel size, displacing the
 			// lamp and clipping the rim. Map the complete crop back to the plate.
-			var phone = Platform.UsesMobileLayout && IosMenuLayoutPolicy.Create(true,
+			var phone = Platform.IsIOS && IosMenuLayoutPolicy.Create(true,
 				IosScreenMetrics.SnapshotFor(resolution)).IsPhone;
 			var artworkRect = CalculateArtworkBounds(rect, resolution, phone, ArtworkRow);
 			var expandedRect = CalculateIlluminationBounds(artworkRect);

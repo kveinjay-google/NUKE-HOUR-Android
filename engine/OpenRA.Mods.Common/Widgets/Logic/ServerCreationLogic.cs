@@ -134,8 +134,9 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				passwordField.Text = Game.Settings.Server.Password;
 
 			panel.Get<ButtonWidget>("CREATE_BUTTON").IsDisabled = () =>
-				passwordField != null && passwordField.Text.Length != 0 &&
-				(passwordField.Text.Length < 4 || passwordField.Text.Length > 6);
+				map.Status != MapStatus.Available ||
+				(passwordField != null && passwordField.Text.Length != 0 &&
+				(passwordField.Text.Length < 4 || passwordField.Text.Length > 6));
 
 			noticesLabelA = panel.GetOrNull<LabelWidget>("NOTICES_HEADER_A");
 			noticesLabelB = panel.GetOrNull<LabelWidget>("NOTICES_HEADER_B");

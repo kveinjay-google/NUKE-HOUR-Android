@@ -26,10 +26,14 @@ namespace OpenRA.Mods.Cnc.Graphics
 		readonly List<ModelVertex[]> vertices = new();
 		readonly List<SheetBuilder> sheetBuilders = new();
 		readonly Cache<(string, string), Voxel> voxels;
-		readonly IReadOnlyFileSystem fileSystem;
+		IReadOnlyFileSystem fileSystem;
 		IVertexBuffer<ModelVertex> vertexBuffer;
 		int totalVertexCount;
 		int cachedVertexCount;
+		int vertexCapacity;
+		int uploadedBatches;
+		readonly bool deferGeometry;
+		bool disposed;
 
 		SheetBuilder sheetBuilder;
 
@@ -51,8 +55,11 @@ namespace OpenRA.Mods.Cnc.Graphics
 			return builder;
 		}
 
-		public VoxelLoader(IReadOnlyFileSystem fileSystem)
+		public VoxelLoader(IReadOnlyFileSystem fileSystem) : this(fileSystem, false) { }
+
+		public VoxelLoader(IReadOnlyFileSystem fileSystem, bool deferGeometry)
 		{
+			this.deferGeometry = deferGeometry;
 			this.fileSystem = fileSystem;
 			voxels = new Cache<(string, string), Voxel>(LoadFile);
 			vertices = new List<ModelVertex[]>();
@@ -175,6 +182,7 @@ namespace OpenRA.Mods.Cnc.Graphics
 
 		public ModelRenderData GenerateRenderData(VxlLimb l)
 		{
+			ThrowIfDisposed();
 			ModelVertex[] v;
 			try
 			{
@@ -184,8 +192,9 @@ namespace OpenRA.Mods.Cnc.Graphics
 			{
 				// Sheet overflow - allocate a new sheet and try once more
 				Log.Write("debug", "Voxel sheet overflow! Generating new sheet");
-				sheetBuilder.Current.ReleaseBuffer();
+				var previous = sheetBuilder.Current;
 				sheetBuilder = CreateSheetBuilder();
+				previous.ReleaseBufferAndTryTransferTo(sheetBuilder.Current);
 				v = GenerateSlicePlanes(l).SelectMany(x => x).ToArray();
 			}
 
@@ -193,22 +202,44 @@ namespace OpenRA.Mods.Cnc.Graphics
 
 			var start = totalVertexCount;
 			var count = v.Length;
-			totalVertexCount += count;
+			totalVertexCount = checked(totalVertexCount + count);
 			return new ModelRenderData(start, count, sheetBuilder.Current);
 		}
 
 		public void RefreshBuffer()
 		{
-			vertexBuffer?.Dispose();
-			vertexBuffer = Game.Renderer.CreateVertexBuffer<ModelVertex>(totalVertexCount);
-			vertexBuffer.SetData(vertices.SelectMany(v => v).ToArray(), totalVertexCount);
-			cachedVertexCount = totalVertexCount;
+			ThrowIfDisposed();
+			if (totalVertexCount == 0)
+				return;
+
+			// An append never relocates existing model offsets. Avoid flattening all
+			// CPU vertices into a second array whenever a new unit enters view.
+			if (totalVertexCount > vertexCapacity)
+			{
+				var extra = deferGeometry ? Math.Min(16384, totalVertexCount / 4) : 0;
+				var capacity = checked(totalVertexCount + extra);
+				var replacement = Game.Renderer.CreateVertexBuffer<ModelVertex>(capacity);
+				vertexBuffer?.Dispose();
+				vertexBuffer = replacement;
+				vertexCapacity = capacity;
+				uploadedBatches = cachedVertexCount = 0;
+			}
+
+			while (uploadedBatches < vertices.Count)
+			{
+				var batch = vertices[uploadedBatches];
+				if (batch.Length != 0)
+					vertexBuffer.SetData(batch, 0, cachedVertexCount, batch.Length);
+				cachedVertexCount += batch.Length;
+				uploadedBatches++;
+			}
 		}
 
 		public IVertexBuffer<ModelVertex> VertexBuffer
 		{
 			get
 			{
+				ThrowIfDisposed();
 				if (cachedVertexCount != totalVertexCount)
 					RefreshBuffer();
 				return vertexBuffer;
@@ -220,26 +251,53 @@ namespace OpenRA.Mods.Cnc.Graphics
 			VxlReader vxl;
 			HvaReader hva;
 			using (var s = fileSystem.Open(files.Vxl + ".vxl"))
-				vxl = new VxlReader(s);
+				vxl = new VxlReader(s, !deferGeometry);
 
 			using (var s = fileSystem.Open(files.Hva + ".hva"))
 				hva = new HvaReader(s, files.Hva + ".hva");
-			return new Voxel(this, vxl, hva, files);
+			return new Voxel(this, vxl, hva, files, deferGeometry);
+		}
+
+		internal VxlReader ReadGeometry(string name)
+		{
+			ThrowIfDisposed();
+			using var stream = fileSystem.Open(name + ".vxl");
+			return new VxlReader(stream);
 		}
 
 		public Voxel Load(string vxl, string hva)
 		{
+			ThrowIfDisposed();
 			return voxels[(vxl, hva)];
 		}
 
 		public void Finish()
 		{
+			ThrowIfDisposed();
 			sheetBuilder.Current.ReleaseBuffer();
+		}
+
+		void ThrowIfDisposed()
+		{
+			if (disposed)
+				throw new ObjectDisposedException(nameof(VoxelLoader));
 		}
 
 		public void Dispose()
 		{
-			vertexBuffer?.Dispose();
+			if (disposed)
+				return;
+			disposed = true;
+			// An undrawn model can still reference its loader. Release the old
+			// map even if a preview or widget keeps that model alive.
+			fileSystem = null;
+			vertices.Clear();
+			voxels.Clear();
+			sheetBuilder = null;
+			totalVertexCount = cachedVertexCount = vertexCapacity = uploadedBatches = 0;
+			var released = vertexBuffer;
+			vertexBuffer = null;
+			released?.Dispose();
 			foreach (var builder in sheetBuilders)
 				builder.Dispose();
 			sheetBuilders.Clear();

@@ -36,7 +36,7 @@ namespace OpenRA.Mods.Common.Traits
 		public override object Create(ActorInitializer init) { return new ConquestVictoryConditions(init.Self, this); }
 	}
 
-	public class ConquestVictoryConditions : ITick, INotifyWinStateChanged, INotifyTimeLimit
+	public class ConquestVictoryConditions : ITick, INotifyWinStateChanged, INotifyTimeLimit, INotifyPlayerDisconnected
 	{
 		[FluentReference("player")]
 		const string PlayerIsVictorious = "notification-player-is-victorious";
@@ -56,6 +56,20 @@ namespace OpenRA.Mods.Common.Traits
 			info = cvcInfo;
 			mo = self.Trait<MissionObjectives>();
 			shortGame = self.Owner.World.WorldActor.Trait<MapOptions>().ShortGame;
+		}
+
+		void INotifyPlayerDisconnected.PlayerDisconnected(Actor self, Player player)
+		{
+			// This notification is delivered on the server-agreed disconnect frame, never on a local timer.
+			if (player != self.Owner || player.IsBot || player.NonCombatant || !player.Playable ||
+				player.WinState != WinState.Undefined || MultiplayerCheatPolicy.AllowsCheats(self.World.LobbyInfo))
+				return;
+
+			// A peer can leave before the first simulation tick creates the conquest objective.
+			if (objectiveID < 0)
+				objectiveID = mo.Add(player, info.Objective, "Primary", inhibitAnnouncement: true);
+
+			mo.ForceDefeat(player);
 		}
 
 		void ITick.Tick(Actor self)

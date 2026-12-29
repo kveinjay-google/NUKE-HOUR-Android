@@ -1,11 +1,12 @@
 using System;
 using OpenRA.Mods.Common.Widgets.Logic;
+using OpenRA.Mods.Common.Widgets;
 using OpenRA.Primitives;
 using OpenRA.Widgets;
 
 namespace OpenRA.Mods.RA2.Widgets
 {
-	// Controls and artwork share the same aspect-fill transform.
+	// Responsive full-screen honor wall, shared by the actual game-menu entry points.
 	public sealed class SpecialThanksPanelWidget : StretchBackgroundWidget
 	{
 		public SpecialThanksPanelWidget() { }
@@ -14,6 +15,9 @@ namespace OpenRA.Mods.RA2.Widgets
 
 		public static Rectangle MapRegion(Size source, Size target, double x, double y, double w, double h)
 		{
+			if (source.Width <= 0 || source.Height <= 0 || target.Width <= 0 || target.Height <= 0)
+				return Rectangle.Empty;
+
 			var crop = CalculateAspectFillCrop(new Rectangle(0, 0, source.Width, source.Height), target);
 			return new Rectangle((int)Math.Round((x * source.Width - crop.X) * target.Width / crop.Width),
 				(int)Math.Round((y * source.Height - crop.Y) * target.Height / crop.Height),
@@ -28,85 +32,29 @@ namespace OpenRA.Mods.RA2.Widgets
 			_ => new Size(1672, 941),
 		};
 
-		public static Rectangle SupporterRollBoundsFor(string profile, Size target)
-		{
-			var (y, height) = profile switch
-			{
-				"phone" => (.285, .26),
-				"tablet" => (.30, .235),
-				_ => (.295, .245),
-			};
-			return MapRegion(SourceSizeFor(profile), target, .31, y, .38, height);
-		}
-
-		public static Rectangle CurtainSafeBoundsFor(string profile, Size target)
-		{
-			var (y, height) = profile switch
-			{
-				"phone" => (.205, .35),
-				"tablet" => (.235, .305),
-				_ => (.23, .32),
-			};
-			return MapRegion(SourceSizeFor(profile), target, .29, y, .42, height);
-		}
+		static int Margin(Size target) => Math.Clamp(target.Width / 30, 24, 48);
 
 		public static Rectangle TitleBoundsFor(string profile, Size target)
-		{
-			var (y, height) = profile switch
-			{
-				"phone" => (.085, .075),
-				"tablet" => (.14, .07),
-				_ => (.13, .075),
-			};
-			return MapRegion(SourceSizeFor(profile), target, .37, y, .26, height);
-		}
+			=> new Rectangle(Margin(target), Margin(target), Math.Max(0, target.Width - 2 * Margin(target)), 48);
 
-		public static Rectangle TitleFrameSafeBoundsFor(string profile, Size target)
+		public static Rectangle SupporterRollBoundsFor(string profile, Size target)
 		{
-			var (y, height) = profile switch
-			{
-				"phone" => (.07, .105),
-				"tablet" => (.125, .10),
-				_ => (.115, .11),
-			};
-			return MapRegion(SourceSizeFor(profile), target, .35, y, .30, height);
-		}
-
-		static double ActionButtonCenterX(string profile, int index)
-		{
-			if ((uint)index >= 3)
-				throw new ArgumentOutOfRangeException(nameof(index));
-
-			return profile switch
-			{
-				"phone" => index == 0 ? .267 : index == 1 ? .5 : .733,
-				"tablet" => index == 0 ? .26 : index == 1 ? .5 : .74,
-				_ => index == 0 ? .265 : index == 1 ? .5 : .735,
-			};
+			if (target.Width <= 0 || target.Height <= 0) return Rectangle.Empty;
+			var margin = Margin(target);
+			var top = margin + 60;
+			var bottom = ActionButtonBoundsFor(profile, target, 0).Top - 44;
+			return new Rectangle(margin + 16, top, Math.Max(0, target.Width - 2 * (margin + 16)), Math.Max(0, bottom - top));
 		}
 
 		public static Rectangle ActionButtonBoundsFor(string profile, Size target, int index)
 		{
-			var centerX = ActionButtonCenterX(profile, index);
-			var (centerY, height) = profile switch
-			{
-				"phone" => (.858, .06),
-				"tablet" => (.808, .055),
-				_ => (.843, .055),
-			};
-			return MapRegion(SourceSizeFor(profile), target, centerX - .09, centerY - height / 2, .18, height);
-		}
-
-		public static Rectangle ActionButtonSafeBoundsFor(string profile, Size target, int index)
-		{
-			var centerX = ActionButtonCenterX(profile, index);
-			var (y, height) = profile switch
-			{
-				"phone" => (.815, .085),
-				"tablet" => (.765, .085),
-				_ => (.798, .09),
-			};
-			return MapRegion(SourceSizeFor(profile), target, centerX - .11, y, .22, height);
+			if ((uint)index >= 3) throw new ArgumentOutOfRangeException(nameof(index));
+			var margin = Margin(target);
+			const int gap = 16;
+			var width = Math.Max(0, (target.Width - 2 * margin - 2 * gap) / 3);
+			var snapshot = IosScreenMetrics.SnapshotFor(target);
+			var height = Math.Min(Math.Max(48, snapshot.LogicalPoints(48)), Math.Max(48, target.Height / 4));
+			return new Rectangle(margin + index * (width + gap), target.Height - margin - height, width, height);
 		}
 
 		public static string ProfileFor(bool isIos, IosScreenSnapshot snapshot)
@@ -120,38 +68,43 @@ namespace OpenRA.Mods.RA2.Widgets
 		void UpdateLayout()
 		{
 			var size = Bounds.ToRectangle().Size;
-			var profile = ProfileFor(Platform.UsesMobileLayout, IosScreenMetrics.SnapshotFor(size));
-			var tablet = profile == "tablet";
-			var source = SourceSizeFor(profile);
-			Background = "thanks-" + profile + "-v3";
-			WideBackground = "";
-			PreserveAspectRatio = true;
+			var snapshot = IosScreenMetrics.SnapshotFor(size);
+			var profile = ProfileFor(Platform.UsesMobileLayout, snapshot);
+			var safe = Platform.UsesMobileLayout ? snapshot.SafeBounds : new Rectangle(0, 0, size.Width, size.Height);
+			size = safe.Size;
 			void SetBounds(string id, Rectangle rect)
 			{
 				var child = GetOrNull(id);
-				if (child != null)
-					child.Bounds = new WidgetBounds(rect.X, rect.Y, rect.Width, rect.Height);
+				if (child != null) child.Bounds = new WidgetBounds(rect.X + safe.X, rect.Y + safe.Y, rect.Width, rect.Height);
 			}
 
-			void Place(string id, double x, double y, double w, double h)
-			{
-				SetBounds(id, MapRegion(source, size, x, y, w, h));
-			}
-
+			// One wide honor wall: scenery and baked miniature buttons no longer
+			// dictate the usable space. Names remain plain text, never individual cards.
+			if (GetOrNull("INTRO") is LabelWidget intro) intro.Visible = false;
 			SetBounds("TITLE", TitleBoundsFor(profile, size));
-			var title = GetOrNull("TITLE");
-			if (title != null && title.Bounds.Height < 56)
-				title.Bounds = new WidgetBounds(title.Bounds.X,
-					title.Bounds.Y - (56 - title.Bounds.Height) / 2, title.Bounds.Width, 56);
-			Place("INTRO", .31, .225, .38, .065);
 			SetBounds("SUPPORTER_ROLL", SupporterRollBoundsFor(profile, size));
-			Place("PRIVACY_NOTE", .29, tablet ? .58 : .61, .42, .05);
+			var firstButton = ActionButtonBoundsFor(profile, size, 0);
+			SetBounds("PRIVACY_NOTE", new Rectangle(Margin(size), firstButton.Top - 36,
+				Math.Max(0, size.Width - 2 * Margin(size)), 24));
 			var ids = new[] { "SUPPORT_BUTTON", "MORE_BUTTON", "BACK_BUTTON" };
 			for (var i = 0; i < ids.Length; i++)
+			{
 				SetBounds(ids[i], ActionButtonBoundsFor(profile, size, i));
+				if (GetOrNull(ids[i]) is ButtonWidget button)
+				{
+					button.Background = "settings-v2-control";
+					button.Font = "SettingsBold";
+					button.VisualHeight = 0;
+				}
+			}
 		}
 
 		public override void Tick() { UpdateLayout(); base.Tick(); }
-		public override void Draw() { UpdateLayout(); base.Draw(); }
+		public override void Draw()
+		{
+			UpdateLayout();
+			LobbyPosterArt.DrawPanel(Game.Settings.Game.MenuTheme == MenuThemeMode.TacticalRounded
+				? "tactical-theme-lobby-metal-panel" : "thanks-honor-surface", RenderBounds, 16);
+		}
 	}
 }

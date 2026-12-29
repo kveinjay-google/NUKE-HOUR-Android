@@ -1,9 +1,22 @@
 RedEye2:
 	Inherits: ^AAMissile
-	ReloadDelay: 40
+	InvalidTargets: Missile
+	ReloadDelay: 55
 	Range: 12c0
 	Warhead@1Dam: SpreadDamage
-		Damage: 100
+		Damage: 75
+		Versus:
+			None: 100
+			Flak: 100
+			Plate: 100
+			Light: 100
+			Medium: 100
+			Heavy: 100
+			Wood: 0
+			Steel: 0
+			Concrete: 0
+			Drone: 100
+			Rocket: 100
 	Projectile: Missile
 		Arm: 2
 		Speed: 140
@@ -13,6 +26,20 @@ RedEye2:
 		HorizontalRateOfTurn: 256
 		VerticalRateOfTurn: 256
 		AllowSnapping: true
+
+	Burst: 1
+
+# Dedicated V3 interception keeps its existing non-retail interception behavior.
+RedEye2Interceptor:
+	Inherits: RedEye2
+	ValidTargets: Missile
+	-InvalidTargets:
+	ReloadDelay: 20
+	Projectile: Missile
+		Speed: 384
+	Warhead@1Dam: SpreadDamage
+		Damage: 100
+		ValidTargets: Missile
 
 MammothTusk:
 	Inherits: ^AAMissile
@@ -27,19 +54,20 @@ MammothTusk:
 		TrailImage: smokey2
 	Warhead@1Dam: SpreadDamage
 		Spread: 171
-		Damage: 80
+		Damage: 50
 		Versus:
-			Flak: 90
-			Plate: 80
+			Flak: 100
+			Plate: 100
 			Light: 70
-			Medium: 35
+			Medium: 70
 			Heavy: 35
 			Wood: 75
 			Steel: 40
 			Concrete: 20
 			Drone: 80
 			Rocket: 100
-		DamageTypes: ExplosionDeath
+			None: 100
+		DamageTypes: Prone70Percent, ExplosionDeath
 	Warhead@2Eff: CreateEffect
 		Explosions: medium_bang
 
@@ -61,6 +89,16 @@ Maverick:
 		Damage: 150
 		Versus:
 			Concrete: 75
+			None: 100
+			Flak: 100
+			Plate: 100
+			Light: 100
+			Medium: 100
+			Heavy: 100
+			Wood: 100
+			Steel: 100
+			Drone: 100
+			Rocket: 100
 		DamageTypes: Prone50Percent, TriggerProne, ExplosionDeath
 	Warhead@2Eff: CreateEffect
 		Explosions: verylarge_clsn
@@ -70,18 +108,33 @@ Maverick:
 		Explosions: huge_watersplash
 		ImpactSounds: gexpwala.wav
 		ValidTargets: Water
+	Burst: 1
 
 Maverick2:
 	Inherits: Maverick
 	Report: vbleatta.wav, vbleattb.wav
 	Warhead@1Dam: SpreadDamage
 		Damage: 200
+		Versus:
+			None: 100
+			Flak: 100
+			Plate: 100
+			Light: 100
+			Medium: 100
+			Heavy: 100
+			Wood: 100
+			Steel: 100
+			Concrete: 75
+			Drone: 100
+			Rocket: 100
+	ReloadDelay: 10
+	Burst: 1
 
 Medusa:
 	Inherits: ^AAMissile
-	ReloadDelay: 100
+	ReloadDelay: 15
 	Report: vaegatta.wav, vaegattb.wav
-	Burst: 3
+	Burst: 1
 	BurstDelays: 13
 	Projectile: Missile
 		ContrailLength: 35
@@ -90,6 +143,18 @@ Medusa:
 	Warhead@1Dam: SpreadDamage
 		Spread: 60
 		Damage: 100
+		Versus:
+			None: 100
+			Flak: 100
+			Plate: 100
+			Light: 100
+			Medium: 100
+			Heavy: 100
+			Wood: 0
+			Steel: 0
+			Concrete: 0
+			Drone: 100
+			Rocket: 100
 
 HoverMissile:
 	Inherits: ^Missile
@@ -111,17 +176,17 @@ HoverMissile:
 		ValidTargets: Ground, Air
 		Versus:
 			None: 100
-			Flak: 90
-			Plate: 80
+			Flak: 100
+			Plate: 100
 			Light: 70
-			Medium: 35
+			Medium: 70
 			Heavy: 35
 			Wood: 75
 			Steel: 40
 			Concrete: 20
 			Drone: 80
 			Rocket: 100
-		DamageTypes: Prone50Percent, TriggerProne, ExplosionDeath
+		DamageTypes: Prone70Percent, TriggerProne, ExplosionDeath
 	Warhead@2Eff: CreateEffect
 		Explosions: small_grey_explosion
 		ImpactSounds: gexpifva.wav
@@ -139,6 +204,7 @@ HoverMissileE:
 	Report: vifvatta.wav
 	ValidTargets: Ground, Air
 	Warhead@1Dam: SpreadDamage
+		DamageTypes: Prone70Percent, TriggerProne, ExplosionDeath
 		Damage: 80
 	Warhead@2Eff: CreateEffect
 		Explosions: medium_grey_explosion
@@ -146,7 +212,7 @@ HoverMissileE:
 		ValidTargets: Ground, Air
 
 SubTorpedo:
-	ReloadDelay: 75
+	ReloadDelay: 120
 	Range: 7c0
 	Report: vsubatta.wav
 	ValidTargets: Water, Underwater
@@ -177,7 +243,7 @@ SubTorpedo:
 			Concrete: 60
 			Drone: 25
 			Rocket: 100
-		DamageTypes: ExplosionDeath
+		DamageTypes: Prone50Percent, ExplosionDeath
 	Warhead@2EffWater: CreateEffect
 		Explosions: large_watersplash
 		ImpactSounds: gexpwasa.wav
@@ -190,6 +256,22 @@ SubTorpedo:
 SubTorpedoE:
 	Inherits: SubTorpedo
 	Burst: 2
+	ReloadDelay: 120
+	Warhead@1Dam:
+		DamageTypes: Prone50Percent, ExplosionDeath
+		Damage: 100
+		Versus:
+			None: 25
+			Flak: 25
+			Plate: 25
+			Light: 75
+			Medium: 100
+			Heavy: 100
+			Wood: 65
+			Steel: 65
+			Concrete: 60
+			Drone: 25
+			Rocket: 100
 
 HornetBomb:
 	Inherits: ^Missile
@@ -206,7 +288,7 @@ HornetBomb:
 	Warhead@1Dam: SpreadDamage
 		Spread: 0c410
 		Falloff: 100, 0
-		Damage: 80
+		Damage: 40
 		ValidTargets: Ground, Water
 		Versus:
 			None: 100
@@ -231,6 +313,7 @@ HornetBomb:
 		ValidTargets: Water
 	Warhead@4Smu: LeaveSmudge
 		SmudgeType: SmallCrater
+	Burst: 1
 
 HornetBombE:
 	Inherits: HornetBomb
@@ -239,13 +322,27 @@ HornetBombE:
 	Warhead@1Dam: SpreadDamage
 		Spread: 0c512
 		Falloff: 100, 0
-		Damage: 140
+		Damage: 80
+		Versus:
+			None: 100
+			Flak: 80
+			Plate: 60
+			Light: 100
+			Medium: 60
+			Heavy: 60
+			Wood: 100
+			Steel: 100
+			Concrete: 60
+			Drone: 100
+			Rocket: 100
 	Warhead@2Eff: CreateEffect
 		Explosions: small_grey_explosion
 		ImpactSounds: gexpapoa.wav
 		ValidTargets: Ground
 	Warhead@4Smu: LeaveSmudge
 		SmudgeType: MediumCrater, MediumScorch
+	ReloadDelay: 3
+	Burst: 1
 
 ASWBomb:
 	Inherits: HornetBomb
@@ -265,13 +362,16 @@ ASWBomb:
 			Medium: 100
 			Heavy: 100
 			Wood: 65
-			Steel: 85
+			Steel: 65
 			Concrete: 60
 			Drone: 25
+			Rocket: 100
 	Warhead@2Eff: CreateEffect
 		Explosions: small_grey_explosion
 		ExplosionPalette: effect
 	-Warhead@4Smu:
+	ReloadDelay: 3
+	Burst: 1
 
 ASWBombE:
 	Inherits: ASWBomb
@@ -283,7 +383,9 @@ ASWBombE:
 BorisMaverick:
 	Inherits: ^Missile
 	ReloadDelay: 10
-	Range: 6c0
+	Burst: 2
+	BurstDelays: 5
+	Range: 4c0
 	Report: vmigatta.wav
 	ValidTargets: Ground, Water
 	Projectile: Missile
@@ -293,9 +395,11 @@ BorisMaverick:
 		ContrailStartColor: D8D8FF
 		HorizontalRateOfTurn: 160
 		VerticalRateOfTurn: 160
-	Warhead@1Dam: SpreadDamage
-		Spread: 512
-		Damage: 1000
+	Warhead@1Dam: TargetDamage
+		Spread: 128
+		Damage: 750
+		Versus:
+			Drone: 50
 		ValidTargets: Ground, Water
 		DamageTypes: ExplosionDeath
 	Warhead@2Eff: CreateEffect
@@ -306,3 +410,100 @@ BorisMaverick:
 		Explosions: huge_watersplash
 		ImpactSounds: gexpwala.wav
 		ValidTargets: Water
+
+# Yuri's Revenge Guardian GI missile and its IFV conversion.
+MissileLauncher:
+	Inherits: ^Missile
+	ReloadDelay: 40
+	Range: 8c0
+	MinRange: 1c0
+	ValidTargets: Ground, Water, Air
+	Report: iggiat2a.wav, iggiat2b.wav
+	Projectile: Missile
+		Arm: 2
+		Speed: 210
+		Shadow: false
+		CruiseAltitude: 512
+		MinimumLaunchAngle: 0
+		MaximumLaunchAngle: 0
+		LockOnProbability: 100
+		RangeLimit: 10c0
+	Warhead@1Dam: SpreadDamage
+		Damage: 40
+		Spread: 512
+		# Retail GUARDWH has no distance fade. Preserve full damage when the
+		# homing missile detonates within its 298-unit proximity threshold.
+		Falloff: 100, 100, 0
+		Range: 0, 512, 513
+		ValidTargets: Ground, Water, Air
+		Versus:
+			None: 20
+			Flak: 20
+			Plate: 20
+			Light: 100
+			Medium: 50
+			Heavy: 100
+			Wood: 10
+			Steel: 10
+			Concrete: 10
+			Drone: 100
+			Rocket: 100
+		DamageTypes: Prone50Percent, TriggerProne, ExplosionDeath
+	Warhead@2Eff: CreateEffect
+		Explosions: small_clsn
+		ImpactSounds: gexp10a.wav
+		ValidTargets: Ground, Air
+	Warhead@3EffWater: CreateEffect
+		Explosions: small_watersplash
+		ImpactSounds: gexpwasa.wav
+		ValidTargets: Water
+	Burst: 1
+
+MissileLauncherE:
+	Inherits: MissileLauncher
+	ReloadDelay: 20
+	Projectile: Missile
+		Speed: 280
+	Warhead@1Dam: SpreadDamage
+		Damage: 50
+		Versus:
+			None: 20
+			Flak: 20
+			Plate: 20
+			Light: 100
+			Medium: 50
+			Heavy: 100
+			Wood: 10
+			Steel: 10
+			Concrete: 10
+			Drone: 100
+			Rocket: 100
+	Burst: 1
+
+CRMissileLauncher:
+	Inherits: MissileLauncher
+	Burst: 2
+	Warhead@1Dam: SpreadDamage
+		Damage: 30
+
+# IFV cadence is independent of the tech outpost that shares HoverMissile.
+		Versus:
+			None: 20
+			Flak: 20
+			Plate: 20
+			Light: 100
+			Medium: 50
+			Heavy: 100
+			Wood: 10
+			Steel: 10
+			Concrete: 10
+			Drone: 100
+			Rocket: 100
+	ReloadDelay: 40
+IFVHoverMissile:
+	Inherits: HoverMissile
+	ReloadDelay: 40
+
+IFVHoverMissileE:
+	Inherits: HoverMissileE
+	ReloadDelay: 40

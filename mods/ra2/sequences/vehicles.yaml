@@ -217,6 +217,7 @@ robo:
 		Filename: roboicon.shp
 
 bfrt:
+	Inherits@Muzzle: ^WithCannonMuzzle
 	Inherits@MC: ^MindControllable
 	icon:
 		Filename: bfrticon.shp

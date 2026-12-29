@@ -5,7 +5,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 {
 	public static class MapCategoryFilter
 	{
-		public static readonly string[] Keys = { "all", "players-2", "players-3-4", "players-5-6", "players-7plus", "naval", "snow", "temperate" };
+		public static readonly string[] Keys = { "all", "players-2", "players-3-4", "players-5-6", "players-7plus", "naval", "land", "snow", "temperate" };
 
 		// Older bundled Westwood maps predate descriptive category tags. Keep
 		// this small curated compatibility list outside map packages: adding a
@@ -22,6 +22,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			"players-7plus" => players >= 7,
 			"naval" => (tags ?? Array.Empty<string>()).Any(t =>
 				string.Equals(t, "Naval", StringComparison.OrdinalIgnoreCase) || t == "海军" || t == "海战"),
+			"land" => !Matches("naval", players, tileset, tags),
 			"snow" => string.Equals(tileset, "SNOW", StringComparison.OrdinalIgnoreCase),
 			"temperate" => string.Equals(tileset, "TEMPERATE", StringComparison.OrdinalIgnoreCase),
 			_ => true,

@@ -15,6 +15,9 @@ namespace OpenRA.Mods.Common
 {
 	public static class ProductionBatchPolicy
 	{
+		// Instant actions issue bounded individual orders; each validates funds and placement.
+		public static int ResolveActionCount(int multiplier) => Math.Clamp(multiplier, 1, 5);
+
 		public static int ResolveStartCount(Modifiers modifiers, int touchMultiplier)
 		{
 			return modifiers.HasModifier(Modifiers.Shift) ? 5 : Math.Max(1, touchMultiplier);

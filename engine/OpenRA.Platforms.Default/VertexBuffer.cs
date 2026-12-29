@@ -16,6 +16,9 @@ using OpenRA.Support;
 namespace OpenRA.Platforms.Default
 {
 	sealed class VertexBuffer<T> : ThreadAffine, IDisposable, IVertexBuffer<T>
+#if ANDROID
+		, IStreamingVertexBuffer<T>
+#endif
 			where T : struct
 	{
 		static readonly int VertexSize = Marshal.SizeOf<T>();
@@ -77,6 +80,32 @@ namespace OpenRA.Platforms.Default
 
 			SetData(data, 0, 0, length);
 		}
+
+#if ANDROID
+		public void UploadBatch(T[] data, int length)
+		{
+			// This overload replaces the entire live batch. Upload just the used
+			// range in one call; the driver can retire the old storage after draw.
+			var bytes = checked(length * VertexSize);
+			if (length < 0 || length > data.Length || bytes > bufferCapacityBytes.ToInt64())
+				throw new ArgumentOutOfRangeException(nameof(length));
+
+			Bind();
+			var ptr = GCHandle.Alloc(data, GCHandleType.Pinned);
+			try
+			{
+				using (PerformanceCategoryProfiler.Global.Measure("Vertex Upload"))
+					OpenGL.glBufferData(OpenGL.GL_ARRAY_BUFFER, new IntPtr(bytes),
+						ptr.AddrOfPinnedObject(), OpenGL.GL_STREAM_DRAW);
+			}
+			finally
+			{
+				ptr.Free();
+			}
+
+			OpenGL.CheckGLError();
+		}
+#endif
 
 		public void SetData(T[] data, int offset, int start, int length)
 		{

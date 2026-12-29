@@ -16,9 +16,11 @@ Container@GAME_INFO_PANEL:
 	Children:
 		# Shell already provides chrome — hide the separate dialog frame.
 		Background@BACKGROUND:
+			ClickThrough: true
+			Background: match-options-control
 			Width: PARENT_WIDTH
 			Height: PARENT_HEIGHT
-			Visible: False
+			Visible: True
 		Label@TITLE:
 			Y: 16
 			Width: PARENT_WIDTH

@@ -106,6 +106,14 @@ namespace OpenRA.Mods.Common.Widgets
 				}
 			}
 
+			if (title == "dialog-save-error-title" && prompt is ConfirmationPromptWidget savePrompt)
+			{
+				savePrompt.SaveArchiveStyle = true;
+				foreach (var child in prompt.Children)
+					if (child is ButtonWidget button)
+						button.Background = "cc-save-face-neutral";
+			}
+
 			IosTouchDialogLogic.Relayout(prompt);
 		}
 
@@ -113,9 +121,36 @@ namespace OpenRA.Mods.Common.Widgets
 			string title, string prompt, string initialText,
 			Action<string> onAccept, Action onCancel = null,
 			string acceptText = null, string cancelText = null,
-			Func<string, bool> inputValidator = null)
+			Func<string, bool> inputValidator = null, bool password = false, string roomName = null, string roomError = null, string promptTemplate = null, Widget modalParent = null)
 		{
-			var panel = Ui.OpenWindow("TEXT_INPUT_PROMPT");
+			var template = roomName != null ? "ROOM_PASSWORD_PROMPT" : promptTemplate ?? "TEXT_INPUT_PROMPT";
+			ReplayArchiveModalWidget overlay = null;
+			if (modalParent != null)
+			{
+				overlay = new ReplayArchiveModalWidget
+				{
+					Bounds = new WidgetBounds(-modalParent.RenderOrigin.X, -modalParent.RenderOrigin.Y,
+						Game.Renderer.Resolution.Width, Game.Renderer.Resolution.Height)
+				};
+				modalParent.AddChild(overlay);
+			}
+
+			var panel = overlay == null ? Ui.OpenWindow(template) : Ui.LoadWidget(template, overlay, new WidgetArgs());
+			void ClosePrompt()
+			{
+				panel.Get<TextFieldWidget>("INPUT_TEXT").YieldKeyboardFocus();
+				if (overlay == null)
+					Ui.CloseWindow();
+				else
+					modalParent.RemoveChild(overlay);
+			}
+			if (roomName != null)
+			{
+				var roomLabel = panel.Get<LabelWidget>("ROOM_NAME");
+				roomLabel.GetText = () => WidgetUtils.TruncateText(roomName, Math.Max(1, roomLabel.Bounds.Width), Game.Renderer.Fonts[roomLabel.Font]);
+				panel.Get<LabelWidget>("PASSWORD_ERROR").GetText = () => roomError ?? "";
+				panel.Get<LabelWidget>("PASSWORD_ERROR").IsVisible = () => !string.IsNullOrEmpty(roomError);
+			}
 			Func<bool> doValidate = null;
 			ButtonWidget acceptButton = null, cancelButton = null;
 
@@ -126,6 +161,14 @@ namespace OpenRA.Mods.Common.Widgets
 			panel.Get<LabelWidget>("PROMPT_TEXT").GetText = () => promptMessage;
 
 			var input = panel.Get<TextFieldWidget>("INPUT_TEXT");
+			if (password)
+			{
+				var parent = input.Parent;
+				var masked = new PasswordFieldWidget(input) { Background = input.Background };
+				parent.RemoveChild(input);
+				parent.AddChild(masked);
+				input = masked;
+			}
 			var isValid = false;
 			input.Text = initialText;
 			input.IsValid = () => isValid;
@@ -146,6 +189,8 @@ namespace OpenRA.Mods.Common.Widgets
 				return true;
 			};
 			input.TakeKeyboardFocus();
+			if (promptTemplate is "SAVE_RENAME_PROMPT" or "MATCH_OPTIONS_PEACE_PROMPT")
+				Ui.RequestSystemTextInput(input);
 			input.CursorPosition = input.Text.Length;
 			input.OnTextEdited = () => doValidate();
 
@@ -161,7 +206,7 @@ namespace OpenRA.Mods.Common.Widgets
 				if (!doValidate())
 					return;
 
-				Ui.CloseWindow();
+				ClosePrompt();
 				onAccept(input.Text);
 			};
 
@@ -174,9 +219,12 @@ namespace OpenRA.Mods.Common.Widgets
 
 			cancelButton.OnClick = () =>
 			{
-				Ui.CloseWindow();
+				ClosePrompt();
 				onCancel?.Invoke();
 			};
+
+			if (overlay != null)
+				overlay.OnDismiss = cancelButton.OnClick;
 
 			doValidate = () =>
 			{
@@ -195,7 +243,8 @@ namespace OpenRA.Mods.Common.Widgets
 			};
 
 			doValidate();
-			IosTouchDialogLogic.Relayout(panel);
+			if (roomName == null)
+				IosTouchDialogLogic.Relayout(panel);
 		}
 	}
 }

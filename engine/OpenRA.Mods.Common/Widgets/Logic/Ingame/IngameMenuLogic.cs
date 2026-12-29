@@ -155,6 +155,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		bool hideMenu;
 		IngameCommandLayout commandLayout;
 		IosScreenSnapshot commandScreen;
+		readonly bool sovietConsole;
 		bool commandDisposed;
 		int commandStructureSignature;
 
@@ -201,9 +202,13 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			var commandTitle = menu.GetOrNull("SHELL_TITLE");
 			if (commandTitle != null)
 				commandTitle.IsVisible = () => !hideMenu;
+			var shell = menu.GetOrNull("INGAME_SOVIET_SHELL");
+			sovietConsole = shell != null && world.Type != WorldType.Editor && LobbyPosterArt.SovietConsole;
 			var commandBrand = menu.GetOrNull("SHELL_BRAND");
 			if (commandBrand != null)
-				commandBrand.IsVisible = () => !hideMenu;
+				commandBrand.IsVisible = () => !hideMenu && !sovietConsole;
+			if (sovietConsole)
+				shell.AddChild(new BackgroundWidget { Id = "COMMAND_TITLE_BAR", IsVisible = () => !hideMenu });
 
 			if (logicArgs.TryGetValue("ButtonStride", out var buttonStrideNode))
 				buttonStride = FieldLoader.GetValue<int2>("ButtonStride", buttonStrideNode.Value);
@@ -247,14 +252,17 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				ApplyCommandLayout();
 		}
 
+		IosScreenSnapshot CurrentCommandScreen() =>
+			IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution, forTouchControls: sovietConsole && Platform.IsTouchFirst);
+
 		void ApplyCommandLayout()
 		{
-			var screen = IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution);
+			var screen = CurrentCommandScreen();
 			if (commandLayout == null || !commandScreen.Equals(screen))
 			{
 				commandLayout?.RestoreTextBindings();
 				commandScreen = screen;
-				commandLayout = new IngameCommandLayout(screen);
+				commandLayout = new IngameCommandLayout(screen, sovietConsole, Platform.IsTouchFirst);
 			}
 			commandLayout.Apply(menu, modData);
 			commandStructureSignature = CommandStructureSignature(menu);
@@ -265,7 +273,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			if (commandLayout == null || hideMenu)
 				return;
 
-			var screen = IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution);
+			var screen = CurrentCommandScreen();
 			var signature = CommandStructureSignature(menu);
 			if (signature == commandStructureSignature && commandScreen.Equals(screen))
 				return;
@@ -345,6 +353,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				if (!Game.IsCurrentWorld(world))
 					return;
 
+				MainMenuLogic.RememberSkirmishRoom(world);
 				Game.Disconnect();
 				Ui.ResetAll();
 				Game.LoadShellMap();
@@ -389,9 +398,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			if (world.Type != WorldType.Regular)
 				return;
 
-			var button = AddButton("ABORT_MISSION", world.IsGameOver
-				? FluentProvider.GetMessage(Leave)
-				: FluentProvider.GetMessage(AbortMission));
+			var button = AddButton("ABORT_MISSION", world.IsGameOver ? Leave : AbortMission);
 
 			button.OnClick = () =>
 			{
@@ -410,7 +417,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 		void CreateRestartButton()
 		{
-			if (world.Type != WorldType.Regular || !isSinglePlayer)
+			if (world.Type != WorldType.Regular || !isSinglePlayer || world.IsReplay)
 				return;
 
 			var iop = world.WorldActor.TraitsImplementing<IObjectivesPanel>().FirstOrDefault();
@@ -530,7 +537,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					watcher.OnTick = () =>
 					{
 						originalTick?.Invoke();
-						var screen = IosScreenMetrics.SnapshotFor(Game.Renderer.Resolution);
+						var screen = CurrentCommandScreen();
 						var signature = CommandStructureSignature(music);
 						if (signature == musicLayoutSignature && commandScreen.Equals(screen)) return;
 						musicLayoutSignature = signature;

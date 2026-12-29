@@ -16850,3 +16850,47 @@ Templates:
 			0: Road
 				MinColor: 98624A
 				MaxColor: 6D833C
+	Template@1077:
+		Categories: Pave Shore A
+		Id: 1077
+		Images: pshora01.urb
+		Size: 1, 1
+		Tiles:
+			0: Clear
+				MinColor: B1A897
+				MaxColor: 836E58
+				ZOffset: -15
+				ZRamp: 0
+	Template@1078:
+		Categories: Pave Shore A
+		Id: 1078
+		Images: pshora02.urb
+		Size: 1, 1
+		Tiles:
+			0: Clear
+				MinColor: 948470
+				MaxColor: 8E7F6D
+				ZOffset: -15
+				ZRamp: 0
+	Template@1079:
+		Categories: Pave Shore A
+		Id: 1079
+		Images: pshora03.urb
+		Size: 1, 1
+		Tiles:
+			0: Clear
+				MinColor: 77624E
+				MaxColor: B0A797
+				ZOffset: -15
+				ZRamp: 0
+	Template@1080:
+		Categories: Pave Shore A
+		Id: 1080
+		Images: pshora04.urb
+		Size: 1, 1
+		Tiles:
+			0: Clear
+				MinColor: 978773
+				MaxColor: 948472
+				ZOffset: -15
+				ZRamp: 0

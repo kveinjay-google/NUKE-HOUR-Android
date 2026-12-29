@@ -30,6 +30,7 @@ namespace OpenRA.Mods.Common.Widgets
 		public string HoldText = "";
 
 		public readonly string OverlayFont = "TinyBold";
+		public readonly string LabelFont = null;
 
 		public readonly int2 IconSize = new(64, 48);
 		public readonly int IconMargin = 10;
@@ -70,6 +71,7 @@ namespace OpenRA.Mods.Common.Widgets
 		Rectangle eventBounds;
 		public override Rectangle EventBounds => eventBounds;
 		SpriteFont overlayFont;
+		SpriteFont labelFont;
 		float2 iconOffset, holdOffset, readyOffset, timeOffset;
 
 		[CustomLintableHotkeyNames]
@@ -113,6 +115,7 @@ namespace OpenRA.Mods.Common.Widgets
 				i => modData.Hotkeys[HotkeyPrefix + (i + 1).ToStringInvariant("D2")]);
 
 			overlayFont = Game.Renderer.Fonts[OverlayFont];
+			labelFont = Game.Renderer.Fonts[LabelFont ?? OverlayFont];
 
 			iconOffset = 0.5f * IconSize.ToFloat2() + IconSpriteOffset;
 
@@ -132,6 +135,7 @@ namespace OpenRA.Mods.Common.Widgets
 			public PaletteReference Palette;
 			public PaletteReference IconClockPalette;
 			public HotkeyReference Hotkey;
+			public string Label;
 		}
 
 		public void RefreshIcons()
@@ -180,6 +184,7 @@ namespace OpenRA.Mods.Common.Widgets
 				var power = new SupportPowerIcon()
 				{
 					Power = p,
+					Label = string.IsNullOrEmpty(p.Info.IconLabel) ? null : FluentProvider.GetMessage(p.Info.IconLabel),
 					Pos = new float2(artBounds.Location),
 					Sprite = icon.Image,
 					Palette = worldRenderer.Palette(p.Info.IconPalette),
@@ -251,8 +256,8 @@ namespace OpenRA.Mods.Common.Widgets
 				// Charge progress
 				var sp = p.Power;
 				clock.PlayFetchIndex(ClockSequence,
-					() => sp.TotalTicks == 0 ? clock.CurrentSequence.Length - 1 : (sp.TotalTicks - sp.RemainingTicks)
-					* (clock.CurrentSequence.Length - 1) / sp.TotalTicks);
+					() => sp.TotalTicks == 0 ? clock.CurrentSequence.Length - 1 : (int)((long)(sp.TotalTicks - sp.RemainingTicks)
+					* (clock.CurrentSequence.Length - 1) / sp.TotalTicks));
 
 				clock.Tick();
 				WidgetUtils.DrawSpriteCentered(clock.Image, p.IconClockPalette, p.Pos + iconOffset);
@@ -264,6 +269,14 @@ namespace OpenRA.Mods.Common.Widgets
 			foreach (var p in icons.Values)
 			{
 				var customText = p.Power.IconOverlayTextOverride();
+				if (p.Label != null)
+				{
+					var status = customText ?? (p.Power.Ready ? ReadyText : !p.Power.Active ? HoldText :
+						WidgetUtils.FormatTime(p.Power.RemainingTicks, worldRenderer.World.Timestep));
+					DrawNamedOverlay(p, status);
+					continue;
+				}
+
 				if (customText != null)
 				{
 					var customOffset = iconOffset - overlayFont.Measure(customText) / 2;
@@ -284,6 +297,26 @@ namespace OpenRA.Mods.Common.Widgets
 						p.Pos + timeOffset,
 						Color.White, Color.Black, 1);
 			}
+		}
+
+		void DrawNamedOverlay(SupportPowerIcon power, string status)
+		{
+			var bounds = new Rectangle((int)power.Pos.X, (int)power.Pos.Y, IconSize.X, IconSize.Y);
+			var labelGlyphs = labelFont.MeasureGlyphBounds(power.Label);
+			var statusGlyphs = overlayFont.MeasureGlyphBounds(status);
+			var labelBounds = SupportPowerIconTextLayout.LabelBounds(bounds);
+			var statusBounds = SupportPowerIconTextLayout.StatusBounds(bounds, new int2(statusGlyphs.Width, statusGlyphs.Height));
+			var background = Color.FromArgb(240, 7, 9, 12);
+			WidgetUtils.FillRectWithColor(labelBounds, background);
+			WidgetUtils.FillRectWithColor(statusBounds, background);
+			Game.Renderer.EnableScissor(labelBounds);
+			labelFont.DrawTextWithContrast(power.Label,
+				SupportPowerIconTextLayout.CenterText(labelBounds, labelGlyphs).ToFloat2(), Color.White, Color.Black, 1);
+			Game.Renderer.DisableScissor();
+			Game.Renderer.EnableScissor(statusBounds);
+			overlayFont.DrawTextWithContrast(status,
+				SupportPowerIconTextLayout.CenterText(statusBounds, statusGlyphs).ToFloat2(), Color.White, Color.Black, 1);
+			Game.Renderer.DisableScissor();
 		}
 
 		public override void Tick()

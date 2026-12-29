@@ -9,6 +9,7 @@ from pathlib import Path
 import signal
 import subprocess
 import time
+import tempfile
 
 
 def main():
@@ -26,16 +27,26 @@ def main():
 
     environment = os.environ.copy()
     environment.update(
-        DOTNET_ROLL_FORWARD='Major', DOTNET_PROCESSOR_COUNT='4',
+        DOTNET_ROOT=os.environ.get('DOTNET_ROOT', os.path.expanduser('~/.dotnet')),
+        DOTNET_ROLL_FORWARD=os.environ.get('DOTNET_ROLL_FORWARD', 'Major'),
+        DOTNET_PROCESSOR_COUNT=str(max(1, min(4, int(os.environ.get('DOTNET_PROCESSOR_COUNT', '4'))))),
         MSBUILDDISABLENODEREUSE='1',
-        ANDROID_HOME=os.environ.get('ANDROID_HOME', '/opt/homebrew/share/android-commandlinetools'),
-        JAVA_HOME=os.environ.get('JAVA_HOME', '/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home'))
-    if 'DOTNET_ROOT' not in environment and Path.home().joinpath('.dotnet').is_dir():
-        environment['DOTNET_ROOT'] = str(Path.home() / '.dotnet')
+        ANDROID_HOME=os.environ['ANDROID_HOME'],
+        JAVA_HOME=os.environ['JAVA_HOME'])
     args.log.parent.mkdir(parents=True, exist_ok=True)
+    external_temp = args.log.parent.resolve() / 'tmp'
+    external_temp.mkdir(exist_ok=True)
+    cli_home = Path(environment.get('DOTNET_CLI_HOME', args.log.parent.resolve() / 'dotnet-home'))
+    cli_home.mkdir(parents=True, exist_ok=True)
+    environment['DOTNET_CLI_HOME'] = str(cli_home)
     started = time.monotonic()
     peak_threads = 0
-    with args.log.open('w') as log:
+    # MSBuild Unix Exec scripts require a temporary path without spaces. The
+    # alias contains no build data, which stays beside the external build log.
+    with tempfile.TemporaryDirectory(prefix='nukehour-android-', dir='/tmp') as alias, args.log.open('w') as log:
+        temp_path = Path(alias) / 'tmp'
+        temp_path.symlink_to(external_temp, target_is_directory=True)
+        environment.update({name: str(temp_path) + '/' for name in ('TMPDIR', 'TMP', 'TEMP')})
         process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT,
                                    env=environment, start_new_session=True)
         failure = None

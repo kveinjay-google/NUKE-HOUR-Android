@@ -40,6 +40,9 @@ namespace OpenRA.Mods.Common.Traits
 		[Desc("Terrain types that this actor is allowed to eject actors onto. Leave empty for all terrain types.")]
 		public readonly HashSet<string> UnloadTerrainTypes = new();
 
+		[Desc("Body-relative exit point for ordered unloading. A nonzero horizontal offset restricts exits to that side of the transport.")]
+		public readonly WVec UnloadOffset = WVec.Zero;
+
 		[VoiceReference]
 		[Desc("Voice to play when ordered to unload the passengers.")]
 		public readonly string UnloadVoice = "Action";
@@ -93,13 +96,17 @@ namespace OpenRA.Mods.Common.Traits
 		[GrantedConditionReference]
 		public IEnumerable<string> LinterPassengerConditions => PassengerConditions.Values;
 
+		[Desc("Allow empty transports as passengers. Loaded or reserved holds and recursive boarding remain forbidden.")]
+		public readonly bool AllowEmptyTransports = false;
+
 		public bool CanAcceptPassenger(ActorInfo actor)
 		{
 			var passenger = actor.TraitInfoOrDefault<PassengerInfo>();
-			// Nested holds allow cyclic ownership, recursive death notifications and
-			// capacity bypasses. Only independently unloadable, non-carrier units fit.
+			// Initial cargo must be provably empty before actor construction, otherwise
+			// an InitialUnits cycle could recurse before runtime validation is possible.
+			var holds = actor.TraitInfos<CargoInfo>().ToArray();
 			return passenger != null && actor.HasTraitInfo<IPositionableInfo>() &&
-				!actor.HasTraitInfo<CargoInfo>() && passenger.Weight > 0 && passenger.Weight <= MaxWeight &&
+				(holds.Length == 0 || (AllowEmptyTransports && holds.All(h => h.InitialUnits.Length == 0))) && passenger.Weight > 0 && passenger.Weight <= MaxWeight &&
 				(Types.Count == 0 || Types.Contains(passenger.CargoType));
 		}
 
@@ -144,7 +151,7 @@ namespace OpenRA.Mods.Common.Traits
 				foreach (var unit in runtimeCargoInit.Value)
 				{
 					if (unit == null || unit == self || unit.IsDead || cargo.Contains(unit) ||
-						!info.CanAcceptPassenger(unit.Info) || !HasSpace(GetWeight(unit)))
+						!info.CanAcceptPassenger(unit.Info) || !HasEmptyHolds(unit) || !HasSpace(GetWeight(unit)))
 						continue;
 
 					cargo.Add(unit);
@@ -180,11 +187,14 @@ namespace OpenRA.Mods.Common.Traits
 			if (cargo.Count > 0)
 			{
 				foreach (var c in cargo)
+				{
 					if (Info.PassengerConditions.TryGetValue(c.Info.Name, out var passengerCondition))
 						passengerTokens.GetOrAdd(c.Info.Name).Push(self.GrantCondition(passengerCondition));
 
-				if (!string.IsNullOrEmpty(Info.LoadedCondition))
-					loadedTokens.Push(self.GrantCondition(Info.LoadedCondition));
+					// Unload revokes one token per passenger, including initial cargo.
+					if (!string.IsNullOrEmpty(Info.LoadedCondition))
+						loadedTokens.Push(self.GrantCondition(Info.LoadedCondition));
+				}
 			}
 
 			// Defer notifications until we are certain all traits on the transport are initialised
@@ -250,6 +260,26 @@ namespace OpenRA.Mods.Common.Traits
 			return Util.AdjacentCells(self.World, Target.FromActor(self)).Where(c => self.Location != c);
 		}
 
+		public WVec UnloadWorldOffset()
+		{
+			var body = self.TraitOrDefault<BodyOrientation>();
+			return body == null ? Info.UnloadOffset
+				: body.LocalToWorld(Info.UnloadOffset.Rotate(body.QuantizeOrientation(self.Orientation)));
+		}
+
+		public IEnumerable<CPos> CurrentUnloadCells()
+		{
+			var adjacent = CurrentAdjacentCells();
+			if (Info.UnloadOffset.HorizontalLengthSquared == 0)
+				return adjacent;
+
+			var offset = UnloadWorldOffset();
+			var horizontal = new WVec(offset.X, offset.Y, 0);
+			var center = self.CenterPosition;
+			return adjacent.Where(c => self.World.Map.Contains(c)
+				&& WVec.Dot(self.World.Map.CenterOfCell(c) - center, horizontal) > 0);
+		}
+
 		public bool CanUnload(BlockedByActor check = BlockedByActor.None)
 		{
 			if (IsTraitDisabled)
@@ -265,7 +295,7 @@ namespace OpenRA.Mods.Common.Traits
 			}
 
 			return !IsEmpty() && (aircraft == null || aircraft.CanLand(self.Location, blockedByMobile: false))
-				&& CurrentAdjacentCells().Any(c => Passengers.Any(p => !p.IsDead && p.Trait<IPositionable>().CanEnterCell(c, null, check)));
+				&& CurrentUnloadCells().Any(c => Passengers.Any(p => !p.IsDead && p.Trait<IPositionable>().CanEnterCell(c, null, check)));
 		}
 
 		public bool CanLoad(Actor a)
@@ -275,10 +305,18 @@ namespace OpenRA.Mods.Common.Traits
 			return Info.Types.Count > 0 && CanLoadPassenger(a);
 		}
 
+		static bool HasEmptyHolds(Actor actor)
+		{
+			// Do not trust type metadata for live actors: a formerly empty truck may
+			// have loaded or reserved infantry since it was selected.
+			return !actor.Info.HasTraitInfo<CargoInfo>() || actor.TraitsImplementing<Cargo>().Any() &&
+				actor.TraitsImplementing<Cargo>().All(h => h.cargo.Count == 0 && h.reserves.Count == 0 && h.reservedWeight == 0);
+		}
+
 		bool CanLoadPassenger(Actor a)
 		{
 			if (IsTraitDisabled || self.IsDead || self.WillDispose || a == null || a == self ||
-				a.IsDead || a.WillDispose || cargo.Contains(a) || !Info.CanAcceptPassenger(a.Info))
+				a.IsDead || a.WillDispose || cargo.Contains(a) || !Info.CanAcceptPassenger(a.Info) || !HasEmptyHolds(a))
 				return false;
 
 			var passenger = a.TraitOrDefault<Passenger>();

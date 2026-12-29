@@ -1,0 +1,26 @@
+{
+  "OpenRA.Mods.RA2/Content/AndroidUpdatePolicy.cs": {
+    "deluxe": "f59546ebc9a3c65cb9f7cb710592b9fd82e1b334a9e53a1882bf996560895989",
+    "standard": "fd00aa9367c6b8fc9538d89676557a9524cc71854a0c14fa439160ced5a503a2"
+  },
+  "android/OpenRA.Android/MainActivity.cs": {
+    "deluxe": "872d66ac5688e262cec6efc25ddae1499d255e0da0d1ce1de80c1a5149dd538c",
+    "standard": "22c35a4853392df77ab926e30ccf8daef392a718949932dcfca32cff159617d6"
+  },
+  "android/OpenRA.Android/OpenRA.Android.csproj": {
+    "deluxe": "ca2c07d1d3f16e2885a5a3aa616a1df3c923df4816ef331d5b742e64187e0920",
+    "standard": "fee968d17d2ef09a4bbb258ff5a8015bb6389a1b84d8131d95578b12a085f0d2"
+  },
+  "android/OpenRA.Android/Properties/AndroidManifest.xml": {
+    "deluxe": "ebfe3791182b3f507ffc25c126ae83df0cbf921a2972016d5ec8a1e9af42c46b",
+    "standard": "6280b6661626fd0b055fb3e8ede642eeb8cdba7e93bd16af0a4b25d207c0420d"
+  },
+  "engine/OpenRA.Test/AndroidUpdatePolicyTest.cs": {
+    "deluxe": "d9de96fa069d64d0a4812e143498008068d10ac35d0524da5ec91db28a4be2e4",
+    "standard": "978f658c4c15e3ebf7abef768bcb65262848f58ccc0342f28ac621207a81cdab"
+  },
+  "packaging/android/build-public-clean.sh": {
+    "deluxe": "8c18906c2dc14c0b223a4051348fbc9b0117c58552d1a9929f36fed9b5163d22",
+    "standard": "fc8acd0813778cd845a2a5ba5bcea7cd4995e6d9d8efe621427535bea6fb45eb"
+  }
+}

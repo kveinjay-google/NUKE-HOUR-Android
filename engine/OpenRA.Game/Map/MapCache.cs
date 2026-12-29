@@ -82,13 +82,21 @@ namespace OpenRA
 				tracker.UpdateMaps(this);
 		}
 
-		public void LoadMaps()
+		public void LoadMaps() => LoadMaps(false);
+
+		public void LoadMaps(bool deferPreviewDetails)
 		{
 			// Utility mod that does not support maps
 			if (!modData.Manifest.Contains<MapGrid>())
 				return;
 
 			var mapGrid = modData.Manifest.Get<MapGrid>();
+			if (modData.RuntimeMapOverlay != null)
+			{
+				foreach (var directory in modData.RuntimeMapOverlay.PrepareMapDirectories(modData))
+					mapLocations.Add(new Folder(directory), MapClassification.User);
+			}
+
 
 			// Enumerate map directories
 			foreach (var kv in modData.Manifest.MapFolders)
@@ -134,8 +142,10 @@ namespace OpenRA
 			foreach (var kv in MapLocations)
 			{
 				foreach (var map in kv.Key.Contents)
-					LoadMapInternal(map, kv.Key, kv.Value, mapGrid, null, modDataRules);
+					LoadMapInternal(map, kv.Key, kv.Value, mapGrid, null, modDataRules, deferPreviewDetails);
 			}
+
+			Log.Write("debug", $"Map cache loaded: locations={MapLocations.Count()}, total={previews.Values.Count()}, available={previews.Values.Count(m => m.Status == MapStatus.Available)}, lobby={previews.Values.Count(m => m.Status == MapStatus.Available && m.Visibility.HasFlag(MapVisibility.Lobby))}");
 
 			// We only want to track maps in runtime, not at loadtime
 			LastModifiedMap = null;
@@ -147,7 +157,7 @@ namespace OpenRA
 		}
 
 		void LoadMapInternal(string map, IReadOnlyPackage package, MapClassification classification, MapGrid mapGrid, string oldMap,
-			IEnumerable<List<MiniYamlNode>> modDataRules)
+			IEnumerable<List<MiniYamlNode>> modDataRules, bool deferPreviewDetails = false)
 		{
 			IReadOnlyPackage mapPackage = null;
 			try
@@ -158,7 +168,7 @@ namespace OpenRA
 					if (mapPackage != null)
 					{
 						var uid = Map.ComputeUID(mapPackage);
-						previews[uid].UpdateFromMap(mapPackage, package, classification, modData.Manifest.MapCompatibility, mapGrid.Type, modDataRules);
+						previews[uid].UpdateFromMap(mapPackage, package, classification, modData.Manifest.MapCompatibility, mapGrid.Type, modDataRules, deferPreviewDetails);
 
 						// Freeing the package to save memory if there is a lot of Maps
 						previews[uid].DisposePackage();
@@ -349,13 +359,14 @@ namespace OpenRA
 				// Render the minimap into the shared sheet
 				foreach (var p in todo)
 				{
-					if (p.Preview != null)
+					var preview = p.Preview;
+					if (preview != null)
 					{
 						Game.RunAfterTick(() =>
 						{
 							try
 							{
-								p.SetMinimap(sheetBuilder.Add(p.Preview));
+								p.SetMinimap(sheetBuilder.Add(preview));
 							}
 							catch (Exception e)
 							{
@@ -478,17 +489,18 @@ namespace OpenRA
 
 		public void Dispose()
 		{
-			if (previewLoaderThread == null)
-			{
-				sheetBuilder.Dispose();
-				return;
-			}
-
 			foreach (var p in previews.Values)
 				p.Dispose();
 
 			foreach (var t in mapDirectoryTrackers)
 				t.Dispose();
+			mapDirectoryTrackers.Clear();
+
+			if (previewLoaderThread == null)
+			{
+				sheetBuilder.Dispose();
+				return;
+			}
 
 			// We need to let the loader thread exit before we can dispose our sheet builder.
 			// Ideally we should dispose our resources before returning, but we don't to block waiting on the loader thread to exit.

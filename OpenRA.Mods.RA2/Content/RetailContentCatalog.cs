@@ -109,10 +109,13 @@ namespace OpenRA.Mods.RA2.Content
 		static RetailContentProfile Profile(HashSet<string> names, int missingBaseCount, int missingYuriCount)
 		{
 			if (TrackedFiles.All(names.Contains))
-				return RetailContentProfile.SteamComplete;
+				return RetailContentProfile.CompleteCollection;
 
 			if (missingBaseCount == 0 && missingYuriCount == 0)
 				return RetailContentProfile.CombinedCollection;
+
+			if (missingYuriCount == 0 && missingBaseCount > 0)
+				return RetailContentProfile.YuriExpansion;
 
 			return missingBaseCount == 0
 				? RetailContentProfile.RedAlert2

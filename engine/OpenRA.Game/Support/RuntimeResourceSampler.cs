@@ -72,6 +72,32 @@ namespace OpenRA.Support
 		readonly int processorCount;
 		readonly int sampleIntervalMilliseconds;
 
+		bool DisplayOnly { get; init; }
+		double LastDisplayManagedReadMilliseconds { get; set; }
+		double LastDisplayProcessReadMilliseconds { get; set; }
+
+		// The panel throttles requests before queuing a read. Never call a platform
+		// thermal-state provider or collect benchmark counters on the panel worker.
+		public static Func<DisplayReading> CreateDisplayReader()
+		{
+			var reader = new RuntimeResourceSampler(1) { DisplayOnly = true };
+			return () => new DisplayReading(reader.Sample(),
+				reader.LastDisplayManagedReadMilliseconds, reader.LastDisplayProcessReadMilliseconds);
+		}
+
+		public readonly struct DisplayReading
+		{
+			public readonly RuntimeResourceSample Resources;
+			public readonly double ManagedMs, ProcessMs;
+
+			public DisplayReading(RuntimeResourceSample resources, double managedMs, double processMs)
+			{
+				Resources = resources;
+				ManagedMs = managedMs;
+				ProcessMs = processMs;
+			}
+		}
+
 		long? previousSampleTime;
 		TimeSpan? previousCpuTime;
 		RuntimeResourceSample cachedSample;
@@ -162,6 +188,7 @@ namespace OpenRA.Support
 			if (previousSampleTime.HasValue && now - previousSampleTime.Value < sampleIntervalMilliseconds)
 				return cachedSample;
 
+			var start = DisplayOnly ? Stopwatch.GetTimestamp() : 0;
 			var cpuTime = TryRead(processCpuTime);
 			double? cpuPercent = null;
 			if (cpuTime.HasValue && previousCpuTime.HasValue && previousSampleTime.HasValue)
@@ -170,6 +197,17 @@ namespace OpenRA.Support
 
 			previousSampleTime = now;
 			previousCpuTime = cpuTime;
+			if (DisplayOnly)
+			{
+				var resident = TryRead(residentMemoryBytes);
+				var beforeManaged = Stopwatch.GetTimestamp();
+				var managed = TryRead(managedMemoryBytes);
+				LastDisplayManagedReadMilliseconds = (Stopwatch.GetTimestamp() - beforeManaged) * 1000d / Stopwatch.Frequency;
+				LastDisplayProcessReadMilliseconds = (beforeManaged - start) * 1000d / Stopwatch.Frequency;
+				cachedSample = new RuntimeResourceSample(cpuPercent, resident, managed);
+				return cachedSample;
+			}
+
 			cachedSample = new RuntimeResourceSample(
 				cpuPercent,
 				TryRead(residentMemoryBytes),

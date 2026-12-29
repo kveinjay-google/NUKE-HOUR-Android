@@ -914,8 +914,9 @@ naflak:
 		TilesetFilenames:
 
 nabnkr:
+	Inherits: ^Structure
 	Defaults:
-		Offset: 0, -30
+		Offset: 0, -30, 30
 	idle:
 		Filename: ngbnkr.shp
 		TilesetFilenames:

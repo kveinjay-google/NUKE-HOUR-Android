@@ -27,6 +27,15 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			if (ChromeMetrics.TryGet("RadarFactionSuffix-" + factionName, out string radarFaction))
 				faction = radarFaction;
 
+			if ((faction is "china" or "japan" || EastAsiaChrome.IsFrontier(faction)) &&
+				!EastAsiaChrome.Has("radar-" + faction, "insignia"))
+				faction = faction switch
+				{
+					"china" => "soviets",
+					"japan" => "allies",
+					_ => TouchFactionSkin.Resolve(faction)
+				};
+
 			image.ImageCollection = "radar-" + faction;
 			if (faction == "yuri")
 			{
@@ -36,7 +45,9 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		}
 
 		[ObjectCreator.UseCtor]
-		public IngameRadarDisplayLogic(Widget widget, World world)
+		public IngameRadarDisplayLogic(Widget widget, World world) : this(widget, world, null) { }
+
+		protected IngameRadarDisplayLogic(Widget widget, World world, System.Func<bool> isBlackedOut)
 		{
 			var insignia = widget.GetOrNull<ImageWidget>("INSIGNIA");
 			if (insignia != null && insignia.ImageCollection == "radar")
@@ -52,8 +63,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			var ticker = widget.Get<LogicTickerWidget>("RADAR_TICKER");
 			ticker.OnTick = () =>
 			{
-				radarEnabled = devMode.DisableShroud || world.ActorsHavingTrait<ProvidesRadar>(r => !r.IsTraitDisabled)
-					.Any(a => a.Owner == world.LocalPlayer);
+				radarEnabled = devMode.DisableShroud || (isBlackedOut?.Invoke() != true &&
+					world.ActorsHavingTrait<ProvidesRadar>(r => !r.IsTraitDisabled).Any(a => a.Owner == world.LocalPlayer));
 
 				if (radarEnabled != cachedRadarEnabled)
 					Game.Sound.PlayNotification(world.Map.Rules, null, "Sounds", radarEnabled ? radar.SoundUp : radar.SoundDown, null);

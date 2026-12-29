@@ -105,6 +105,11 @@ namespace OpenRA.Mods.RA2.Widgets
 			return inside;
 		}
 
+		// UIKit pauses the render loop while inactive. Do not decode a backlog
+		// based on wall-clock time between the last and next rendered frames.
+		internal static double AdvancePlayback(double seconds, double elapsed, bool discardSuspensionGap)
+			=> discardSuspensionGap && elapsed > 0.5 ? seconds : seconds + elapsed;
+
 		public static int FrameAt(double seconds, double fps, double duration)
 		{
 			if (!double.IsFinite(seconds) || !double.IsFinite(fps) || !double.IsFinite(duration) ||

@@ -13,8 +13,8 @@ namespace OpenRA.Network
 	// Deliberately supports terrain/actor maps, not arbitrary downloadable mods.
 	public static class RoomMapArchive
 	{
-		public const int MaxBytes = 4 * 1024 * 1024;
-		public const int MaxExpandedBytes = 16 * 1024 * 1024;
+		public const int MaxBytes = 32 * 1024 * 1024;
+		public const int MaxExpandedBytes = 64 * 1024 * 1024;
 		public const int ChunkBytes = 12 * 1024;
 		static readonly HashSet<string> Files = new(StringComparer.Ordinal) { "map.yaml", "map.bin", "map.png" };
 		static readonly HashSet<string> RootKeys = new(StringComparer.Ordinal)
@@ -64,16 +64,42 @@ namespace OpenRA.Network
 			return result;
 		}
 
-		static int[] ValidateYaml(byte[] bytes)
+		static bool IsSha256(string value) => value?.Length == 64 &&
+			value.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
+
+		static void ValidateLegacyMapProfile(MiniYaml profile)
 		{
-			if (bytes.Length > 1024 * 1024)
+			if (!string.IsNullOrEmpty(profile.Value) || profile.Nodes.Length != 4 ||
+				profile.Nodes.Any(n => n.Value.Nodes.Length != 0))
+				throw new InvalidDataException("Invalid legacy map profile.");
+
+			var fields = profile.ToDictionary();
+			if (!fields.TryGetValue("AdapterVersion", out var version) || version.Value != "1" ||
+				!fields.TryGetValue("SourceSha256", out var source) || !IsSha256(source.Value) ||
+				!fields.TryGetValue("RequiredModFingerprint", out var mod) ||
+				(!string.IsNullOrEmpty(mod.Value) && !IsSha256(mod.Value)) ||
+				!fields.TryGetValue("RequiredActors", out var actors))
+				throw new InvalidDataException("Invalid legacy map profile fields.");
+
+			if (string.IsNullOrEmpty(actors.Value))
+				return;
+
+			var names = actors.Value.Split(',', StringSplitOptions.TrimEntries);
+			if (names.Length > 4096 || names.Any(name => name.Length == 0 ||
+				name.Any(c => !(c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or '-' or '.'))))
+				throw new InvalidDataException("Invalid legacy map actor dependencies.");
+		}
+
+		static int[] ValidateYaml(byte[] bytes, bool importedRules)
+		{
+			if (bytes.Length > 2 * 1024 * 1024)
 				throw new InvalidDataException("Map YAML exceeds transfer limits.");
 			var text = new UTF8Encoding(false, true).GetString(bytes);
 			if (text.Split('\n').Any(line => line.TakeWhile(c => c == '\t').Count() > 12))
 				throw new InvalidDataException("Map YAML nesting exceeds transfer limits.");
 			var nodes = MiniYaml.FromString(text, "room-map.yaml");
 			if (nodes.Select(n => n.Key).Distinct(StringComparer.Ordinal).Count() != nodes.Count ||
-				nodes.Any(n => !RootKeys.Contains(n.Key)) ||
+				(!importedRules && nodes.Any(n => !RootKeys.Contains(n.Key))) ||
 				nodes.FirstOrDefault(n => n.Key == "RequiresMod")?.Value.Value != "ra2")
 				throw new InvalidDataException("Unsupported map metadata.");
 			var metadata = nodes.ToDictionary(n => n.Key, n => n.Value);
@@ -94,6 +120,9 @@ namespace OpenRA.Network
 				players.Select(p => p["Name"].Value).Distinct(StringComparer.Ordinal).Count() != players.Length ||
 				!players.Any(p => Flag(p, "Playable")) || players.Count(p => Flag(p, "OwnsWorld")) != 1)
 				throw new InvalidDataException("Map needs playable slots and one world owner.");
+			// Extended maps are checked by the same mod-owned admission path used by import.
+			if (importedRules) return size;
+			var legacyProfileSeen = false;
 			foreach (var root in nodes.Where(n => n.Key == "Rules"))
 			{
 				if (!string.IsNullOrEmpty(root.Value.Value))
@@ -103,9 +132,19 @@ namespace OpenRA.Network
 					if ((actor.Key != "World" && actor.Key != "^BaseWorld") || !string.IsNullOrEmpty(actor.Value.Value))
 						throw new InvalidDataException("Custom actor rules require a separately installed mod.");
 					foreach (var trait in actor.Value.Nodes)
+					{
+						// The legacy importer writes this fixed schema into otherwise transferable maps.
+						if (actor.Key == "World" && trait.Key == "LegacyMapCompatibility" && !legacyProfileSeen)
+						{
+							ValidateLegacyMapProfile(trait.Value);
+							legacyProfileSeen = true;
+							continue;
+						}
+
 						if ((trait.Key.Split('@')[0] != "ElevatedBridgePlaceholder" && trait.Key != "TerrainLighting") ||
 							!string.IsNullOrEmpty(trait.Value.Value) || trait.Value.Nodes.Any(n => n.Value.Nodes.Length != 0))
 							throw new InvalidDataException("Map scripts and custom traits are not transferable.");
+					}
 				}
 			}
 			return size;
@@ -173,20 +212,21 @@ namespace OpenRA.Network
 			catch (Exception e) { throw new InvalidDataException("Invalid map preview data.", e); }
 		}
 
-		public static string Validate(byte[] bytes, string expectedUid = null, string expectedSha256 = null)
+		public static string Validate(byte[] bytes, string expectedUid = null, string expectedSha256 = null, ModData modData = null)
 		{
 			if (bytes == null || bytes.Length == 0 || bytes.Length > MaxBytes)
 				throw new InvalidDataException("Map exceeds transfer limits.");
 			if (expectedSha256 != null && !string.Equals(Hash(bytes), expectedSha256, StringComparison.Ordinal))
 				throw new InvalidDataException("Map archive checksum mismatch.");
+			var validator = modData?.RuntimeMapOverlay as IRoomMapValidator;
 			var entries = new Dictionary<string, byte[]>(StringComparer.Ordinal);
 			using var zip = new ZipArchive(new MemoryStream(bytes, false), ZipArchiveMode.Read);
-			if (zip.Entries.Count is < 2 or > 3)
+			if (zip.Entries.Count < 2 || zip.Entries.Count > (validator == null ? 3 : 4))
 				throw new InvalidDataException("Map has unsupported files.");
 			var expanded = 0;
 			foreach (var entry in zip.Entries)
 			{
-				if (!Files.Contains(entry.FullName) || entries.ContainsKey(entry.FullName) ||
+				if ((!Files.Contains(entry.FullName) && !(validator != null && entry.FullName == "retail-vein-overlays.bin")) || entries.ContainsKey(entry.FullName) ||
 					(entry.ExternalAttributes >> 16 & 0xf000) == 0xa000 ||
 					entry.Length > MaxExpandedBytes - expanded)
 					throw new InvalidDataException("Unsafe map archive entry.");
@@ -198,11 +238,23 @@ namespace OpenRA.Network
 			if (!entries.ContainsKey("map.yaml") || !entries.ContainsKey("map.bin"))
 				throw new InvalidDataException("Map terrain and metadata are required.");
 			int[] size;
-			try { size = ValidateYaml(entries["map.yaml"]); }
+			try { size = ValidateYaml(entries["map.yaml"], validator != null); }
 			catch (Exception e) { throw new InvalidDataException("Invalid map metadata.", e); }
 			ValidateTerrain(entries["map.bin"], size);
 			if (entries.TryGetValue("map.png", out var png))
 				ValidatePreview(png);
+			if (validator != null)
+			{
+				var directory = Path.Combine(Platform.SupportDir, "room-map-validation");
+				Directory.CreateDirectory(directory);
+				var path = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".oramap");
+				try
+				{
+					File.WriteAllBytes(path, bytes);
+					validator.ValidateRoomMap(modData, path);
+				}
+				finally { if (File.Exists(path)) File.Delete(path); }
+			}
 			using var package = new MemoryPackage(entries);
 			var uid = Map.ComputeUID(package);
 			if (expectedUid != null && !string.Equals(uid, expectedUid, StringComparison.Ordinal))
@@ -210,14 +262,14 @@ namespace OpenRA.Network
 			return uid;
 		}
 
-		public static byte[] Export(IReadOnlyPackage package)
+		public static byte[] Export(IReadOnlyPackage package, ModData modData = null)
 		{
 			using var output = new MemoryStream();
 			var expanded = 0;
 			using (var zip = new ZipArchive(output, ZipArchiveMode.Create, true))
 				foreach (var name in package.Contents.OrderBy(n => n, StringComparer.Ordinal))
 				{
-					if (!Files.Contains(name))
+					if (!Files.Contains(name) && !(modData?.RuntimeMapOverlay is IRoomMapValidator && name == "retail-vein-overlays.bin"))
 						throw new InvalidDataException("Map contains files not supported by automatic transfer.");
 					using var source = package.GetStream(name);
 					var bytes = ReadBounded(source, MaxExpandedBytes - expanded);
@@ -226,13 +278,13 @@ namespace OpenRA.Network
 					entry.Write(bytes);
 				}
 			var result = output.ToArray();
-			Validate(result);
+			Validate(result, modData: modData);
 			return result;
 		}
 
 		public static void Install(ModData modData, byte[] bytes, string uid, string sha256)
 		{
-			Validate(bytes, uid, sha256);
+			Validate(bytes, uid, sha256, modData);
 			if (modData.MapCache[uid].Status == MapStatus.Available)
 				return;
 			var root = Path.Combine(Platform.SupportDir, "maps", modData.Manifest.Id, "nukehour-storage-v1");

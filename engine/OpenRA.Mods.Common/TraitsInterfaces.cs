@@ -23,6 +23,13 @@ using OpenRA.Traits;
 
 namespace OpenRA.Mods.Common.Traits
 {
+	// Scripted missions can change fear state without emulating panic with movement orders.
+	public interface IControlPanic
+	{
+		void Panic();
+		void Calm();
+	}
+
 	public enum VisibilityType { Footprint, CenterPosition, GroundPosition }
 
 	public enum AttackDelayType { Preparation, Attack }
@@ -160,6 +167,14 @@ namespace OpenRA.Mods.Common.Traits
 	public interface INotifyDockHost { void Docked(Actor self, Actor client); void Undocked(Actor self, Actor client); }
 	[RequireExplicitImplementation]
 	public interface INotifyDockClient { void Docked(Actor self, Actor host); void Undocked(Actor self, Actor host); }
+
+	// Optional movement supplied by a dock client that does not require a ground path.
+	[RequireExplicitImplementation]
+	public interface IDockClientMove
+	{
+		bool CanMoveToDock(Actor self, Actor hostActor, IDockHost host);
+		Activity MoveToDock(Actor self, Actor hostActor, IDockHost host);
+	}
 
 	[RequireExplicitImplementation]
 	public interface INotifyDockClientMoving
@@ -556,6 +571,19 @@ namespace OpenRA.Mods.Common.Traits
 	public interface IWrapMove
 	{
 		Activity WrapMove(Activity moveInner);
+	}
+
+	// Optional per-actor altitude policy. Flight activities remain the sole position writers.
+	public interface IAircraftCruiseAltitudeModifier
+	{
+		WDist GetCruiseAltitude(Actor self, WDist altitude);
+	}
+
+	// Attack activities own movement; coordination must also suppress mutual repulsion.
+	public interface IAircraftAttackCoordinator
+	{
+		bool ShouldWaitForAttack(Actor self, in Target target);
+		bool IgnoresAttackRepulsion(Actor other);
 	}
 
 	public interface IAircraftCenterPositionOffset

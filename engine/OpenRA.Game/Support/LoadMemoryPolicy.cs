@@ -90,8 +90,34 @@ namespace OpenRA
 
 	public static class IosLoadStageJournal
 	{
+		// Independent of the sampled world: loading can fail between samples.
+		// Keep one immutable record available even when writing the journal fails.
+		public static string LatestStage { get; private set; } = "unavailable";
+
+		public static Func<string> ResourceSampler { get; set; }
+
 		public static bool Record(string stage, string detail = null)
 		{
+			var line = $"{DateTime.UtcNow:O} {stage}{(detail == null ? string.Empty : " " + detail)}";
+			var sampler = ResourceSampler;
+			if (sampler != null && stage is "old-world-disposed" or "create-world" or "world-created" or
+				"load-complete" or "after-game-start" or "memory-warning" or "sprites-ready" or "voxels-ready" or
+				"snapshot-create-world" or "snapshot-restore-graph" or "snapshot-graph-restored" or
+				"snapshot-scratch-reclaimed" or "snapshot-create-renderer" or "snapshot-restore-presentation" or "snapshot-loaded")
+			{
+				try
+				{
+					var resources = sampler();
+					if (!string.IsNullOrEmpty(resources))
+						line += " " + resources;
+				}
+				catch
+				{
+					// A failed native probe must not discard the loading boundary.
+				}
+			}
+
+			LatestStage = line;
 			if (!OperatingSystem.IsIOS() || string.IsNullOrEmpty(Platform.SupportDir))
 				return false;
 
@@ -103,7 +129,7 @@ namespace OpenRA
 				using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read,
 					4096, FileOptions.WriteThrough);
 				using var writer = new StreamWriter(stream, new UTF8Encoding(false)) { AutoFlush = true };
-				writer.WriteLine($"{DateTime.UtcNow:O} {stage}{(detail == null ? string.Empty : " " + detail)}");
+				writer.WriteLine(line);
 				stream.Flush(true);
 				return true;
 			}

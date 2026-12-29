@@ -64,6 +64,56 @@ namespace OpenRA
 		public readonly int Handicap;
 		public readonly PlayerReference PlayerReference;
 		public readonly bool IsBot;
+		public int? TemporaryControllerClientId { get; private set; }
+		IBot temporaryBot;
+
+		internal void RemapSnapshotClient(IReadOnlyDictionary<int, int> mapping)
+		{
+			if (mapping.TryGetValue(ClientIndex, out var client))
+				typeof(Player).GetField(nameof(ClientIndex)).SetValue(this, client);
+			if (TemporaryControllerClientId is int controller && mapping.TryGetValue(controller, out var replacement))
+				TemporaryControllerClientId = replacement;
+		}
+
+		internal void SetTemporaryController(int? controllerId)
+		{
+			if (TemporaryControllerClientId == controllerId)
+				return;
+			if (temporaryBot is ITemporaryBotControl previous)
+				previous.DeactivateTemporaryControl();
+			temporaryBot = null;
+			TemporaryControllerClientId = controllerId;
+			ActivateTemporaryController();
+		}
+
+		void ActivateTemporaryController()
+		{
+			var controllerId = TemporaryControllerClientId;
+			if (!controllerId.HasValue || !CanGenerateBotOrders || !World.LobbyInfo.GlobalSettings.AITakeoverEnabled ||
+				World.OrderManager.Connection.LocalClientId != controllerId.Value)
+				return;
+			temporaryBot = PlayerActor.TraitsImplementing<IBot>().FirstOrDefault(b => b is ITemporaryBotControl);
+			temporaryBot?.Activate(this);
+		}
+		public bool CanGenerateBotOrders => !World.IsReplay &&
+			!(World.OrderManager.Connection is NetworkConnection connection && (!connection.CanIssueGameplayOrders || connection.IsCatchingUp));
+
+		internal void OnReconnectCaughtUp()
+		{
+			if (!CanGenerateBotOrders)
+				return;
+			if (TemporaryControllerClientId.HasValue)
+			{
+				ActivateTemporaryController();
+				return;
+			}
+
+			var client = World.LobbyInfo.ClientWithIndex(ClientIndex);
+			if (BotControllerActivationPolicy.ShouldActivate(IsBot, client != null, World.OrderManager.Connection.LocalClientId,
+				client?.BotControllerClientIndex ?? -1, Game.IsHost))
+				PlayerActor.TraitsImplementing<IBot>().FirstOrDefault(b => b.Info.Type == BotType)?.Activate(this);
+		}
+
 		public readonly string BotType;
 		public readonly AiDifficultyProfile AiDifficulty;
 		public readonly Shroud Shroud;
@@ -232,7 +282,7 @@ namespace OpenRA
 			var activateBot = BotControllerActivationPolicy.ShouldActivate(
 				IsBot, client != null, world.OrderManager.Connection.LocalClientId,
 				client?.BotControllerClientIndex ?? -1, Game.IsHost);
-			if (activateBot)
+			if (activateBot && CanGenerateBotOrders)
 			{
 				var logic = PlayerActor.TraitsImplementing<IBot>().FirstOrDefault(b => b.Info.Type == BotType);
 				if (logic == null)

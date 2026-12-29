@@ -1,6 +1,6 @@
 StretchBackground@MODCONTENT_BACKGROUND:
 	Logic: ModContentLogic
-	Background: nukehour-resource-wallpaper
+	Background: cc-resource-wallpaper
 	PreserveAspectRatio: true
 	Width: WINDOW_WIDTH
 	Height: WINDOW_HEIGHT
@@ -9,16 +9,16 @@ Background@CONTENT_PANEL:
 	Logic: ModContentInstallerLogic
 	X: (WINDOW_WIDTH - WIDTH) / 2
 	Y: (WINDOW_HEIGHT - HEIGHT) / 2
-	Width: 500
-	Height: 290
-	Background: panel-bg
+	Width: WINDOW_WIDTH * 3 / 5
+	Height: WINDOW_HEIGHT * 2 / 3
+	Background: cc-resource-panel
 	Children:
 		Background@RULE:
 			X: 30
 			Y: 50
-			Width: 440
-			Height: 150
-			Background: panel-rule
+			Width: PARENT_WIDTH - 60
+			Height: PARENT_HEIGHT - 130
+			Background: cc-resource-panel
 		Label@TITLE:
 			X: 0
 			Y: 14
@@ -26,7 +26,7 @@ Background@CONTENT_PANEL:
 			Height: 25
 			Text: label-content-panel-title
 			Align: Center
-			Font: MediumBold
+			Font: BigBold
 		Label@HEADER_LABEL:
 			X: 30
 			Y: 66
@@ -39,30 +39,34 @@ Background@CONTENT_PANEL:
 			X: 30
 			Y: 84
 			Width: PARENT_WIDTH - 60
-			Height: 137
+			Height: PARENT_HEIGHT - 150
 			TopBottomSpacing: 4
 			ItemSpacing: 2
+			Background: cc-resource-panel
+			ScrollBarBackground: cc-resource-panel
+			Button: cc-resource-control
 			BorderWidth: 2
 			Children:
 				Container@PACKAGE_TEMPLATE:
 					X: 6
 					Width: PARENT_WIDTH - 16
-					Height: 23
+					Height: 48
 					Children:
 						Label@TITLE:
-							Width: 275
-							Height: 23
+							Width: PARENT_WIDTH - 240
+							Height: 48
+							Font: Bold
 						Label@REQUIRED:
-							X: 185
+							X: PARENT_WIDTH - 245
 							Width: 90
-							Height: 23
+							Height: 48
 							Align: Center
 							Font: Bold
 							TextColor: CC0000
 							Text: label-package-template-required
 						Image@SOURCE:
-							X: 275
-							Y: 2
+							X: PARENT_WIDTH - 145
+							Y: 14
 							Width: 20
 							Height: 20
 							ImageCollection: modcontent
@@ -70,24 +74,24 @@ Background@CONTENT_PANEL:
 							TooltipContainer: TOOLTIP_CONTAINER
 							TooltipTemplate: SOURCE_TOOLTIP
 						Button@DOWNLOAD:
-							X: 304
+							X: PARENT_WIDTH - 115
 							Y: 0
 							Width: 100
-							Height: 23
-							Background: button-highlighted-thin
+							Height: 48
+							Background: cc-resource-control
 							Text: button-package-template-download
 						Label@INSTALLED:
-							X: 304
+							X: PARENT_WIDTH - 115
 							Width: 100
-							Height: 23
+							Height: 48
 							Align: Center
 							Font: Bold
 							TextColor: 00CC00
 							Text: label-package-template-installed
 						Label@REQUIRES_SOURCE:
-							X: 304
+							X: PARENT_WIDTH - 115
 							Width: 100
-							Height: 23
+							Height: 48
 							Align: Center
 							Font: Bold
 							TextColor: DDDDDD
@@ -95,26 +99,26 @@ Background@CONTENT_PANEL:
 		Button@CHECK_SOURCE_BUTTON:
 			X: 30
 			Y: PARENT_HEIGHT - 52
-			Background: button-highlighted
+			Background: cc-resource-control
 			Width: 200
-			Height: 32
+			Height: 42
 			Text: button-content-panel-check-source
 			Font: Bold
 		Button@CHOOSE_SOURCE_BUTTON:
 			X: 30
 			Y: PARENT_HEIGHT - 52
-			Background: button-highlighted
+			Background: cc-resource-control
 			Width: 140
-			Height: 32
+			Height: 42
 			Text: button-content-panel-choose-source
 			Font: Bold
 			Visible: false
 		Button@BACK_BUTTON:
 			X: PARENT_WIDTH - 140
 			Y: PARENT_HEIGHT - 52
-			Background: button-highlighted
+			Background: cc-resource-control
 			Width: 110
-			Height: 32
+			Height: 42
 			Text: button-back
 			Font: Bold
 			Key: escape
@@ -163,13 +167,13 @@ Container@PACKAGE_DOWNLOAD_PANEL:
 		Background:
 			Width: PARENT_WIDTH
 			Height: PARENT_HEIGHT
-			Background: panel-bg
+			Background: cc-resource-panel
 		Background@RULE:
 			X: 30
 			Y: 50
 			Width: 440
 			Height: 150
-			Background: panel-rule
+			Background: cc-resource-panel
 		Label@TITLE:
 			X: 0
 			Y: 12
@@ -192,7 +196,7 @@ Container@PACKAGE_DOWNLOAD_PANEL:
 		Button@RETRY_BUTTON:
 			X: 30
 			Y: PARENT_HEIGHT - 52
-			Background: button-highlighted
+			Background: cc-resource-control
 			Width: 120
 			Height: 32
 			Visible: false
@@ -202,7 +206,7 @@ Container@PACKAGE_DOWNLOAD_PANEL:
 		Button@CANCEL_BUTTON:
 			X: PARENT_WIDTH - 30 - WIDTH
 			Y: PARENT_HEIGHT - 52
-			Background: button-highlighted
+			Background: cc-resource-control
 			Width: 110
 			Height: 32
 			Text: button-cancel
@@ -215,14 +219,14 @@ Background@SOURCE_INSTALL_PANEL:
 	Y: (WINDOW_HEIGHT - HEIGHT) / 2
 	Width: 500
 	Height: 177
-	Background: panel-bg
+	Background: cc-resource-panel
 	Children:
 		Background@RULE:
 			X: 30
 			Y: 50
 			Width: 440
 			Height: 150
-			Background: panel-rule
+			Background: cc-resource-panel
 		Label@TITLE:
 			Y: 12
 			Width: PARENT_WIDTH
@@ -284,7 +288,7 @@ Background@SOURCE_INSTALL_PANEL:
 								Background@TOP_RULE:
 									Width: PARENT_WIDTH
 									Height: 1
-									Background: panel-rule
+									Background: cc-resource-panel
 								Label@LABEL:
 									Y: 3
 									Width: PARENT_WIDTH
@@ -295,7 +299,7 @@ Background@SOURCE_INSTALL_PANEL:
 									Y: 16
 									Width: PARENT_WIDTH
 									Height: 1
-									Background: panel-rule
+									Background: cc-resource-panel
 						Label@LABEL_LIST_TEMPLATE:
 							X: 6
 							Width: PARENT_WIDTH - 16
@@ -323,7 +327,7 @@ Background@SOURCE_INSTALL_PANEL:
 		Button@PRIMARY_BUTTON:
 			X: 30
 			Y: PARENT_HEIGHT - 52
-			Background: button-highlighted
+			Background: cc-resource-control
 			Width: 110
 			Height: 32
 			Font: Bold
@@ -331,7 +335,7 @@ Background@SOURCE_INSTALL_PANEL:
 		Button@SECONDARY_BUTTON:
 			X: PARENT_WIDTH - 140
 			Y: PARENT_HEIGHT - 52
-			Background: button-highlighted
+			Background: cc-resource-control
 			Width: 110
 			Height: 32
 			Font: Bold
@@ -344,14 +348,14 @@ Background@CONTENT_PROMPT_PANEL:
 	Y: (WINDOW_HEIGHT - HEIGHT) / 2
 	Width: 500
 	Height: 140
-	Background: panel-bg
+	Background: cc-resource-panel
 	Children:
 		Background@RULE:
 			X: 30
 			Y: 50
 			Width: 440
 			Height: 150
-			Background: panel-rule
+			Background: cc-resource-panel
 		Label@TITLE:
 			X: 0
 			Y: 12
@@ -371,7 +375,7 @@ Background@CONTENT_PROMPT_PANEL:
 		Button@ADVANCED_BUTTON:
 			X: 30
 			Y: PARENT_HEIGHT - 52
-			Background: button-highlighted
+			Background: cc-resource-control
 			Width: 140
 			Height: 32
 			Text: button-content-prompt-panel-advanced
@@ -379,7 +383,7 @@ Background@CONTENT_PROMPT_PANEL:
 		Button@QUICK_BUTTON:
 			X: 185
 			Y: PARENT_HEIGHT - 52
-			Background: button-highlighted
+			Background: cc-resource-control
 			Width: 110
 			Height: 32
 			Text: button-content-prompt-panel-quick
@@ -387,7 +391,7 @@ Background@CONTENT_PROMPT_PANEL:
 		Button@QUIT_BUTTON:
 			X: PARENT_WIDTH - WIDTH - 30
 			Y: PARENT_HEIGHT - 52
-			Background: button-highlighted
+			Background: cc-resource-control
 			Width: 110
 			Height: 32
 			Text: button-quit

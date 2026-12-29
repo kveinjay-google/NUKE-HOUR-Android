@@ -14,6 +14,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../third_party/SDL2-CS/SDL2.cs" />
+    <Compile Include="../../ios/SDL2-CS/src/SDL2.cs" />
   </ItemGroup>
 </Project>

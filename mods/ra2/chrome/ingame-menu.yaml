@@ -2,7 +2,7 @@ Container@INGAME_MENU:
 	Width: WINDOW_WIDTH
 	Height: WINDOW_HEIGHT
 	Logic: IngameMenuLogic
-		Buttons: RESUME, LOAD_GAME, SAVE_GAME, SETTINGS, MUSIC, SURRENDER, RESTART, BACK_TO_EDITOR, ABORT_MISSION, SAVE_MAP, PLAY_MAP, EXIT_EDITOR
+		Buttons: RESUME, LOAD_GAME, SAVE_GAME, SETTINGS, RESTART, BACK_TO_EDITOR, ABORT_MISSION, SAVE_MAP, PLAY_MAP, EXIT_EDITOR
 		ButtonStride: 0, 64
 	Children:
 		Background@MENU_SHELL:
@@ -10,26 +10,32 @@ Container@INGAME_MENU:
 			Width: WINDOW_WIDTH
 			Height: WINDOW_HEIGHT
 			Children:
-				StretchBackground@INGAME_SOVIET_SHELL:
-					Background: cc-ingame-command-shell
-					CompactPhoneSurface: true
+				LobbyPosterPanel@INGAME_SOVIET_SHELL:
+					Background: match-options-panel
 					Width: WINDOW_WIDTH
 					Height: WINDOW_HEIGHT
-					PreserveAspectRatio: false
+					BorderSize: 12
 					ClickThrough: true
-				AspectImage@SHELL_BRAND:
+				Image@SHELL_BRAND:
 					X: (WINDOW_WIDTH - WIDTH) / 2
 					Y: 32
 					Width: 360
 					Height: 64
-					ImageCollection: cc-soviet-brand-header
-					ImageName: brand
+					ImageCollection: match-options-title-image
+					ImageName: plate
+					StretchToFit: true
+				Label@SHELL_TITLE:
+					Width: 360
+					Height: 64
+					Align: Center
+					Font: SettingsBold
+					Text: menu-ingame-title
 				ScrollPanel@MENU_NAV:
 					X: 48
 					Y: 100
 					Width: 260
 					Height: PARENT_HEIGHT - 196
-					Background: cc-mp-scrollpanel
+					Background: match-options-control
 					ScrollBarBackground: cc-mp-surface
 					Button: cc-mp-control
 					EnableContentDragging: true

@@ -14,7 +14,11 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		public WidgetBounds Information { get; }
 		public int ActionHeight { get; }
 		public int TabHeight { get; }
+		public int SidebarRow => Math.Max(1, Navigation.Height / 6);
 		readonly int gap;
+		readonly bool sovietConsole;
+		readonly bool sideTabs;
+		string Control => sovietConsole ? "soviet-console-control" : "match-options-control";
 		readonly IosScreenSnapshot screen;
 		readonly Dictionary<LabelWidget, Func<string>> originalText = new();
 		readonly Dictionary<ButtonWidget, Func<string>> originalButtonText = new();
@@ -60,7 +64,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			var list = music.Get<ScrollPanelWidget>("MUSIC_LIST");
 			Scroll(list, listWidth, Content.Height - 2 * TabHeight - 2 * gap);
 			list.Bounds.X = Content.X;
-			list.Bounds.Y = Header.Bottom + gap;
+			list.Bounds.Y = header.Bounds.Bottom + gap;
 			foreach (var row in list.Children)
 			{
 				row.Bounds.Width = listWidth - TabHeight - 2 * gap;
@@ -132,19 +136,45 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			Fit(music.Get<LabelWidget>("MUTE_LABEL"));
 		}
 
-		public IngameCommandLayout(IosScreenSnapshot screen)
+		public IngameCommandLayout(IosScreenSnapshot screen, bool sovietConsole = false, bool touch = false)
 		{
 			this.screen = screen;
-			Content = MultiplayerScreenLayout.ContentBounds(screen, compactPhone: screen.IsCompactPhone);
+			this.sovietConsole = sovietConsole;
+			if (sovietConsole)
+			{
+				sideTabs = IosMenuLayoutPolicy.Create(touch, screen).IsPhone;
+				var safe = screen.SafeBounds;
+				var rail = screen.LogicalPoints(12);
+				var left = Math.Max(safe.Left, rail);
+				var top = Math.Max(safe.Top, rail);
+				Content = new WidgetBounds(left, top,
+					Math.Max(1, Math.Min(safe.Right, screen.EffectiveSize.Width - rail) - left),
+					Math.Max(1, Math.Min(safe.Bottom, screen.EffectiveSize.Height - rail) - top));
+				gap = screen.LogicalPoints(sideTabs ? 6 : 10);
+				ActionHeight = screen.LogicalPoints(sideTabs ? (screen.NativePointSize.Height < 360 ? 44 : 52) : 62);
+				TabHeight = screen.LogicalPoints(sideTabs ? 44 : 52);
+				Header = new WidgetBounds(left, top, Content.Width, screen.LogicalPoints(sideTabs ? 34 : 44));
+				var start = Header.Bottom + gap;
+				var end = Content.Bottom - ActionHeight - gap;
+				var width = sideTabs ? Content.Width * 22 / 100 : Content.Width;
+				Navigation = new WidgetBounds(left, start, width, sideTabs ? end - start : TabHeight);
+				var bodyLeft = sideTabs ? Navigation.Right + gap : left;
+				var bodyTop = sideTabs ? start : Navigation.Bottom + gap;
+				Information = new WidgetBounds(bodyLeft, bodyTop, Math.Max(1, Content.Right - bodyLeft), Math.Max(1, end - bodyTop));
+				return;
+			}
+			var frameContent = MultiplayerScreenLayout.ContentBounds(screen, compactPhone: screen.IsCompactPhone);
+			var railClearance = screen.LogicalPoints(12);
+			Content = new WidgetBounds(frameContent.X + railClearance, frameContent.Y + railClearance,
+				Math.Max(1, frameContent.Width - 2 * railClearance), Math.Max(1, frameContent.Height - 2 * railClearance));
 			gap = screen.LogicalPoints(screen.IsCompactPhone ? 6 : 16);
 			ActionHeight = screen.LogicalPoints(56);
 			TabHeight = screen.LogicalPoints(48);
 			Header = new WidgetBounds(Content.X, Content.Y, Content.Width,
-				screen.IsCompactPhone ? 0 : screen.LogicalPoints(80));
-			var navWidth = screen.IsCompactPhone ? Math.Min(screen.LogicalPoints(160), Content.Width * 22 / 100) :
-				Math.Min(screen.LogicalPoints(280), Content.Width * 28 / 100);
+				screen.LogicalPoints(screen.IsCompactPhone ? 44 : 64));
+			var navWidth = Math.Max(screen.LogicalPoints(120), Content.Width * 16 / 100);
 			var y = Header.Bottom + gap;
-			var bottomClearance = screen.LogicalPoints(screen.IsCompactPhone ? 6 : 80);
+			var bottomClearance = ActionHeight + 2 * gap;
 			var contentHeight = Math.Max(1, Content.Bottom - bottomClearance - y);
 			Navigation = new WidgetBounds(Content.X, y, navWidth, contentHeight);
 			Information = new WidgetBounds(Navigation.Right + gap, y, Content.Right - Navigation.Right - gap, contentHeight);
@@ -206,15 +236,13 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			root.Bounds = new WidgetBounds(0, 0, screen.EffectiveSize.Width, screen.EffectiveSize.Height);
 			Set(root, "MENU_SHELL", 0, 0, root.Bounds.Width, root.Bounds.Height);
 			Set(root, "INGAME_SOVIET_SHELL", 0, 0, root.Bounds.Width, root.Bounds.Height);
-			var brandWidth = screen.LogicalPoints(420);
-			var brand = root.GetOrNull("SHELL_BRAND");
-			if (brand != null)
-				brand.IsVisible = () => !screen.IsCompactPhone;
+			var brandWidth = Math.Min(Content.Width, screen.LogicalPoints(300));
 			Set(root, "SHELL_BRAND", (root.Bounds.Width - brandWidth) / 2,
-				Header.Y - screen.LogicalPoints(16), brandWidth, screen.LogicalPoints(112));
-			Set(root, "PANEL_ROOT", Information.X, Information.Y, Information.Width, Information.Height);
+				Header.Y, brandWidth, Header.Height);
+			Set(root, "SHELL_TITLE", Header.X, Header.Y, Header.Width, Header.Height);
+			Set(root, "PANEL_ROOT", Content.X, Navigation.Y, Content.Width, Information.Bottom - Navigation.Y);
 			var nav = root.Get<ScrollPanelWidget>("MENU_NAV");
-			Scroll(nav, Navigation.Width, Navigation.Height);
+			Scroll(nav, Navigation.Width, Content.Bottom - Navigation.Y);
 			nav.Bounds.X = Navigation.X;
 			nav.Bounds.Y = Navigation.Y;
 			var commands = root.Get("MENU_BUTTONS");
@@ -222,7 +250,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			var commandButtons = commands.Children.OfType<ButtonWidget>().ToArray();
 			var columns = 1;
 			var commandHeight = screen.IsCompactPhone && commandButtons.Length > 0 ?
-				Math.Max(screen.LogicalPoints(40), (Navigation.Height - (commandButtons.Length + 1) * gap) / commandButtons.Length) : ActionHeight;
+				Math.Max(screen.LogicalPoints(40), (nav.Bounds.Height - (commandButtons.Length + 1) * gap) / commandButtons.Length) : ActionHeight;
 			var cellWidth = (commands.Bounds.Width - (columns - 1) * gap) / columns;
 			for (var i = 0; i < commandButtons.Length; i++)
 			{
@@ -232,16 +260,77 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					i / columns * (commandHeight + gap), cellWidth, commandHeight);
 				button.IsHighlighted = () => button.Id == "RESUME";
 				if (!originalButtonText.TryGetValue(button, out var text)) originalButtonText[button] = text = button.GetText;
-				button.GetText = () => Ingame.IosSupportPowerTooltipPolicy.FitSingleLine(text(), button.Bounds.Width - 2 * gap,
+				button.GetText = () => Ingame.IosSupportPowerTooltipPolicy.FitSingleLine(text(), button.Bounds.Width - 2 * Math.Min(gap, screen.LogicalPoints(6)),
 					value => new Size(Game.Renderer.Fonts[button.Font].Measure(value).X, 1));
 			}
 			var rows = (commandButtons.Length + columns - 1) / columns;
 			commands.Bounds.Height = rows == 0 ? 0 : rows * commandHeight + (rows - 1) * gap;
 			nav.ContentHeight = commands.Bounds.Bottom + gap;
+			// Keep commands in their original container so availability and callbacks survive reflow.
+			// The right action row and footer share the same shell as the information panel.
+			if (commandButtons.Any(b => b.Id == "RESUME") &&
+				commandButtons.All(b => b.Id is "RESUME" or "SAVE_GAME" or "LOAD_GAME" or "RESTART" or "SETTINGS" or "MUSIC" or "SURRENDER" or "ABORT_MISSION" or "MORE"))
+			{
+				nav.Background = null;
+				nav.Bounds = new WidgetBounds(Content.X, Navigation.Y, Content.Width, Content.Bottom - Navigation.Y);
+				commands.Bounds = new WidgetBounds(0, 0, nav.Bounds.Width, nav.Bounds.Height - gap);
+				var footerTop = commands.Bounds.Height - ActionHeight;
+				var order = sovietConsole
+					? new[] { "ABORT_MISSION", "SURRENDER", "RESTART", "LOAD_GAME", "SAVE_GAME", "MUSIC", "RESUME" }
+					: new[] { "LOAD_GAME", "SAVE_GAME", "MUSIC", "RESTART", "SURRENDER", "ABORT_MISSION", "RESUME" };
+				if (sovietConsole)
+				{
+					// The fixed action row must not capture touches intended for tabs or sliders.
+					nav.Bounds = new WidgetBounds(Content.X, Content.Bottom - ActionHeight, Content.Width, ActionHeight);
+					nav.TopBottomSpacing = 0;
+					nav.EnableContentDragging = false;
+					commands.Bounds = new WidgetBounds(0, 0, Content.Width, ActionHeight);
+					footerTop = 0;
+				}
+				var footer = commandButtons.Where(b => b.Id != "SETTINGS").OrderBy(b => Array.IndexOf(order, b.Id)).ToArray();
+				var footerGap = Math.Min(gap, screen.LogicalPoints(10));
+				var units = 4 * footer.Length + (sovietConsole ? 1 : 0);
+				for (var i = 0; i < footer.Length; i++)
+				{
+					var left = 4 * i * (Content.Width + footerGap) / units;
+					var right = i == footer.Length - 1 ? Content.Width : 4 * (i + 1) * (Content.Width + footerGap) / units - footerGap;
+					footer[i].Bounds = new WidgetBounds(left, footerTop, right - left, ActionHeight);
+				}
+				foreach (var button in commandButtons.Except(footer))
+					button.Bounds = new WidgetBounds(0, SidebarRow, Navigation.Width, Math.Max(1, SidebarRow - gap));
+
+				nav.ContentHeight = commands.Bounds.Bottom + nav.TopBottomSpacing;
+			}
 			var info = root.GetOrNull("GAME_INFO_PANEL");
+			LobbyLogic.ApplySovietLobbyStyle(root, Platform.UsesMobileLayout);
+			if (sovietConsole)
+			{
+				if (root.GetOrNull("INGAME_SOVIET_SHELL") is BackgroundWidget shell)
+					shell.Background = LobbyPosterArt.Matte;
+				if (root.GetOrNull("COMMAND_TITLE_BAR") is BackgroundWidget bar)
+				{
+					bar.Bounds = Header;
+					bar.Background = null;
+					LobbyPosterArt.ArrangeMatteTitle(bar, root.GetOrNull<LabelWidget>("SHELL_TITLE"));
+				}
+			}
+			nav.Background = null;
 			if (info != null)
 				LayoutInfo(info, modData);
-			LobbyLogic.ApplySovietLobbyStyle(root, Platform.UsesMobileLayout);
+			foreach (var button in commandButtons)
+			{
+				var resume = button.Id == "RESUME";
+				button.Background = resume ? (sovietConsole ? "soviet-console-primary" : "match-options-red") : Control;
+				button.Font = "SettingsBold";
+				if (sovietConsole)
+				{
+					button.IsHighlighted = () => false;
+					if (button.Id is "ABORT_MISSION" or "SURRENDER")
+						button.GetColor = () => Color.FromArgb(255, 255, 168, 145);
+					if (originalButtonText.TryGetValue(button, out var text))
+						button.Font = ConsoleFont(button.Bounds.Width - 2 * gap, button.Bounds.Height, text(), resume);
+				}
+			}
 			var chat = root.GetOrNull("CHAT_CONTAINER");
 			if (chat?.LogicObjects != null)
 				foreach (var logic in chat.LogicObjects.OfType<IngameChatLogic>())
@@ -250,51 +339,94 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 		void LayoutInfo(Widget info, ModData modData)
 		{
-			info.Bounds = new WidgetBounds(0, 0, Information.Width, Information.Height);
+			info.Bounds = new WidgetBounds(0, 0, Content.Width, Information.Bottom - Navigation.Y);
+			if (info.GetOrNull("BACKGROUND") is BackgroundWidget surface)
+			{
+				surface.Background = sovietConsole ? LobbyPosterArt.MatteInset : Control;
+				surface.Bounds = new WidgetBounds(Information.X - Content.X, Information.Y - Navigation.Y, Information.Width, Information.Height);
+			}
 			Set(info, "TITLE", 0, 0, info.Bounds.Width, TabHeight);
 			Fit(info.Get<LabelWidget>("TITLE"));
-			var tabsHeight = ActionHeight;
-			foreach (var tabs in info.Children.Where(c => c.Id.StartsWith("TAB_CONTAINER_", StringComparison.Ordinal)))
+			foreach (var tabs in info.Children.Where(c => c.Id?.StartsWith("TAB_CONTAINER_", StringComparison.Ordinal) == true))
 			{
 				var buttons = tabs.Children.OfType<ButtonWidget>().ToArray();
-				var columns = screen.IsCompactPhone ? Math.Max(1, buttons.Length) :
-					Math.Min(buttons.Length, Math.Max(1, info.Bounds.Width / screen.LogicalPoints(120)));
-				var height = ((buttons.Length + columns - 1) / columns) * (ActionHeight + gap) - gap;
-				tabs.Bounds = new WidgetBounds(0, gap, info.Bounds.Width, height);
+				var tabHeight = Math.Max(1,
+					(Navigation.Height - Math.Max(0, buttons.Length - 1) * gap) / Math.Max(1, buttons.Length));
+				var pitch = tabHeight + gap;
+				tabs.Bounds = new WidgetBounds(0, 0, Navigation.Width, Navigation.Height);
 				for (var i = 0; i < buttons.Length; i++)
 				{
-					var left = i % columns * (info.Bounds.Width + gap) / columns;
-					var right = (i % columns + 1) * (info.Bounds.Width + gap) / columns - gap;
-					buttons[i].Bounds = new WidgetBounds(left, i / columns * (ActionHeight + gap), right - left, ActionHeight);
-					var icon = buttons[i].GetOrNull("INGAME_INFO_TAB_ICON");
-					if (icon != null)
+					buttons[i].Bounds = new WidgetBounds(0, i * pitch, Navigation.Width, tabHeight);
+					buttons[i].Background = Control;
+					buttons[i].Font = "SettingsBold";
+					if (sovietConsole)
 					{
-						var size = Math.Min(screen.LogicalPoints(32), (right - left) / 3);
-						icon.Bounds = new WidgetBounds(gap, (ActionHeight - size) / 2, size, size);
-						buttons[i].LeftMargin = size + 2 * gap;
-						buttons[i].RightMargin = gap;
-						buttons[i].Align = TextAlign.Left;
-						if (!originalButtonText.TryGetValue(buttons[i], out var text))
-							originalButtonText[buttons[i]] = text = buttons[i].GetText;
-						var button = buttons[i];
-						button.GetText = () => Ingame.IosSupportPowerTooltipPolicy.FitSingleLine(text(),
-							button.Bounds.Width - button.LeftMargin - button.RightMargin,
-							value => new Size(Game.Renderer.Fonts[button.Font].Measure(value).X, 1));
+						var span = (sideTabs ? Navigation.Height : Navigation.Width) + gap;
+						var from = i * span / buttons.Length;
+						var length = (i + 1) * span / buttons.Length - gap - from;
+						buttons[i].Bounds = sideTabs ? new WidgetBounds(0, from, Navigation.Width, length)
+							: new WidgetBounds(from, 0, length, Navigation.Height);
+						StyleConsoleTab(buttons[i]);
 					}
 				}
-				if (tabs.IsVisible())
-					tabsHeight = height;
 			}
-			var bodyY = tabsHeight + 2 * gap;
-			foreach (var id in new[] { "STATS_PANEL", "MAP_PANEL", "OBJECTIVES_PANEL", "DEBUG_PANEL", "CHAT_PANEL", "LOBBY_OPTIONS_PANEL" })
+			var bodyY = 0;
+			if (sovietConsole)
+				bodyY = Information.Y - Navigation.Y;
+			foreach (var id in new[] { "STATS_PANEL", "MAP_PANEL", "OBJECTIVES_PANEL", "DEBUG_PANEL", "CHAT_PANEL", "LOBBY_OPTIONS_PANEL", "LIVE_SETTINGS_PANEL" })
 			{
 				var container = info.Children.FirstOrDefault(c => c.Id == id);
 				if (container == null)
 					continue;
-				container.Bounds = new WidgetBounds(0, bodyY, info.Bounds.Width, Math.Max(1, info.Bounds.Height - bodyY));
+				container.Bounds = new WidgetBounds(Information.X - Content.X, bodyY, Information.Width, Math.Max(1, info.Bounds.Height - bodyY));
+				if (id == "LIVE_SETTINGS_PANEL")
+				{
+					if (sovietConsole)
+					{
+						LayoutConsoleSettings(container);
+						continue;
+					}
+
+					var toggle = container.GetOrNull<CheckboxWidget>("LIVE_QUICKBAR_ICONS_ONLY");
+					var cells = container.Children.Where(c => c != toggle).ToArray();
+					var columns = Information.Width >= screen.LogicalPoints(toggle != null ? 360 : 440) ? 2 : 1;
+					var cellWidth = (Information.Width - (columns + 1) * gap) / columns;
+					var rows = (cells.Length + columns - 1) / columns;
+					var compact = toggle != null && Information.Height < screen.LogicalPoints(184);
+					var spacing = compact ? screen.LogicalPoints(3) : gap;
+					var toggleHeight = screen.LogicalPoints(compact ? 36 : 44);
+					var cardArea = Information.Height - (toggle == null ? 0 : toggleHeight + spacing);
+					var rowHeight = Math.Clamp((cardArea - (rows + 1) * spacing) / Math.Max(1, rows), 1, screen.LogicalPoints(156));
+					var top = (cardArea - rows * rowHeight - (rows - 1) * spacing) / 2;
+					for (var i = 0; i < cells.Length; i++)
+					{
+						cells[i].Bounds = new WidgetBounds(gap + i % columns * (cellWidth + gap), top + i / columns * (rowHeight + spacing), cellWidth, rowHeight);
+						if (cells[i].GetOrNull("VALUE") is SliderWidget stepper) stepper.TouchBackground = "match-options-control";
+						if (cells[i] is BackgroundWidget card) card.Background = "match-options-control";
+						if (compact)
+						{
+							var split = cellWidth * 46 / 100;
+							Set(cells[i], "LABEL", spacing, 0, split - 2 * spacing, rowHeight);
+							Fit(cells[i].Get<LabelWidget>("LABEL"), multiline: true);
+							Set(cells[i], "VALUE", split, 0, cellWidth - split - spacing, rowHeight);
+						}
+						else
+						{
+							Set(cells[i], "LABEL", 0, 0, cellWidth, rowHeight * 2 / 5);
+							Set(cells[i], "VALUE", cellWidth / 8, rowHeight * 2 / 5, cellWidth * 3 / 4, Math.Max(1, rowHeight * 3 / 5 - gap));
+						}
+					}
+					if (toggle != null)
+					{
+						var width = Math.Min(Information.Width - 2 * gap, screen.LogicalPoints(260));
+						toggle.Bounds = new WidgetBounds((Information.Width - width) / 2, top + rows * (rowHeight + spacing), width, toggleHeight);
+						toggle.LabelWidth = Math.Max(1, width - 64);
+					}
+					continue;
+				}
 				foreach (var page in container.Children.ToArray())
 				{
-					if (page.Id == "COMMAND_PAGE_SCROLL" || page.Id is "SKIRMISH_STATS" or "SCRIPT_ERROR_PANEL" or "MISSION_OBJECTIVES" or "MAP_PANEL")
+					if (page.Id == "COMMAND_PAGE_SCROLL" || page.Id is "NUKEHOUR_MATCH_STATS" or "SKIRMISH_STATS" or "SCRIPT_ERROR_PANEL" or "MISSION_OBJECTIVES" or "MAP_PANEL")
 					{
 						var scroll = page as ScrollPanelWidget;
 						var body = page;
@@ -309,7 +441,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 						else body = scroll.Children[0];
 						Scroll(scroll, container.Bounds.Width, container.Bounds.Height);
 						body.Bounds = new WidgetBounds(gap, gap, container.Bounds.Width - TabHeight - 2 * gap,
-							Math.Max(screen.LogicalPoints(400), container.Bounds.Height - 2 * gap));
+							body.Id == "MAP_PANEL" ? container.Bounds.Height - 2 * gap : Math.Max(screen.LogicalPoints(400), container.Bounds.Height - 2 * gap));
 						LayoutPage(body, modData);
 						scroll.ContentHeight = body.Bounds.Bottom + gap;
 						continue;
@@ -320,11 +452,143 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			}
 		}
 
+		string ConsoleFont(int width, int height, string text, bool prominent = false)
+		{
+			var size = screen.LogicalPoints((sideTabs ? 18 : 21) + (prominent ? 4 : 0));
+			if (Game.Renderer == null)
+				return "SettingsBold";
+			foreach (var (name, points) in ConsoleFonts)
+				if (points <= size && points + 6 <= height && Game.Renderer.Fonts[name].Measure(text).X <= width)
+					return name;
+			return "Bold";
+		}
+
+		static readonly (string Name, int Size)[] ConsoleFonts =
+		{
+			("Title", 32), ("SettingsTitle", 26), ("BigBold", 24), ("IosTouchLabel", 20), ("SettingsBold", 18)
+		};
+
+		void StyleConsoleTab(ButtonWidget button)
+		{
+			var width = button.Bounds.Width;
+			var height = button.Bounds.Height;
+			var icon = button.GetOrNull("TAB_ICON");
+			var size = Math.Min(screen.LogicalPoints(sideTabs ? 28 : 32), height * 2 / 3);
+			var text = button.GetText();
+			button.Font = ConsoleFont(width - 2 * gap, height, text);
+			button.TruncateLabel = true;
+			if (icon == null || Game.Renderer == null) return;
+			var textWidth = Game.Renderer.Fonts[button.Font].Measure(text).X;
+			var left = (width - textWidth - size - gap) / 2;
+			icon.IsVisible = () => left >= gap;
+			icon.Bounds = new WidgetBounds(left, (height - size) / 2, size, size);
+			button.Align = left >= gap ? TextAlign.Left : TextAlign.Center;
+			button.LeftMargin = left + size + gap;
+		}
+
+		void LayoutConsoleSettings(Widget container)
+		{
+			var rows = container.Children;
+			if (rows.Count == 0) return;
+			var pad = screen.LogicalPoints(sideTabs ? 14 : 24);
+			var width = container.Bounds.Width - 2 * pad;
+			var available = container.Bounds.Height - 2 * gap;
+			var stride = Math.Min(available / rows.Count, screen.LogicalPoints(sideTabs ? 66 : 94));
+			var top = (container.Bounds.Height - stride * rows.Count) / 2;
+			var rowGap = Math.Clamp(stride - screen.LogicalPoints(44), 0, gap / 2);
+			var height = Math.Max(1, stride - rowGap);
+			var step = Math.Min(height, screen.LogicalPoints(sideTabs ? 48 : 54));
+			var stepWidth = Math.Min(width / 7, step * 6 / 5);
+			var readout = Math.Min(width / 6, screen.LogicalPoints(sideTabs ? 62 : 84));
+			var split = width * (sideTabs ? 30 : 27) / 100;
+			var right = width - readout - gap - stepWidth;
+			for (var i = 0; i < rows.Count; i++)
+			{
+				var row = rows[i];
+				row.Bounds = new WidgetBounds(pad, top + stride * i, width, height);
+				if (row is CheckboxWidget toggle)
+				{
+					toggle.ConfigureConsoleSwitch(screen.LogicalPoints(sideTabs ? 112 : 140), step);
+					toggle.Font = ConsoleFont(toggle.LabelWidth - gap, height, toggle.GetText());
+					continue;
+				}
+
+				if (row is BackgroundWidget card) card.Background = null;
+				var label = row.Get<LabelWidget>("LABEL");
+				label.Bounds = new WidgetBounds(0, 0, split - gap, height);
+				label.Align = TextAlign.Left;
+				var labelText = originalText.TryGetValue(label, out var source) ? source : label.GetText;
+				label.Font = ConsoleFont(label.Bounds.Width, height, labelText());
+				Fit(label);
+				var slider = row.Get<SliderWidget>("VALUE");
+				var trackWidth = Math.Max(1, right - split - stepWidth - gap);
+				var trackHeight = Math.Min(step, Math.Max(1, trackWidth / 3));
+				slider.Bounds = new WidgetBounds(split + stepWidth + gap / 2, (height - trackHeight) / 2, trackWidth, trackHeight);
+				slider.DirectTouch = true;
+				slider.Track = "soviet-console-card";
+				slider.FillTrack = "soviet-console-fill";
+				slider.Thumb = "soviet-console-primary";
+				slider.TrackHeight = Math.Max(2, trackHeight * 2 / 5);
+				slider.FillInset = Math.Max(1, slider.TrackHeight / 5);
+				slider.ThumbWidth = slider.ThumbHeight = Math.Max(2, Math.Min(trackHeight / 2 * 2, screen.LogicalPoints(sideTabs ? 44 : 48)));
+				var minus = row.Get<ButtonWidget>("MINUS");
+				var plus = row.Get<ButtonWidget>("PLUS");
+				minus.Bounds = new WidgetBounds(split, (height - step) / 2, stepWidth, step);
+				plus.Bounds = new WidgetBounds(right, (height - step) / 2, stepWidth, step);
+				minus.Background = plus.Background = Control;
+				minus.Font = plus.Font = step >= 50 ? "Title" : "SettingsTitle";
+				var value = row.Get<LabelWidget>("READOUT");
+				value.Bounds = new WidgetBounds(width - readout, 0, readout, height);
+				value.Font = ConsoleFont(readout, height, "100%", true);
+			}
+		}
+
 		void LayoutPage(Widget page, ModData modData)
 		{
 			var width = page.Bounds.Width;
 			var height = page.Bounds.Height;
-			if (page.Id == "DEBUG_PANEL")
+			if (page.Id == "COMMAND_SCORES")
+			{
+				var list = page.Get<ScrollPanelWidget>("SCORE_ROWS");
+				var rowHeight = Math.Min(TabHeight, Math.Max(screen.LogicalPoints(32), height / 5));
+				Scroll(list, width, height - rowHeight);
+				list.Background = null;
+				list.Bounds.Y = rowHeight;
+				list.ItemSpacing = 0;
+				foreach (var row in list.Children.Append(page.Get("SCORE_HEADER")))
+				{
+					row.Bounds = new WidgetBounds(gap, 0, width - 2 * gap, rowHeight);
+					var badge = row.GetOrNull("PLAYER_COLOR");
+					var inset = badge == null ? 0 : rowHeight / 2;
+					Set(row, "PLAYER_COLOR", 0, rowHeight / 3, rowHeight / 3, rowHeight / 3);
+					var index = 0;
+					foreach (var label in row.Children.OfType<LabelWidget>())
+					{
+						var left = index == 0 ? inset : row.Bounds.Width * (36 + 16 * (index - 1)) / 100;
+						var right = row.Bounds.Width * (36 + 16 * index) / 100;
+						label.Bounds = new WidgetBounds(left, 0, right - left, rowHeight);
+						Fit(label);
+						index++;
+					}
+				}
+				list.Layout.AdjustChildren();
+			}
+			else if (page.Id == "COMMAND_BRIEFING")
+			{
+				var list = (ScrollPanelWidget)page;
+				Scroll(list, width, height);
+				list.Background = null;
+				foreach (var line in list.Children.OfType<LabelWidget>())
+				{
+					if (!originalText.TryGetValue(line, out var source)) originalText[line] = source = line.GetText;
+					var font = Game.Renderer.Fonts[line.Font];
+					var text = WidgetUtils.WrapText(source(), width - 4 * gap, font);
+					line.GetText = () => text;
+					line.Bounds = new WidgetBounds(2 * gap, 0, width - 4 * gap, font.Measure(text).Y + gap);
+				}
+				list.Layout.AdjustChildren();
+			}
+			else if (page.Id == "DEBUG_PANEL")
 			{
 				var scroll = page.GetOrNull<ScrollPanelWidget>("COMMAND_DEBUG_SCROLL");
 				if (scroll == null)
@@ -339,28 +603,43 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 						body.AddChild(child);
 				}
 				Scroll(scroll, width, height);
+				scroll.Background = null;
 				var content = scroll.Get("COMMAND_DEBUG_BODY");
-				var columns = width >= screen.LogicalPoints(850) ? 3 :
-					width >= screen.LogicalPoints(screen.IsCompactPhone ? 360 : 560) ? 2 : 1;
-				var cellWidth = (width - TabHeight - (columns + 1) * gap) / columns;
+				var columns = width >= screen.LogicalPoints(screen.IsCompactPhone ? 360 : 560) ? 2 : 1;
+				var rowGap = Math.Max(2, gap / 2);
+				var rowHeight = Math.Clamp((height - 2 * gap - 4 * rowGap) / 5, screen.LogicalPoints(sovietConsole ? 44 : 34), ActionHeight);
 				var cy = 0;
 				var col = 0;
+				var previousColumns = columns;
 				foreach (var child in content.Children)
 				{
-					if (child is LabelWidget)
+					if (child is LabelWidget) child.IsVisible = () => false;
+					if (child is not ButtonWidget button || !child.IsVisible()) continue;
+					var count = child is CheckboxWidget || width < screen.LogicalPoints(440) ? columns : 4;
+					if (count != previousColumns && col != 0) { cy += rowHeight + rowGap; col = 0; }
+					previousColumns = count;
+					var cellWidth = (width - (count + 1) * gap) / count;
+					child.Bounds = new WidgetBounds(gap + col * (cellWidth + gap), cy, cellWidth, rowHeight);
+					button.Font = "SettingsRegular";
+					if (child is CheckboxWidget toggle)
 					{
-						if (col != 0) { cy += ActionHeight + gap; col = 0; }
-						child.Bounds = new WidgetBounds(gap, cy, width - TabHeight - 2 * gap, TabHeight);
-						cy += TabHeight + gap;
+						if (sovietConsole)
+						{
+							toggle.ConfigureConsoleSwitch(Math.Min(cellWidth / 2, screen.LogicalPoints(sideTabs ? 96 : 120)), rowHeight);
+							toggle.Font = ConsoleFont(toggle.LabelWidth - gap, rowHeight, toggle.GetText());
+						}
+						else
+						{
+							toggle.ToggleSwitch = true;
+							toggle.LabelOnLeft = true;
+							toggle.LabelWidth = Math.Max(1, cellWidth - screen.LogicalPoints(64));
+						}
 					}
-					else if (child is ButtonWidget)
-					{
-						child.Bounds = new WidgetBounds(gap + col * (cellWidth + gap), cy, cellWidth, ActionHeight);
-						if (++col == columns) { cy += ActionHeight + gap; col = 0; }
-					}
+					else button.Background = Control;
+					if (++col == count) { cy += rowHeight + rowGap; col = 0; }
 				}
-				if (col != 0) cy += ActionHeight + gap;
-				content.Bounds = new WidgetBounds(0, gap, width - TabHeight, cy);
+				if (col != 0) cy += rowHeight + rowGap;
+				content.Bounds = new WidgetBounds(0, gap, width, cy);
 				scroll.ContentHeight = content.Bounds.Bottom + gap;
 			}
 			else if (page.Id == "LOBBY_OPTIONS_PANEL")
@@ -368,44 +647,85 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				var scroll = page.Children.OfType<ScrollPanelWidget>().FirstOrDefault();
 				if (scroll == null) return;
 				Scroll(scroll, width, height);
+				scroll.Background = null;
 				var options = scroll.Get("LOBBY_OPTIONS");
-				var contentWidth = width - TabHeight - 2 * gap;
-				var y = 0;
-				foreach (var row in options.Children)
+				// Template rows may contain unused columns. Pack only populated controls.
+				if (options.Children.Any(row => row.Id != "INGAME_OPTION_CELL"))
 				{
-					var controls = row.Children.OfType<ButtonWidget>().ToArray();
-					var columns = width >= screen.LogicalPoints(screen.IsCompactPhone ? 360 : 640) ? 2 : 1;
-					var dropdown = controls.Any(c => c is DropDownButtonWidget);
-					var stride = ActionHeight + gap + (dropdown ? TabHeight : 0);
-					row.Bounds = new WidgetBounds(0, y, contentWidth, ((controls.Length + columns - 1) / columns) * stride);
-					for (var i = 0; i < controls.Length; i++)
-					{
-						var x = i % columns * ((contentWidth + gap) / columns);
-						var cy = i / columns * stride;
-						var cw = (contentWidth - (columns - 1) * gap) / columns;
-						controls[i].Bounds = new WidgetBounds(x, cy + (dropdown ? TabHeight : 0), cw, ActionHeight);
-						Set(row, controls[i].Id + "_DESC", x, cy, cw, TabHeight);
-					}
-					y += row.Bounds.Height + gap;
+					var rows = options.Children.ToArray();
+					options.Children.Clear();
+					foreach (var row in rows)
+						foreach (var control in row.Children.OfType<ButtonWidget>().Where(control => control.IsVisible()).ToArray())
+						{
+							var cell = new ContainerWidget { Id = "INGAME_OPTION_CELL" };
+							var description = row.GetOrNull(control.Id + "_DESC");
+							row.Children.Remove(control);
+							cell.AddChild(control);
+							if (description != null)
+							{
+								row.Children.Remove(description);
+								cell.AddChild(description);
+							}
+							options.AddChild(cell);
+						}
 				}
-				options.Bounds = new WidgetBounds(gap, gap, contentWidth, y);
-				scroll.ContentHeight = y + 2 * gap;
+
+				var contentWidth = width - scroll.ScrollbarWidth - 2 * gap;
+				var columns = contentWidth >= screen.LogicalPoints(360) ? 2 : 1;
+				var cellWidth = (contentWidth - gap * (columns - 1)) / columns;
+				var rowHeight = Math.Max(screen.LogicalPoints(40), Math.Min(ActionHeight, screen.LogicalPoints(48)));
+				for (var i = 0; i < options.Children.Count; i++)
+				{
+					var cell = options.Children[i];
+					cell.Bounds = new WidgetBounds(i % columns * (cellWidth + gap), i / columns * (rowHeight + gap), cellWidth, rowHeight);
+					var control = cell.Children.OfType<ButtonWidget>().First();
+					if (control is CheckboxWidget checkbox)
+					{
+						checkbox.Bounds = new WidgetBounds(0, 0, cellWidth, rowHeight);
+						if (sovietConsole)
+						{
+							checkbox.ConfigureConsoleSwitch(Math.Min(cellWidth / 2, screen.LogicalPoints(sideTabs ? 96 : 120)), rowHeight);
+							checkbox.Font = ConsoleFont(checkbox.LabelWidth - gap, rowHeight, checkbox.GetText());
+						}
+						else
+						{
+							checkbox.ToggleSwitch = true;
+							checkbox.LabelOnLeft = true;
+							checkbox.LabelWidth = Math.Max(1, cellWidth - screen.LogicalPoints(56));
+							checkbox.Font = "SettingsRegular";
+						}
+					}
+					else
+					{
+						control.Background = Control;
+						var labelWidth = cellWidth * 48 / 100;
+						Set(cell, control.Id + "_DESC", 0, 0, labelWidth - gap, rowHeight);
+						control.Bounds = new WidgetBounds(labelWidth, 0, cellWidth - labelWidth, rowHeight);
+					}
+				}
+				var rowsHeight = (options.Children.Count + columns - 1) / columns * (rowHeight + gap);
+				options.Bounds = new WidgetBounds(gap, gap, contentWidth, rowsHeight);
+				scroll.ContentHeight = rowsHeight + 2 * gap;
 			}
 			else if (page.Id == "CHAT_CONTAINER")
 			{
 				Set(page, "CHAT_CHROME", 0, 0, width, height);
 				Set(page, "CHAT_MODE", 0, height - ActionHeight, 2 * TabHeight, ActionHeight);
-				Set(page, "CHAT_TEXTFIELD", 2 * TabHeight + gap, height - ActionHeight, width - 2 * TabHeight - gap, ActionHeight);
+				var sendWidth = Math.Min(width / 5, 2 * TabHeight);
+				Set(page, "CHAT_TEXTFIELD", 2 * TabHeight + gap, height - ActionHeight, width - 2 * TabHeight - 2 * gap - sendWidth, ActionHeight);
+				Set(page, "CHAT_SEND", width - sendWidth, height - ActionHeight, sendWidth, ActionHeight);
+				foreach (var button in page.Get("CHAT_CHROME").Children.OfType<ButtonWidget>())
+					button.Background = Control;
 				Set(page, "CHAT_SCROLLPANEL", 0, 0, width, height - ActionHeight - gap);
 			}
 			else if (page.Id == "MAP_PANEL")
 			{
-				var mapHeight = Math.Min(screen.LogicalPoints(160), height / 3);
-				Set(page, "PREVIEW_BG", 0, 0, width, mapHeight);
-				Set(page, "MAP_PREVIEW", gap, gap, width - 2 * gap, mapHeight - 2 * gap);
-				Set(page, "MAP_DESCRIPTION_PANEL", 0, mapHeight + gap, width, height - mapHeight - gap);
+				var mapWidth = width * 42 / 100;
+				Set(page, "PREVIEW_BG", 0, 0, mapWidth, height);
+				Set(page, "MAP_PREVIEW", gap, gap, mapWidth - 2 * gap, height - 2 * gap);
+				Set(page, "MAP_DESCRIPTION_PANEL", mapWidth + gap, 0, width - mapWidth - gap, height);
 				var description = page.Get<LabelWidget>("MAP_DESCRIPTION");
-				description.Bounds.Width = width - TabHeight - 2 * gap;
+				description.Bounds.Width = width - mapWidth - TabHeight - 3 * gap;
 				description.Bounds.Height = screen.LogicalPoints(2000);
 				Fit(description, true);
 				description.Bounds.Height = Game.Renderer.Fonts[description.Font].Measure(description.GetText()).Y + gap;

@@ -25,11 +25,15 @@ namespace OpenRA.Mods.RA2.Content
 		string BrowserTitle,
 		string UnlockPrerequisite,
 		string CompatibilityScript,
-		int CompatibilityRevision);
+		int CompatibilityRevision)
+	{
+		public bool IsExpansion => Archive.Equals("mapsmd03.mix", StringComparison.OrdinalIgnoreCase);
+		public bool IsAllied => Id.StartsWith("allied-", StringComparison.Ordinal) || Id.StartsWith("yr-allied-", StringComparison.Ordinal);
+	}
 
 	public static class RetailCampaignCatalog
 	{
-		const int CurrentCompatibilityRevision = 10;
+		const int CurrentCompatibilityRevision = 13;
 
 		static readonly string[] AlliedSources =
 		{
@@ -59,11 +63,17 @@ namespace OpenRA.Mods.RA2.Content
 
 		static IReadOnlyList<RetailCampaignMission> Build()
 		{
-			var result = new List<RetailCampaignMission>(24);
+			var result = new List<RetailCampaignMission>(38);
 			for (var i = 0; i < AlliedSources.Length; i++)
 				result.Add(Create("allied", "Allied Campaign", "maps01.mix", AlliedSources[i], i + 1));
 			for (var i = 0; i < SovietSources.Length; i++)
 				result.Add(Create("soviet", "Soviet Campaign", "maps02.mix", SovietSources[i], i + 1));
+			var expansionAllied = new[] { "all01umd", "all02umd", "all03umd", "all04dmd", "all05umd", "all06umd", "all07smd" };
+			var expansionSoviet = new[] { "sov01umd", "sov02smd", "sov03umd", "sov04dmd", "sov05umd", "sov06lmd", "sov07tmd" };
+			for (var i = 0; i < 7; i++)
+				result.Add(Create("yr-allied", "Yuri's Revenge Allied Campaign", "mapsmd03.mix", expansionAllied[i] + ".map", i + 1));
+			for (var i = 0; i < 7; i++)
+				result.Add(Create("yr-soviet", "Yuri's Revenge Soviet Campaign", "mapsmd03.mix", expansionSoviet[i] + ".map", i + 1));
 			return new ReadOnlyCollection<RetailCampaignMission>(result);
 		}
 
@@ -72,7 +82,7 @@ namespace OpenRA.Mods.RA2.Content
 			var id = $"{prefix}-{order:00}";
 			var prerequisite = order > 1 ? $"{prefix}-{order - 1:00}" : null;
 			return new(id, group, order, archive, Array.AsReadOnly(new[] { source }),
-				$"mission-{id}-title", prerequisite, "campaign-runtime.lua", CurrentCompatibilityRevision);
+				$"mission-{id}-title", prerequisite, "campaign-runtime.lua", id == "yr-soviet-03" ? 14 : CurrentCompatibilityRevision);
 		}
 
 		static IReadOnlyDictionary<string, RetailCampaignMission> BuildIndex(

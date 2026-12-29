@@ -147,6 +147,9 @@ namespace OpenRA.Mods.Common.Traits
 	{
 		public CPos GetRandomBaseCenter()
 		{
+			if (world.ScriptedBaseCenter(player) is { } center)
+				return center;
+
 			var randomConstructionYard = constructionYardBuildings.Actors
 				.RandomOrDefault(world.LocalRandom);
 
@@ -223,7 +226,7 @@ namespace OpenRA.Mods.Common.Traits
 			DefenseCenter = newLocation;
 		}
 
-		bool IBotRequestPauseUnitProduction.PauseUnitProduction => !IsTraitDisabled && !HasAdequateRefineryCount();
+		bool IBotRequestPauseUnitProduction.PauseUnitProduction => !IsTraitDisabled && world.AllowsAutonomousBaseBuilding(player) && !HasAdequateRefineryCount();
 
 		void IBotTick.BotTick(IBot bot)
 		{
@@ -246,6 +249,8 @@ namespace OpenRA.Mods.Common.Traits
 			}
 
 			BuildingsBeingProduced.Clear();
+			if (!world.AllowsAutonomousBaseBuilding(player))
+				return;
 
 			// PERF: We tick only one type of valid queue at a time
 			// if AI gets enough cash, it can fill all of its queues with enough ticks

@@ -11,8 +11,8 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
+using System.IO;
 using OpenRA.FileSystem;
 using OpenRA.Primitives;
 
@@ -51,9 +51,59 @@ namespace OpenRA.Graphics
 			public readonly int[] PanelRegion = null;
 			public readonly PanelSides PanelSides = PanelSides.All;
 			public readonly Dictionary<string, Rectangle> Regions = new();
+
+			public Sheet LoadSheet(string image, Stream stream) =>
+				new Sheet(SheetType.BGRA, stream, image == "soviet-console.png"
+					? ClearConsoleMatte : EastAsiaSidebarAlpha.ForImage(image, Regions));
+
+			// Collections share a sheet, independent of which control is loaded first.
+			// Only the original padded BGRA atlas has these eight measured silhouettes.
+			static void ClearConsoleMatte(byte[] pixels, Size size)
+			{
+				if (size.Width != 2048 || size.Height != 2048 ||
+					Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(pixels)) !=
+						"CB8825AB40BF76F07B77502BD93FEE41C70F750D8E0DB497D11DF40AD65D5773")
+					return;
+
+				void Corner(int x, int y, int dx, int dy, int cut)
+				{
+					for (var row = 0; row < cut; row++)
+					{
+						var offset = 4 * (size.Width * (y + row * dy) + x);
+						for (var col = 0; col < cut - row; col++, offset += 4 * dx)
+						{
+							// Keep the antialiased boundary premultiplied for linear filtering.
+							if (col + row == cut - 1)
+								for (var i = 0; i < 4; i++)
+									pixels[offset + i] >>= 1;
+							else
+								Array.Clear(pixels, offset, 4);
+						}
+					}
+				}
+
+				void Panel(int x, int y, int width, int height, int tl, int tr, int bl, int br)
+				{
+					Corner(x, y, 1, 1, tl);
+					Corner(x + width - 1, y, -1, 1, tr);
+					Corner(x, y + height - 1, 1, -1, bl);
+					Corner(x + width - 1, y + height - 1, -1, -1, br);
+				}
+
+				Panel(17, 119, 597, 206, 33, 32, 33, 33);
+				Panel(640, 117, 597, 208, 34, 34, 32, 34);
+				Panel(17, 391, 597, 207, 34, 33, 32, 32);
+				Panel(640, 390, 598, 208, 34, 34, 32, 33);
+				Panel(17, 667, 596, 194, 28, 28, 28, 28);
+				Panel(640, 667, 598, 194, 28, 29, 28, 29);
+				Panel(17, 933, 597, 206, 32, 30, 32, 32);
+				Panel(641, 933, 595, 206, 30, 30, 31, 31);
+			}
 		}
 
 		public static IReadOnlyDictionary<string, Collection> Collections => collections;
+		public static bool IsReady { get; private set; }
+		public static string PendingImage { get; private set; }
 		static Dictionary<string, Collection> collections;
 		static Dictionary<string, (Sheet Sheet, int Density)> cachedSheets;
 		static Dictionary<string, Dictionary<string, Sprite>> cachedSprites;
@@ -62,6 +112,38 @@ namespace OpenRA.Graphics
 
 		static IReadOnlyFileSystem fileSystem;
 		static float dpiScale = 1;
+		static Sheet missingArtSheet;
+		static Sprite missingArtSprite;
+		static readonly HashSet<string> missingArtReports = new();
+
+		// UI decoration may degrade without changing simulation or save state.
+		public static Sprite MissingArtSprite
+		{
+			get
+			{
+				if (missingArtSprite == null)
+				{
+					missingArtSheet = new Sheet(SheetType.BGRA, new Size(1, 1));
+					missingArtSheet.GetData()[3] = 255;
+					missingArtSprite = new Sprite(missingArtSheet, new Rectangle(0, 0, 1, 1), TextureChannel.RGBA);
+				}
+
+				return missingArtSprite;
+			}
+		}
+
+		public static void ReportMissingArt(string identity)
+		{
+			// Bound both retained identities and log volume during repeated draws.
+			if (missingArtReports.Count < 256 && missingArtReports.Add(identity))
+				Log.Write("debug", $"UI artwork unavailable, using black fallback: {identity}");
+		}
+
+		static Sprite[] MissingPanel(string identity)
+		{
+			ReportMissingArt(identity);
+			return new[] { null, null, null, null, MissingArtSprite, null, null, null, null };
+		}
 
 		// Count the owned image cache once, without double-counting collection aliases.
 		// This color-pixel estimate excludes driver overhead and is not total GPU RSS.
@@ -70,7 +152,7 @@ namespace OpenRA.Graphics
 			long colorPixelEstimateBytes = 0;
 			if (cachedSheets != null)
 				foreach (var cached in cachedSheets.Values)
-					if (cached.Sheet.HasResidentTexture)
+					if (cached.Sheet?.HasResidentTexture == true)
 						colorPixelEstimateBytes += 4L * cached.Sheet.Size.Width * cached.Sheet.Size.Height;
 
 			var sprites = 0;
@@ -86,24 +168,27 @@ namespace OpenRA.Graphics
 			return (cachedSheets?.Count ?? 0, sprites, panelSprites, cachedCollectionSheets?.Count ?? 0, colorPixelEstimateBytes);
 		}
 
-		// Retains collection/sprite identities and all style options; only GPU storage is reclaimed.
+		// Only sheets with an explicit reload factory can release their GPU texture.
+		// The caller must flush rendering batches before trimming.
 		public static long TrimUnusedTextures(long unusedBefore)
 		{
 			long released = 0;
 			if (cachedSheets != null)
 				foreach (var cached in cachedSheets.Values)
-					if (cached.Sheet.TryEvictTexture(unusedBefore))
+					if (cached.Sheet != null && !cached.Sheet.RecentlyDrawn && cached.Sheet.TryEvictTexture(unusedBefore))
 						released += 4L * cached.Sheet.Size.Width * cached.Sheet.Size.Height;
+
 			return released;
 		}
 
 		public static void Initialize(ModData modData)
 		{
+			PendingImage = null;
 			Deinitialize();
 
 			// Load higher resolution images if available on HiDPI displays
 			if (Game.Renderer != null)
-				dpiScale = Game.Renderer.WindowScale;
+				dpiScale = IosMemoryPolicy.Current.TextureScale(Game.Renderer.WindowScale);
 
 			fileSystem = modData.DefaultFileSystem;
 			collections = new Dictionary<string, Collection>();
@@ -119,13 +204,20 @@ namespace OpenRA.Graphics
 			foreach (var c in chrome)
 				if (!c.Key.StartsWith('^'))
 					LoadCollection(c.Key, c.Value);
+
+			IsReady = true;
 		}
 
 		public static void Deinitialize()
 		{
+			IsReady = false;
+			missingArtSheet?.Dispose();
+			missingArtSheet = null;
+			missingArtSprite = null;
+			missingArtReports.Clear();
 			if (cachedSheets != null)
 				foreach (var sheet in cachedSheets.Values)
-					sheet.Sheet.Dispose();
+					sheet.Sheet?.Dispose();
 
 			collections = null;
 			cachedSheets = null;
@@ -138,6 +230,54 @@ namespace OpenRA.Graphics
 		{
 			Game.ModData.LoadScreen?.Display();
 			collections.Add(name, FieldLoader.Load<Collection>(yaml));
+		}
+
+		static void RegisterBundledTexture(Collection collection, string image, Sheet sheet, string path)
+		{
+			// Android unpacks the APK's UI here before the engine starts. Pin the actual
+			// resolved file, never a virtual name that an import or mod can redirect.
+			var root = Path.GetFullPath(Path.Combine(Platform.SupportDir, "mods", "ra2", "uibits")) + Path.DirectorySeparatorChar;
+			if (!path.StartsWith(root, StringComparison.Ordinal) ||
+				!path.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+				return;
+
+			var source = new FileInfo(path);
+			if (!source.Exists || (source.Attributes & FileAttributes.ReparsePoint) != 0)
+				return;
+
+			var length = source.Length;
+			var modified = source.LastWriteTimeUtc;
+			var size = sheet.Size;
+			bool Available()
+			{
+				source.Refresh();
+				return source.Exists && (source.Attributes & FileAttributes.ReparsePoint) == 0 &&
+					source.Length == length && source.LastWriteTimeUtc == modified;
+			}
+
+			ITexture Reload()
+			{
+				try
+				{
+					if (!Available())
+						throw new InvalidDataException("Bundled image changed after eviction.");
+
+					using var input = File.OpenRead(path);
+					using var replacement = collection.LoadSheet(image, input);
+					if (replacement.Size != size)
+						throw new InvalidDataException("Reloaded texture dimensions changed.");
+
+					replacement.GetTexture().ScaleFilter = TextureScaleFilter.Linear;
+					return replacement.TakeTexture();
+				}
+				catch (Exception error) when (error is IOException || error is InvalidDataException || error is UnauthorizedAccessException)
+				{
+					ReportMissingArt($"{image} (reload: {error.GetType().Name})");
+					return null;
+				}
+			}
+
+			sheet.SetTextureReload(Reload, Available, MissingArtSprite.Sheet);
 		}
 
 		static (Sheet Sheet, int Density) SheetForCollection(Collection c)
@@ -158,32 +298,41 @@ namespace OpenRA.Graphics
 					density = 2;
 				}
 
+				if (string.IsNullOrEmpty(image))
+				{
+					ReportMissingArt("collection without an image");
+					cachedCollectionSheets.Add(c, (null, 1));
+					return (null, 1);
+				}
+
 				// Inner cache makes sure we share sheets between collections
 				if (!cachedSheets.TryGetValue(image, out sheetDensity))
 				{
-					var elapsed = Stopwatch.StartNew();
-					Sheet sheet;
-					using (var stream = fileSystem.Open(image))
-						sheet = new Sheet(SheetType.BGRA, stream);
-
-					sheet.GetTexture().ScaleFilter = TextureScaleFilter.Linear;
-					if (Platform.IsAndroid)
+					PendingImage = image;
+					Sheet sheet = null;
+					string sourcePath = null;
+					try
 					{
-						var sourceFileSystem = fileSystem;
-						sheet.SetTextureReload(() =>
-						{
-							using var source = sourceFileSystem.Open(image);
-							var replacement = new Sheet(SheetType.BGRA, source);
-							var ownedTexture = replacement.GetTexture();
-							ownedTexture.ScaleFilter = TextureScaleFilter.Linear;
-							// Ownership moves to the existing Sheet, which cached Sprites still reference.
-							return ownedTexture;
-						});
+						using var stream = fileSystem.Open(image);
+						sheet = c.LoadSheet(image, stream);
+						if (Platform.IsAndroid && stream is FileStream file && !file.CanWrite)
+							sourcePath = file.Name;
+					}
+					catch (Exception error) when (error is IOException || error is InvalidDataException || error is UnauthorizedAccessException)
+					{
+						ReportMissingArt($"{image} ({error.GetType().Name})");
+					}
+
+					if (sheet != null)
+					{
+						sheet.GetTexture().ScaleFilter = TextureScaleFilter.Linear;
+						if (sourcePath != null)
+							RegisterBundledTexture(c, image, sheet, sourcePath);
 					}
 
 					sheetDensity = (sheet, density);
 					cachedSheets.Add(image, sheetDensity);
-					Log.Write("debug", $"Chrome sheet: {image} {elapsed.ElapsedMilliseconds} ms");
+					PendingImage = null;
 				}
 
 				cachedCollectionSheets.Add(c, sheetDensity);
@@ -196,15 +345,48 @@ namespace OpenRA.Graphics
 		{
 			var image = TryGetImage(collectionName, imageName);
 			if (image == null)
-				throw new ArgumentException($"Sprite `{collectionName}/{imageName}` was not found.");
+			{
+				ReportMissingArt($"{collectionName}/{imageName}");
+				return MissingArtSprite;
+			}
 
 			return image;
 		}
 
+		public static string ResolveMenuCollection(string name, MenuThemeMode theme)
+		{
+			if (theme != MenuThemeMode.TacticalRounded || string.IsNullOrEmpty(name) || name.StartsWith("tactical-theme-", StringComparison.Ordinal))
+				return name;
+			// Only explicitly registered counterparts are used by MenuCollection.
+			// This permits global menu coverage without touching production or unit art.
+			if (name.StartsWith("lobby-metal-", StringComparison.Ordinal) || name.StartsWith("cc-", StringComparison.Ordinal) ||
+				name.StartsWith("settings-", StringComparison.Ordinal) || name.StartsWith("thanks-", StringComparison.Ordinal) ||
+				name.StartsWith("dialog", StringComparison.Ordinal) || name == "menu-panel" || name.StartsWith("menu-button", StringComparison.Ordinal) ||
+				name == "button" || name.StartsWith("button-", StringComparison.Ordinal) ||
+				name.StartsWith("textfield", StringComparison.Ordinal) || name.StartsWith("scrollpanel", StringComparison.Ordinal) ||
+				name.StartsWith("checkbox", StringComparison.Ordinal))
+				return "tactical-theme-" + name;
+			return name;
+		}
+
+		static string MenuCollection(string name)
+		{
+			var themed = ResolveMenuCollection(name, Game.Settings?.Game.MenuTheme ?? MenuThemeMode.SovietMetal);
+			return themed != name && collections.ContainsKey(themed) ? themed : name;
+		}
+
 		public static Sprite TryGetImage(string collectionName, string imageName)
 		{
-			if (string.IsNullOrEmpty(collectionName))
+			if (string.IsNullOrEmpty(collectionName) || collections == null)
 				return null;
+
+			if (string.IsNullOrEmpty(imageName))
+				return null;
+
+			var themedCollection = MenuCollection(collectionName);
+			// Panel-only counterparts must not hide glyphs held in the same original collection.
+			if (themedCollection != collectionName && collections[themedCollection].Regions.ContainsKey(imageName))
+				collectionName = themedCollection;
 
 			// Cached sprite
 			if (cachedSprites.TryGetValue(collectionName, out var cachedCollection) && cachedCollection.TryGetValue(imageName, out var sprite))
@@ -224,25 +406,38 @@ namespace OpenRA.Graphics
 				cachedSprites.Add(collectionName, cachedCollection);
 			}
 
-			var image = new Sprite(sheetDensity.Sheet, sheetDensity.Density * mi, TextureChannel.RGBA, 1f / sheetDensity.Density);
+			var image = sheetDensity.Sheet == null ? MissingArtSprite :
+				new Sprite(sheetDensity.Sheet, sheetDensity.Density * mi, TextureChannel.RGBA, 1f / sheetDensity.Density);
 			cachedCollection.Add(imageName, image);
 
 			return image;
+		}
+
+		public static bool IsTransparentPanel(string name)
+		{
+			if (string.IsNullOrEmpty(name)) return true;
+			return name == "none" || name == "\"\"" ||
+				name.StartsWith("none-", StringComparison.Ordinal) || name.StartsWith("\"\"-", StringComparison.Ordinal);
 		}
 
 		public static Sprite[] GetPanelImages(string collectionName)
 		{
 			var panel = TryGetPanelImages(collectionName);
 			if (panel == null)
-				throw new ArgumentException($"Panel `{collectionName}` was not found.");
+				return MissingPanel(collectionName);
 
 			return panel;
 		}
 
 		public static Sprite[] TryGetPanelImages(string collectionName)
 		{
-			if (string.IsNullOrEmpty(collectionName))
+			if (IsTransparentPanel(collectionName))
+				return Array.Empty<Sprite>();
+
+			if (string.IsNullOrEmpty(collectionName) || collections == null)
 				return null;
+
+			collectionName = MenuCollection(collectionName);
 
 			// Cached sprite
 			if (cachedPanelSprites.TryGetValue(collectionName, out var cachedSprites))
@@ -262,6 +457,13 @@ namespace OpenRA.Graphics
 
 				// Cache the sprites
 				var sheetDensity = SheetForCollection(collection);
+				if (sheetDensity.Sheet == null)
+				{
+					sprites = MissingPanel(collectionName);
+					cachedPanelSprites.Add(collectionName, sprites);
+					return sprites;
+				}
+
 				var pr = collection.PanelRegion;
 				var ps = collection.PanelSides;
 
@@ -307,6 +509,9 @@ namespace OpenRA.Graphics
 				};
 			}
 
+			if (sprites.Length > 0 && sprites.All(sprite => sprite == null))
+				sprites = MissingPanel(collectionName);
+
 			cachedPanelSprites.Add(collectionName, sprites);
 			return sprites;
 		}
@@ -334,6 +539,7 @@ namespace OpenRA.Graphics
 
 		public static void SetDPIScale(float scale)
 		{
+			scale = IosMemoryPolicy.Current.TextureScale(scale);
 			if (dpiScale == scale)
 				return;
 

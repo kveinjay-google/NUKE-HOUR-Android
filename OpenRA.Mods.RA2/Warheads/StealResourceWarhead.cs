@@ -31,7 +31,7 @@ namespace OpenRA.Mods.RA2.Warheads
 		{
 			var source = args.SourceActor;
 			if (source == null || target.Type != TargetType.Actor || target.Actor == null ||
-				!IsValidAgainst(target.Actor, source))
+				(!IsValidAgainst(target.Actor, source) || PeaceTime.Blocks(source, target.Actor.Owner)))
 				return;
 
 			var targetResources = target.Actor.Owner.PlayerActor.Trait<PlayerResources>();

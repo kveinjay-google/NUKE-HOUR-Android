@@ -121,6 +121,7 @@ namespace OpenRA.Network
 		public int ServerPort { get; set; }
 		public string ServerName { get; set; }
 		public string RoomDescription { get; set; } = "";
+		public string InputMode { get; set; } = "any";
 		public string Region { get; set; }
 		public string Status { get; set; }
 		public string Map { get; set; }
@@ -142,6 +143,8 @@ namespace OpenRA.Network
 		public string Endpoint => IPAddress.TryParse(ServerEndpoint, out var address) &&
 			address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6
 			? $"[{ServerEndpoint}]:{ServerPort}" : $"{ServerEndpoint}:{ServerPort}";
+		public bool GuestAdmissionOpen { get; init; }
+
 		public bool IsJoinable => Ready && Status == "WAITING" && Players < MaxPlayers;
 		public string DisplaySummary => $"{ServerName} · {Map} · {Players}/{MaxPlayers} · {Region} · {Status}";
 
