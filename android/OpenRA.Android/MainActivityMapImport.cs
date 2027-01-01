@@ -376,12 +376,21 @@ public sealed partial class MainActivity
     bool CanValidatePendingMaps(RetailContentStatus status) =>
         status.CanLaunchBaseGame && ThirdPartyMapImporter.HasPending(SupportPath);
 
+    void ShowMissingBaseForMaps() => ShowMapImportMessage(StartupCopy.IsChinese
+        ? "请先补齐游戏资源；地图会保持待验证状态。" : "Complete game resource setup first. Maps remain pending until engine validation.");
+
     void ValidatePendingMaps()
     {
+        if (!hostStarted) Startup.Begin(AndroidStartupMetrics.Route.PendingMaps);
+        if (AndroidStartupMetrics.Optimized)
+        {
+            CheckLauncher(LauncherCheck.PendingMaps);
+            return;
+        }
         var status = InspectInstalledContent();
         if ((!status.CanEnterGame && !CanValidatePendingMaps(status)) || engineFailed)
         {
-            ShowMapImportMessage(StartupCopy.IsChinese ? "请先补齐游戏资源；地图会保持待验证状态。" : "Complete game resource setup first. Maps remain pending until engine validation.");
+            ShowMissingBaseForMaps();
             return;
         }
         CloseNativePage();

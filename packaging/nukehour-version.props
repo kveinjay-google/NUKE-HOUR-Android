@@ -2,7 +2,7 @@
   <PropertyGroup>
     <NukeHourPlatform>android</NukeHourPlatform>
     <NukeHourProductVersion>1.0</NukeHourProductVersion>
-    <NukeHourBuildNumber>233</NukeHourBuildNumber>
-    <NukeHourDisplayVersion>NUKE HOUR Android 1.0 (Build 233)</NukeHourDisplayVersion>
+    <NukeHourBuildNumber>235</NukeHourBuildNumber>
+    <NukeHourDisplayVersion>NUKE HOUR Android 1.0 (Build 235)</NukeHourDisplayVersion>
   </PropertyGroup>
 </Project>

@@ -12,6 +12,8 @@
   -->
   <PropertyGroup>
     <TargetFramework>net8.0-android</TargetFramework>
+    <DefineConstants Condition="'$(NukeHourStartupTrace)' == 'true'">$(DefineConstants);NUKEHOUR_STARTUP_TRACE</DefineConstants>
+    <DefineConstants Condition="'$(NukeHourStartupTimingOnly)' == 'true'">$(DefineConstants);NUKEHOUR_STARTUP_TIMING_ONLY</DefineConstants>
     <OutputType>Exe</OutputType>
     <RuntimeIdentifier>android-arm64</RuntimeIdentifier>
     <PublicClean Condition="'$(PublicClean)' == ''">true</PublicClean>

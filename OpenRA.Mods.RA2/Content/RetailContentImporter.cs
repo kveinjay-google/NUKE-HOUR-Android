@@ -91,6 +91,55 @@ namespace OpenRA.Mods.RA2.Content
 				Directory.Move(previous, current);
 		}
 
+		static string SaveStorageVersion(string supportPath)
+		{
+			const string standard = "nukehour-storage-v1";
+			const string unavailable = "无法确认当前 MOD，请重新选择后再导入 / Select a valid mod before importing saves.";
+			// Never access Platform.SupportDir before engine startup. Doing so would
+			// prevent the native launcher from overriding the default location.
+			var live = Game.ModData;
+			if (live?.Manifest?.Id == "ra2" && Path.TrimEndingDirectorySeparator(Path.GetFullPath(Platform.SupportDir)) == supportPath)
+			{
+				// The running rules are frozen until ModData is recreated.
+				if (live.Manifest.IsClassicYuri != Game.UseClassicYuri ||
+					live.RuntimeMapOverlay is LegacyModRuntimeOverlay { Fingerprint: not null, SelectedModId: null })
+					throw new InvalidDataException(unavailable);
+
+				return live.UserContentStorageVersion;
+			}
+
+			if (Game.UseClassicYuri)
+				return Manifest.ClassicYuriStorageVersion;
+
+			var directory = Path.Combine(supportPath, "Mods");
+			var selection = Path.Combine(directory, "active.txt");
+			try
+			{
+				if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0 ||
+					(File.GetAttributes(selection) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+					throw new InvalidDataException(unavailable);
+			}
+			catch (FileNotFoundException) { return standard; }
+			catch (DirectoryNotFoundException) { return standard; }
+
+			if (new FileInfo(selection).Length == 0)
+				return standard;
+
+			// Use the same bounded rules snapshot as ModData. ManagedMod.Id alone
+			// does not include adapter version or changes to installed rule bytes.
+			var overlay = new LegacyModRuntimeOverlay();
+			try { overlay.Initialize(null, directory); }
+			catch (Exception e) when (ThirdPartyMapImporter.Recoverable(e))
+			{
+				throw new InvalidDataException(unavailable, e);
+			}
+
+			if (overlay.SelectedModId == null || string.IsNullOrEmpty(overlay.Fingerprint))
+				throw new InvalidDataException(unavailable);
+
+			return RuntimeMapOverlayIdentity.StorageVersion(standard, overlay.Fingerprint);
+		}
+
 		public async Task<RetailImportResult> ImportAsync(
 			RetailImportRequest request, CancellationToken cancellationToken, Action<long, long> progress = null, Action<string> phase = null)
 		{
@@ -105,14 +154,15 @@ namespace OpenRA.Mods.RA2.Content
 					if (saves.Length != request.SourceFiles.Count)
 						return Failure(RetailImportError.UnsupportedFile, "请分别导入存档和游戏资源 / Import saves and game resources separately.");
 					var results = new List<RetailImportFileResult>();
-					// The native launcher can import saves before the engine has a ModData.
-					var storage = Game.UseClassicYuri ? Manifest.ClassicYuriStorageVersion : "nukehour-storage-v1";
+					var supportPath = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(request.ContentRoot)));
+					cancellationToken.ThrowIfCancellationRequested();
+					var storage = SaveStorageVersion(supportPath);
 					foreach (var save in saves)
 					{
 						cancellationToken.ThrowIfCancellationRequested();
 						try
 						{
-							OpenRA.Network.GameSavePackage.Import(save, Path.GetDirectoryName(Path.GetFullPath(request.ContentRoot)), "ra2", storage);
+							OpenRA.Network.GameSavePackage.Import(save, supportPath, "ra2", storage);
 							results.Add(new RetailImportFileResult(Path.GetFileName(save), save, RetailImportFileState.Imported, "存档已导入 / Save imported.", SafeLength(save)));
 						}
 						catch (Exception e) when (e is IOException || e is InvalidDataException || e is UnauthorizedAccessException || e is YamlException || e is FormatException || e is ArgumentException || e is InvalidOperationException)

@@ -23,6 +23,32 @@ namespace OpenRA.Mods.Cnc.FileSystem
 {
 	public class MixLoader : IPackageLoader
 	{
+		// A ModData owns its loader. Only reuse name lookups, never archive
+		// entries, streams or names discovered in an individual MIX.
+		internal sealed class GlobalNameCache
+		{
+			readonly HashSet<string> names;
+			readonly (string Name, uint Classic, uint Crc)[] candidates;
+
+			// The loader transfers ownership of its deduplicated global names.
+			// Larger custom databases keep all names on the original lookup path.
+			public static GlobalNameCache CreateIfBounded(HashSet<string> names) =>
+				names.Count <= 65536 ? new GlobalNameCache(names) : null;
+
+			GlobalNameCache(HashSet<string> names)
+			{
+				this.names = names;
+				candidates = new (string, uint, uint)[names.Count];
+				var i = 0;
+				foreach (var name in names)
+					candidates[i++] = (name, PackageEntry.HashFilename(name, PackageHashType.Classic),
+						PackageEntry.HashFilename(name, PackageHashType.CRC32));
+			}
+
+			public ReadOnlySpan<(string Name, uint Classic, uint Crc)> Candidates => candidates;
+			public bool Contains(string name) => names.Contains(name);
+		}
+
 		public sealed class MixFile : IReadOnlyPackage
 		{
 			public string Name { get; }
@@ -35,6 +61,9 @@ namespace OpenRA.Mods.Cnc.FileSystem
 			readonly Stream s;
 
 			public MixFile(Stream s, string filename, string[] globalFilenames)
+				: this(s, filename, globalFilenames, null) { }
+
+			internal MixFile(Stream s, string filename, string[] globalFilenames, GlobalNameCache cachedNames)
 			{
 				Name = filename;
 				this.s = s;
@@ -59,7 +88,7 @@ namespace OpenRA.Mods.Cnc.FileSystem
 						$"{filename} ({(isCncMix ? "C&C" : "RA/TS/RA2")} format, Encrypted: {isEncrypted}, DataStart: {dataStart})",
 						null, x => $"(offs={x.Offset}, len={x.Length})");
 					ValidateEntries(rawIndex.Values);
-					index = ParseIndex(rawIndex, globalFilenames);
+					index = ParseIndex(rawIndex, globalFilenames, cachedNames);
 				}
 				catch (Exception)
 				{
@@ -83,9 +112,9 @@ namespace OpenRA.Mods.Cnc.FileSystem
 				}
 			}
 
-			Dictionary<string, PackageEntry> ParseIndex(Dictionary<uint, PackageEntry> entries, string[] globalFilenames)
+			Dictionary<string, PackageEntry> ParseIndex(Dictionary<uint, PackageEntry> entries, string[] globalFilenames, GlobalNameCache cachedNames)
 			{
-				var allPossibleFilenames = new HashSet<string>(globalFilenames);
+				var uncachedFilenames = new HashSet<string>(globalFilenames);
 
 				// Try and find a local mix database
 				var dbNameClassic = PackageEntry.HashFilename("local mix database.dat", PackageHashType.Classic);
@@ -97,8 +126,8 @@ namespace OpenRA.Mods.Cnc.FileSystem
 						using (var content = GetContent(kv.Value))
 						{
 							var db = new XccLocalDatabase(content);
-							allPossibleFilenames.EnsureCapacity(allPossibleFilenames.Count + db.Entries.Length);
-							allPossibleFilenames.UnionWith(db.Entries);
+							uncachedFilenames.EnsureCapacity(uncachedFilenames.Count + db.Entries.Length);
+							uncachedFilenames.UnionWith(db.Entries);
 						}
 
 						break;
@@ -108,16 +137,28 @@ namespace OpenRA.Mods.Cnc.FileSystem
 				var classicIndex = new Dictionary<string, PackageEntry>(entries.Count);
 				var crcIndex = new Dictionary<string, PackageEntry>(entries.Count);
 
-				foreach (var filename in allPossibleFilenames)
+				void Match(string filename, uint classicHash, uint crcHash)
 				{
-					var classicHash = PackageEntry.HashFilename(filename, PackageHashType.Classic);
-					var crcHash = PackageEntry.HashFilename(filename, PackageHashType.CRC32);
-
 					if (entries.TryGetValue(classicHash, out var e))
 						classicIndex.Add(filename, e);
 
 					if (entries.TryGetValue(crcHash, out e))
 						crcIndex.Add(filename, e);
+				}
+
+				// Keep the original global-then-local order, distinct aliases
+				// and per-package format choice, including the Classic tie break.
+				if (cachedNames != null)
+					foreach (var candidate in cachedNames.Candidates)
+						Match(candidate.Name, candidate.Classic, candidate.Crc);
+
+				foreach (var filename in uncachedFilenames)
+				{
+					if (cachedNames != null && cachedNames.Contains(filename))
+						continue;
+
+					Match(filename, PackageEntry.HashFilename(filename, PackageHashType.Classic),
+						PackageEntry.HashFilename(filename, PackageHashType.CRC32));
 				}
 
 				var bestIndex = crcIndex.Count > classicIndex.Count ? crcIndex : classicIndex;
@@ -255,6 +296,13 @@ namespace OpenRA.Mods.Cnc.FileSystem
 		}
 
 		string[] globalFilenames;
+		internal GlobalNameCache CachedNames { get; private set; }
+
+#if NUKEHOUR_STARTUP_TRACE
+		long parseTicks;
+		long allocatedBytes;
+		int parsedPackages;
+#endif
 
 		bool IPackageLoader.TryParsePackage(Stream s, string filename, FS context, out IReadOnlyPackage package)
 		{
@@ -264,12 +312,33 @@ namespace OpenRA.Mods.Cnc.FileSystem
 				return false;
 			}
 
-			// Load the global mix database
-			if (globalFilenames == null && context.TryOpen("global mix database.dat", out var mixDatabase))
-				using (var db = new XccGlobalDatabase(mixDatabase))
-					globalFilenames = db.Entries.ToHashSet().ToArray();
+#if NUKEHOUR_STARTUP_TRACE
+			var beforeBytes = GC.GetAllocatedBytesForCurrentThread();
+			var start = System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
+			// A missing global database may become available after another mount.
+			if (CachedNames == null && globalFilenames == null && context.TryOpen("global mix database.dat", out var mixDatabase))
+			{
+				using var db = new XccGlobalDatabase(mixDatabase);
+				var names = db.Entries.ToHashSet();
+#if !NUKEHOUR_STARTUP_TIMING_ONLY
+				CachedNames = GlobalNameCache.CreateIfBounded(names);
+#endif
+				if (CachedNames == null)
+					globalFilenames = names.ToArray();
+			}
 
-			package = new MixFile(s, filename, globalFilenames ?? Array.Empty<string>());
+			package = new MixFile(s, filename, globalFilenames ?? Array.Empty<string>(), CachedNames);
+#if NUKEHOUR_STARTUP_TRACE
+			parseTicks += System.Diagnostics.Stopwatch.GetTimestamp() - start;
+			allocatedBytes += GC.GetAllocatedBytesForCurrentThread() - beforeBytes;
+			parsedPackages++;
+			var count = CachedNames != null ? CachedNames.Candidates.Length : globalFilenames?.Length ?? 0;
+			var message = $"NUKEHOUR_STARTUP mix packages={parsedPackages} names={count} cached={CachedNames != null} " +
+				$"totalMs={parseTicks * 1000 / System.Diagnostics.Stopwatch.Frequency} allocatedBytes={allocatedBytes}";
+			Log.Write("debug", message);
+			Console.WriteLine(message);
+#endif
 			return true;
 		}
 	}

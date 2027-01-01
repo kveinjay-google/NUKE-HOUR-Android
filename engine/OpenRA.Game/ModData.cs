@@ -79,7 +79,8 @@ namespace OpenRA
 
 			FileSystemLoader = ObjectCreator.GetLoader<IFileSystemLoader>(Manifest.FileSystem.Value, "filesystem");
 			FieldLoader.Load(FileSystemLoader, Manifest.FileSystem);
-			FileSystemLoader.Mount(ModFiles, ObjectCreator);
+			using (new OpenRA.Support.MobileStartup.Phase("mount"))
+				FileSystemLoader.Mount(ModFiles, ObjectCreator);
 			ModFiles.TrimExcess();
 			Manifest.LoadCustomData(ObjectCreator);
 
@@ -221,20 +222,24 @@ namespace OpenRA
 
 		public Map PrepareMap(string uid, SavedWorldRules savedRules = null)
 		{
+			using var phase = new Support.MobileStartup.Phase("prepare_map");
 			LoadScreen?.Display();
 
 			if (MapCache[uid].Status != MapStatus.Available)
 				throw new InvalidDataException($"Invalid map uid: {uid}");
 
 			Map map;
+			using (new OpenRA.Support.MobileStartup.Phase("map_data"))
 			using (new Support.PerfTimer("Map"))
-				map = new Map(this, MapCache[uid].Package, deferShellSprites: Platform.IsIOS, savedRules: savedRules);
+				map = new Map(this, MapCache[uid].Package, deferShellSprites: Support.MobileStartup.CanDefer(Platform.CurrentPlatform), savedRules: savedRules);
 
 			try
 			{
 				// Reinitialize all our assets
-				InitializeLoaders(map);
-				map.Sequences.LoadSprites();
+				using (new OpenRA.Support.MobileStartup.Phase("map_loaders"))
+					InitializeLoaders(map);
+				using (new OpenRA.Support.MobileStartup.Phase("sprites"))
+					map.Sequences.LoadSprites();
 				if (Platform.UsesMobileLayout)
 				{
 					var sheets = map.Sequences.SpriteCache.SheetBuilders;
@@ -243,6 +248,7 @@ namespace OpenRA
 				}
 
 				// Load music with map assets mounted
+				using (new OpenRA.Support.MobileStartup.Phase("music"))
 				using (new Support.PerfTimer("Map.Music"))
 					foreach (var entry in map.Rules.Music)
 						entry.Value.Load(map);

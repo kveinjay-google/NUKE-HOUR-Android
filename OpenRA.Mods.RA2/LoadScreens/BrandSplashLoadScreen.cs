@@ -105,6 +105,11 @@ namespace OpenRA.Mods.RA2.LoadScreens
 			// UIKit already presents the native launch cover until the first engine
 			// frame. Do not decode/upload a hidden wallpaper or synchronously present
 			// intermediate SDL frames underneath it. Later match loads keep their UI.
+			// The Android progress page also covers SDL. Avoid a second
+			// PNG decode, texture upload and present until it detaches.
+			if (Platform.IsAndroid && ImportProgressChanged != null)
+				return;
+
 			if (Platform.IsIOS && !startupComplete)
 				return;
 

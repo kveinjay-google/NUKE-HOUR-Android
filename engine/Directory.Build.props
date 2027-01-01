@@ -46,6 +46,11 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <DefineConstants Condition="'$(NukeHourStartupTrace)' == 'true'">$(DefineConstants);NUKEHOUR_STARTUP_TRACE</DefineConstants>
+    <DefineConstants Condition="'$(NukeHourStartupTimingOnly)' == 'true'">$(DefineConstants);NUKEHOUR_STARTUP_TIMING_ONLY</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <!-- Work around an issue where Rider does not detect files in the project root using the default glob -->
     <Compile Include="**/*.cs" Exclude="$(DefaultItemExcludes)" />

@@ -17,6 +17,11 @@ public sealed partial class MainActivity
     void ShowImportManagement()
     {
         CloseNativePage();
+        BuildImportManagement(null);
+    }
+
+    void BuildImportManagement(LauncherState? known)
+    {
         RefreshNativeLanguage();
         if (startupOverlay != null)
             rootLayout?.RemoveView(startupOverlay);
@@ -29,20 +34,21 @@ public sealed partial class MainActivity
         PopulateResourceHome(panel, true);
         startupOverlay = page;
         rootLayout?.AddView(page, new FrameLayout.LayoutParams(-1, -1));
-        RefreshImportManagement();
+        RefreshImportManagement(known: known);
     }
 
-    void RefreshImportManagement(string? message = null)
+    void RefreshImportManagement(string? message = null, LauncherState? known = null)
     {
-        var status = InspectInstalledContent();
+        var status = known?.Status ?? InspectInstalledContent();
+        var pending = known?.Pending ?? CanValidatePendingMaps(status);
         var chinese = StartupCopy.IsChinese;
         RefreshResourceRows(status);
-        if (enterGameButton != null) enterGameButton.Enabled = returnToGame || status.CanEnterGame || CanValidatePendingMaps(status);
+        if (enterGameButton != null) enterGameButton.Enabled = returnToGame || status.CanEnterGame || pending;
         var missing = string.Join(", ", status.MissingBaseFiles.Concat(status.MissingAudioFiles).Distinct());
         if (importStatusLabel != null)
             importStatusLabel.Text = message ?? (status.CanEnterGame
                 ? (chinese ? "资源已就绪" : "Resources ready")
-                : CanValidatePendingMaps(status)
+                : pending
                 ? (chinese ? "基础资源已就绪，地图待引擎验证。请进入游戏完成地图检查。" : "Base resources are ready; enter the game to complete map validation.")
                 : (chinese ? "仍需补充资源：" : "Additional resources required: ") + (missing.Length > 0 ? missing : StartupCopy.Current.MissingMaps));
     }

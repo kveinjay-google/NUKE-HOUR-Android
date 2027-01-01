@@ -1,0 +1,248 @@
+{
+  "abi": "android-arm64",
+  "additionalFrozenInputs": [
+    "android/native/tests/bitmap-pixels-test.c",
+    "android/tests/test_gles3_feature_contract.py",
+    "engine/OpenRA.Platforms.Default/OpenRA.Platforms.Default.dll.config",
+    "packaging/tests/test_android_document_picker.py",
+    "packaging/tests/test_android_local_session_lifecycle.py",
+    "packaging/tests/test_android_video_native_pixels.py",
+    "packaging/tests/test_ingame_save_browser.py",
+    "packaging/tests/test_mobile_memory_startup.py",
+    "packaging/tests/test_save_compatibility_gate.py"
+  ],
+  "compileTarget": "net8.0-android",
+  "directPackageReferences": {
+    "DiscordRichPresence": {
+      "declaredIn": [
+        "engine/OpenRA.Mods.Common/OpenRA.Mods.Common.csproj"
+      ],
+      "version": "1.2.1.24"
+    },
+    "Linguini.Bundle": {
+      "declaredIn": [
+        "engine/OpenRA.Game/OpenRA.Game.csproj"
+      ],
+      "version": "0.8.1"
+    },
+    "MP3Sharp": {
+      "declaredIn": [
+        "engine/OpenRA.Mods.Common/OpenRA.Mods.Common.csproj"
+      ],
+      "version": "1.0.5"
+    },
+    "Microsoft.Extensions.DependencyModel": {
+      "declaredIn": [
+        "engine/OpenRA.Game/OpenRA.Game.csproj"
+      ],
+      "version": "6.0.2"
+    },
+    "Microsoft.NET.Test.Sdk": {
+      "declaredIn": [
+        "engine/OpenRA.Test/OpenRA.Test.csproj"
+      ],
+      "version": "17.10.0"
+    },
+    "Microsoft.Win32.Registry": {
+      "declaredIn": [
+        "engine/OpenRA.Mods.Common/OpenRA.Mods.Common.csproj"
+      ],
+      "version": "5.0.0"
+    },
+    "Mono.NAT": {
+      "declaredIn": [
+        "engine/OpenRA.Game/OpenRA.Game.csproj"
+      ],
+      "version": "3.0.4"
+    },
+    "NUnit": {
+      "declaredIn": [
+        "engine/OpenRA.Test/OpenRA.Test.csproj"
+      ],
+      "version": "3.13.3"
+    },
+    "NUnit.Console": {
+      "declaredIn": [
+        "engine/OpenRA.Test/OpenRA.Test.csproj"
+      ],
+      "version": "3.16.3"
+    },
+    "NUnit3TestAdapter": {
+      "declaredIn": [
+        "engine/OpenRA.Test/OpenRA.Test.csproj"
+      ],
+      "version": "4.5.0"
+    },
+    "NVorbis": {
+      "declaredIn": [
+        "engine/OpenRA.Mods.Common/OpenRA.Mods.Common.csproj"
+      ],
+      "version": "0.10.5"
+    },
+    "NuGet.CommandLine": {
+      "declaredIn": [
+        "engine/OpenRA.Mods.Common/OpenRA.Mods.Common.csproj"
+      ],
+      "version": "6.12.1"
+    },
+    "OpenRA-Eluant": {
+      "declaredIn": [
+        "engine/OpenRA.Game/OpenRA.Game.csproj"
+      ],
+      "version": "1.0.22"
+    },
+    "OpenRA-Freetype6": {
+      "declaredIn": [
+        "engine/OpenRA.Platforms.Default/OpenRA.Platforms.Default.csproj"
+      ],
+      "version": "1.0.11"
+    },
+    "OpenRA-FuzzyLogicLibrary": {
+      "declaredIn": [
+        "engine/OpenRA.Mods.Common/OpenRA.Mods.Common.csproj"
+      ],
+      "version": "1.0.1"
+    },
+    "OpenRA-OpenAL-CS": {
+      "declaredIn": [
+        "engine/OpenRA.Platforms.Default/OpenRA.Platforms.Default.csproj"
+      ],
+      "version": "1.0.22"
+    },
+    "OpenRA-SDL2-CS": {
+      "declaredIn": [
+        "engine/OpenRA.Platforms.Default/OpenRA.Platforms.Default.csproj"
+      ],
+      "version": "1.0.42"
+    },
+    "Pfim": {
+      "declaredIn": [
+        "engine/OpenRA.Mods.Common/OpenRA.Mods.Common.csproj"
+      ],
+      "version": "0.11.3"
+    },
+    "Roslynator.Analyzers": {
+      "declaredIn": [
+        "engine/Directory.Build.props"
+      ],
+      "version": "4.2.0"
+    },
+    "Roslynator.Formatting.Analyzers": {
+      "declaredIn": [
+        "engine/Directory.Build.props"
+      ],
+      "version": "4.2.0"
+    },
+    "SharpZipLib": {
+      "declaredIn": [
+        "engine/OpenRA.Game/OpenRA.Game.csproj"
+      ],
+      "version": "1.4.2"
+    },
+    "StyleCop.Analyzers": {
+      "declaredIn": [
+        "engine/Directory.Build.props"
+      ],
+      "version": "1.2.0-beta.435"
+    },
+    "System.Collections.Immutable": {
+      "declaredIn": [
+        "engine/OpenRA.Game/OpenRA.Game.csproj"
+      ],
+      "version": "6.0.0"
+    },
+    "System.Runtime.Loader": {
+      "declaredIn": [
+        "engine/OpenRA.Game/OpenRA.Game.csproj"
+      ],
+      "version": "4.3.0"
+    },
+    "System.Threading.Channels": {
+      "declaredIn": [
+        "engine/OpenRA.Game/OpenRA.Game.csproj"
+      ],
+      "version": "6.0.0"
+    },
+    "TagLibSharp": {
+      "declaredIn": [
+        "engine/OpenRA.Mods.Common/OpenRA.Mods.Common.csproj"
+      ],
+      "version": "2.3.0"
+    },
+    "rix0rrr.BeaconLib": {
+      "declaredIn": [
+        "engine/OpenRA.Mods.Common/OpenRA.Mods.Common.csproj"
+      ],
+      "version": "1.0.2"
+    }
+  },
+  "generatedProps": "NukeHourAndroidAssetsProps",
+  "generatedValidatorInput": "EngineAssembly",
+  "nativeOutputs": [
+    "android/OpenRA.Android/native/arm64-v8a/libSDL2.so",
+    "android/OpenRA.Android/native/arm64-v8a/libfreetype6.so",
+    "android/OpenRA.Android/native/arm64-v8a/libnukehour_video_pixels.so"
+  ],
+  "omittedLauncherIcon": "android/OpenRA.Android/Resources/mipmap-nodpi/nuke_hour.png",
+  "omittedRuntimeFiles": 2282,
+  "projects": {
+    "OpenRA.Mods.RA2/OpenRA.Mods.RA2.csproj": [
+      "engine/AUTHORS",
+      "engine/Directory.Build.props",
+      "engine/OpenRA.Game/OpenRA.Game.csproj",
+      "engine/OpenRA.Mods.Cnc/OpenRA.Mods.Cnc.csproj",
+      "engine/OpenRA.Mods.Common/OpenRA.Mods.Common.csproj"
+    ],
+    "android/OpenRA.Android/OpenRA.Android.csproj": [
+      "OpenRA.Mods.RA2/OpenRA.Mods.RA2.csproj",
+      "android/OpenRA.Android/LanImport/index.html",
+      "android/OpenRA.Android/java/fi/iki/elonen/LICENSE-NanoHTTPD.txt",
+      "android/OpenRA.Platforms.Android/OpenRA.Platforms.Android.csproj",
+      "engine/OpenRA.Game/OpenRA.Game.csproj",
+      "engine/OpenRA.Mods.Cnc/OpenRA.Mods.Cnc.csproj",
+      "engine/OpenRA.Mods.Common/OpenRA.Mods.Common.csproj",
+      "packaging/nukehour-version.props"
+    ],
+    "android/OpenRA.Platforms.Android/OpenRA.Platforms.Android.csproj": [
+      "android/OpenRA.Platforms.Android/AndroidHapticEngine.cs",
+      "android/OpenRA.Platforms.Android/AndroidPlatform.cs",
+      "android/OpenRA.Platforms.Android/AndroidSoundEngine.cs",
+      "android/SDL2-CS/SDL2-CS.csproj",
+      "engine/OpenRA.Game/OpenRA.Game.csproj"
+    ],
+    "android/SDL2-CS/SDL2-CS.csproj": [
+      "ios/SDL2-CS/src/SDL2.cs"
+    ],
+    "engine/Directory.Build.props": [],
+    "engine/OpenRA.Game/OpenRA.Game.csproj": [],
+    "engine/OpenRA.Mods.Cnc/OpenRA.Mods.Cnc.csproj": [
+      "engine/OpenRA.Game/OpenRA.Game.csproj",
+      "engine/OpenRA.Mods.Common/OpenRA.Mods.Common.csproj"
+    ],
+    "engine/OpenRA.Mods.Common/OpenRA.Mods.Common.csproj": [
+      "engine/OpenRA.Game/OpenRA.Game.csproj",
+      "engine/OpenRA.Mods.Common/Saves/snapshot-schema-v1.json"
+    ],
+    "engine/OpenRA.Platforms.Default/OpenRA.Platforms.Default.csproj": [
+      "engine/OpenRA.Game/OpenRA.Game.csproj",
+      "engine/OpenRA.Platforms.Default/OpenRA.Platforms.Default.dll.config"
+    ],
+    "engine/OpenRA.Test/OpenRA.Test.csproj": [
+      "OpenRA.Mods.RA2/OpenRA.Mods.RA2.csproj",
+      "android/OpenRA.Android/AndroidVideoPixels.cs",
+      "engine/OpenRA.Game/OpenRA.Game.csproj",
+      "engine/OpenRA.Mods.Common/OpenRA.Mods.Common.csproj",
+      "engine/OpenRA.Platforms.Default/OpenRA.Platforms.Default.csproj",
+      "ios/OpenRA.Platforms.iOS/IosNearbyGameService.cs",
+      "ios/OpenRA.iOS/IosBackgroundTaskLease.cs"
+    ],
+    "engine/OpenRA.Utility/OpenRA.Utility.csproj": [
+      "engine/OpenRA.Game/OpenRA.Game.csproj"
+    ],
+    "packaging/android/ValidateMiniYaml/ValidateMiniYaml.csproj": [],
+    "packaging/nukehour-version.props": [],
+    "packaging/tools/save_schema/SaveSchemaAudit.csproj": [
+      "engine/OpenRA.Mods.Common/Saves/SnapshotResourceFields.cs"
+    ]
+  }
+}

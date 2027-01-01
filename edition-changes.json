@@ -4,12 +4,12 @@
     "standard": "fd00aa9367c6b8fc9538d89676557a9524cc71854a0c14fa439160ced5a503a2"
   },
   "android/OpenRA.Android/MainActivity.cs": {
-    "deluxe": "872d66ac5688e262cec6efc25ddae1499d255e0da0d1ce1de80c1a5149dd538c",
-    "standard": "22c35a4853392df77ab926e30ccf8daef392a718949932dcfca32cff159617d6"
+    "deluxe": "c5848c162eb1093ab098d144fa52d65cb2890eb72b3d9e19c1bba00f29c733b5",
+    "standard": "71eb64271a4304cc59d6aa2f851187b1980737f71c4bbf93d8527452f11e5b4e"
   },
   "android/OpenRA.Android/OpenRA.Android.csproj": {
-    "deluxe": "ca2c07d1d3f16e2885a5a3aa616a1df3c923df4816ef331d5b742e64187e0920",
-    "standard": "fee968d17d2ef09a4bbb258ff5a8015bb6389a1b84d8131d95578b12a085f0d2"
+    "deluxe": "7c8c2260a2d1f11a3dc5ec3430aaa0738bc23c0d40e5156fdb623396caffeaa1",
+    "standard": "e2a4fec83225c81a6801a7f502d0fca3183f5bd0ddd61efdc7852d43bb01d610"
   },
   "android/OpenRA.Android/Properties/AndroidManifest.xml": {
     "deluxe": "ebfe3791182b3f507ffc25c126ae83df0cbf921a2972016d5ec8a1e9af42c46b",

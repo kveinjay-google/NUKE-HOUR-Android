@@ -15,7 +15,6 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
-using System.Security.Cryptography;
 using OpenRA.FileSystem;
 using OpenRA.Mods.RA2.UtilityCommands;
 
@@ -75,6 +74,8 @@ namespace OpenRA.Mods.RA2.Content
 				throw new ArgumentException("A campaign cache directory is required.", nameof(destinationRoot));
 
 			Directory.CreateDirectory(destinationRoot);
+			var pass = new RetailInstallPass(Path.Combine(
+				Platform.SupportDir, "Cache", modData.Manifest.Id + "-retail-campaign-v1", "validated.bin"));
 			var discovered = 0;
 			var installed = 0;
 			var available = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -108,16 +109,16 @@ namespace OpenRA.Mods.RA2.Content
 					{
 						using var source = package.GetStream(sourceName) ??
 							throw new InvalidDataException("The campaign map entry could not be opened.");
-						if (InstallMission(modData, source, sourceName, mission, destinationRoot))
+						if (InstallMission(modData, source, sourceName, mission, destinationRoot, pass))
 							installed++;
-						if (IsValidMission(Path.Combine(destinationRoot, mission.Id + ".oramap"), mission.Id))
+						if (RetailInstallPass.TimingOnly && CheckAvailable(pass, destinationRoot, mission.Id))
 							available.Add(mission.Id);
 					}
 					catch (Exception e) when (
-						e is IOException || e is InvalidDataException || e is ArgumentException)
+						e is IOException or InvalidDataException or ArgumentException or UnauthorizedAccessException)
 					{
 						failures.Add($"{archiveName}:{sourceName} ({e.GetType().Name}: {e.Message})");
-						if (IsValidMission(Path.Combine(destinationRoot, mission.Id + ".oramap"), mission.Id))
+						if (RetailInstallPass.TimingOnly && CheckAvailable(pass, destinationRoot, mission.Id))
 							available.Add(mission.Id);
 					}
 					finally { progress?.Invoke(++completed, total, mission.Id); }
@@ -127,9 +128,10 @@ namespace OpenRA.Mods.RA2.Content
 			// Count valid files from earlier sessions even when the source archives are
 			// temporarily unavailable. This keeps imported campaigns usable offline.
 			foreach (var mission in RetailCampaignCatalog.Missions)
-				if (IsValidMission(Path.Combine(destinationRoot, mission.Id + ".oramap"), mission.Id))
+				if (CheckAvailable(pass, destinationRoot, mission.Id))
 					available.Add(mission.Id);
 
+			pass.Finish("campaigns");
 			Log.Write("debug", $"Retail campaign import: discovered={discovered}, installed={installed}, available={available.Count}, failed={failures.Count}");
 			foreach (var failure in failures.Take(24))
 				Log.Write("debug", $"Retail campaign import skipped {failure}");
@@ -146,32 +148,33 @@ namespace OpenRA.Mods.RA2.Content
 			Stream source,
 			string sourceName,
 			RetailCampaignMission mission,
-			string destinationRoot)
+			string destinationRoot,
+			RetailInstallPass pass)
 		{
-			using var buffer = new MemoryStream();
-			source.CopyTo(buffer);
-			var bytes = buffer.ToArray();
-			var hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+			using var input = pass.ReadSource(source, out var hash);
 			var identity = CacheIdentity(hash, mission.CompatibilityRevision);
 			var destination = Path.Combine(destinationRoot, mission.Id + ".oramap");
 			var identityPath = Path.Combine(destinationRoot, mission.Id + ".cache");
 
-			if (IsValidMission(destination, mission.Id) &&
-				File.Exists(identityPath) &&
-				File.ReadAllText(identityPath).Trim().Equals(identity, StringComparison.Ordinal))
+			bool Validate(Stream file) => TryValidateMission(file, mission.Id, out _, hash);
+			bool IdentityMatches() => ReadIdentity(identityPath) == identity;
+
+			if (RetailInstallPass.TimingOnly
+				? pass.Check(destination, identity, Validate) && IdentityMatches()
+				: IdentityMatches() && pass.Check(destination, identity, Validate))
 				return false;
 
 			var staging = destination + ".staging-" + Guid.NewGuid().ToString("N");
 			var identityStaging = identityPath + ".staging-" + Guid.NewGuid().ToString("N");
 			try
 			{
-				ImportRA2MapCommand.ConvertMissionMap(
-					modData,
-					new MemoryStream(bytes, writable: false),
-					sourceName,
-					staging,
-					mission);
-				if (!TryValidateMission(staging, mission.Id, out var validationError))
+				pass.Conversion.Start();
+				try { ImportRA2MapCommand.ConvertMissionMap(modData, input, sourceName, staging, mission); }
+				finally { pass.Conversion.Stop(); }
+
+				var validationError = string.Empty;
+				bool ValidateReplacement(Stream file) => TryValidateMission(file, mission.Id, out validationError, hash);
+				if (!pass.CheckStaging(staging, ValidateReplacement, out var digest))
 				{
 					throw new InvalidDataException(
 						$"Converted campaign mission {mission.Id} failed validation: {validationError}");
@@ -180,6 +183,7 @@ namespace OpenRA.Mods.RA2.Content
 				File.WriteAllText(identityStaging, identity + Environment.NewLine);
 				File.Move(staging, destination, true);
 				File.Move(identityStaging, identityPath, true);
+				pass.Confirm(destination, identity, digest);
 				return true;
 			}
 			finally
@@ -191,21 +195,36 @@ namespace OpenRA.Mods.RA2.Content
 			}
 		}
 
-		static bool IsValidMission(string path, string missionId)
-			=> TryValidateMission(path, missionId, out _);
-
-		static bool TryValidateMission(string path, string missionId, out string error)
+		static string ReadIdentity(string path)
 		{
-			error = "unknown validation error";
 			if (!File.Exists(path))
+				return null;
+
+			using var file = File.OpenRead(path);
+			return file.Length is > 0 and <= 256 ? file.ReadASCII((int)file.Length).Trim() : null;
+		}
+
+		static bool CheckAvailable(RetailInstallPass pass, string root, string missionId)
+		{
+			bool ValidateOffline(Stream file)
 			{
-				error = "package does not exist";
-				return false;
+				// A valid source digest is still useful without mounted archives.
+				// A missing sidecar does not disable structural offline validation.
+				var marker = ReadIdentity(Path.Combine(root, missionId + ".cache"));
+				var hash = marker != null && marker.IndexOf("-compat-", StringComparison.Ordinal) == 64 &&
+					marker.Take(64).All(Uri.IsHexDigit) ? marker[..64] : null;
+				return TryValidateMission(file, missionId, out _, hash);
 			}
 
+			return pass.Check(Path.Combine(root, missionId + ".oramap"), null, ValidateOffline);
+		}
+
+		static bool TryValidateMission(Stream file, string missionId, out string error, string sourceHash = null)
+		{
+			error = "unknown validation error";
 			try
 			{
-				using var archive = ZipFile.OpenRead(path);
+				using var archive = new ZipArchive(file, ZipArchiveMode.Read, leaveOpen: true);
 				var entries = archive.Entries.Select(entry => entry.FullName).ToArray();
 				var yamlEntry = archive.Entries.FirstOrDefault(entry =>
 					entry.FullName.Equals("map.yaml", StringComparison.OrdinalIgnoreCase));
@@ -237,17 +256,9 @@ namespace OpenRA.Mods.RA2.Content
 					return false;
 				}
 
-				using var reader = new StreamReader(yamlEntry.Open());
-				var mapYaml = reader.ReadToEnd();
-				var rulesYaml = string.Join("\n", archive.Entries
-					.Where(entry => entry.FullName.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase) &&
-						!entry.FullName.Equals("map.yaml", StringComparison.OrdinalIgnoreCase))
-					.Select(entry =>
-					{
-						using var rulesReader = new StreamReader(entry.Open());
-						return rulesReader.ReadToEnd();
-					}));
-				var runtimeYaml = mapYaml + "\n" + rulesYaml;
+				var bytes = RetailGeneratedPackage.Validate(archive, campaign: true, sourceHash);
+				var mapYaml = System.Text.Encoding.UTF8.GetString(bytes);
+				var runtime = mapYaml.Split('\n').Select(line => line.Trim()).ToHashSet(StringComparer.Ordinal);
 				var playableSlots = mapYaml.Split('\n').Count(line =>
 					line.Trim().Equals("Playable: True", StringComparison.OrdinalIgnoreCase));
 				if (playableSlots != 1)
@@ -260,22 +271,22 @@ namespace OpenRA.Mods.RA2.Content
 					error = "mission visibility is missing";
 					return false;
 				}
-				if (!runtimeYaml.Contains("RetailCampaignRuntime:", StringComparison.Ordinal))
+				if (!runtime.Contains("RetailCampaignRuntime:"))
 				{
 					error = "campaign runtime trait is missing";
 					return false;
 				}
-				if (!runtimeYaml.Contains($"Mission: {missionId}", StringComparison.Ordinal))
+				if (!runtime.Contains($"Mission: {missionId}"))
 				{
 					error = "campaign mission identity is missing";
 					return false;
 				}
-				if (!runtimeYaml.Contains($"MissionId: {missionId}", StringComparison.Ordinal))
+				if (!runtime.Contains($"MissionId: {missionId}"))
 				{
 					error = "campaign browser mission identity is missing";
 					return false;
 				}
-				if (!runtimeYaml.Contains($"BrowserTitle: mission-{missionId}-title", StringComparison.Ordinal))
+				if (!runtime.Contains($"BrowserTitle: mission-{missionId}-title"))
 				{
 					error = "campaign browser title is missing";
 					return false;
@@ -300,7 +311,7 @@ namespace OpenRA.Mods.RA2.Content
 				error = string.Empty;
 				return true;
 			}
-			catch (InvalidDataException e)
+			catch (Exception e) when (e is InvalidDataException or YamlException or ArgumentException or OverflowException)
 			{
 				error = e.Message;
 				return false;

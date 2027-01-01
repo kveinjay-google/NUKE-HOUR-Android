@@ -1,0 +1,48 @@
+{
+  "reference": "Apple 235d settings and save browser with Android compact sidebar and keyboard support",
+  "normalization": "Platform.IsIOS -> Platform.UsesMobileLayout, System.OperatingSystem.IsAndroid() -> Platform.IsAndroid",
+  "files": {
+    "engine/OpenRA.Mods.Common/Widgets/Logic/Settings/SettingsUtils.cs": "644224071035ad31811e37159641b84bf0fe9edd0954d099000726d28c6aca9b",
+    "engine/OpenRA.Mods.Common/Widgets/Logic/Settings/IosSettingsVisibilityPolicy.cs": "5f772f10794ab280c708da49aa0f187b07a24c51c7b2e15e7e07b1c036141648",
+    "engine/OpenRA.Mods.Common/Widgets/Logic/Settings/InputSettingsLogic.cs": "673d995fa06c758fb101d38747053cda4231c0e8bfbea422af14b0d1e77a91dc",
+    "engine/OpenRA.Mods.Common/Widgets/Logic/Settings/HotkeysSettingsLogic.cs": "cba0676cb902c642c7b8dc39364a89d3196d94a13ddb9095178f61042bf88bd6",
+    "engine/OpenRA.Mods.Common/Widgets/Logic/Settings/IosSettingsLayout.cs": "84241026dbcc854ff750e29dfcbe2b52059ba946346670f4ec7b3bc09fe68697",
+    "engine/OpenRA.Mods.Common/Widgets/Logic/Settings/AdvancedSettingsLogic.cs": "0157113f9395b598ce2f582e08a137c3fa297709ff6443fc03443843834aaf33",
+    "engine/OpenRA.Mods.Common/Widgets/Logic/Settings/AudioSettingsLogic.cs": "46970cbd7dacdd1e461306d1dc5520df74bea3a32f6f7df5fc970f29613e41a8",
+    "engine/OpenRA.Mods.Common/Widgets/Logic/Settings/DisplaySettingsLogic.cs": "674f6fe564a94b52ccdce321e56fe3474521019eff76aac92d36c43882815bd5",
+    "engine/OpenRA.Mods.Common/Widgets/Logic/Settings/SettingsLogic.cs": "9f6395640e5b40f3f5634fd7c14d1ba0ca2efd19ab27c56ace8d492e87d27574",
+    "mods/ra2/chrome/settings.yaml": "71836bd78783e6a8935da60870986cbaecf297a6508bd261b73534f4e2232bd4",
+    "mods/ra2/chrome/settings-display.yaml": "72a745adb73d2e7c0f41263607d1d24f0a64270d57ec45b1acb4225a6d4773b5",
+    "mods/ra2/chrome/settings-input.yaml": "6034d163ecd9c43e105739fbee0cba53f6e5fe24d261a9fd85ee8b155190b326",
+    "mods/ra2/chrome/settings-hotkeys.yaml": "193ca61957bebef1fe61099adcd262ac6b740240ff4295f1fdc22ff78f7aac0c",
+    "mods/ra2/chrome/settings-audio.yaml": "13de47fee6dd1bd49b3831261e847e415e07affcdfac0536a8f3fafc27e667a5",
+    "mods/ra2/chrome/settings-advanced.yaml": "fe58a3721a2b53710757e26a8409133a9848b76cb54c02d38abf7a5913771e7c",
+    "engine/OpenRA.Mods.Common/Widgets/Logic/GameSaveBrowserLogic.cs": "c61332b20b3a34434fe73ef2393d488c28047518abb7123f74f502f988eb3561",
+    "mods/ra2/chrome/gamesave-browser.yaml": "f92da513134abefd4da20d5330b390babac1fd6e1eddd947ee091d41792b8135",
+    "mods/ra2/chrome/gamesave-loading.yaml": "c27a0d8551b22f32b8ac8506bce6d29be08bc6963565d438103c7ef8ffd8873d"
+  },
+  "ios_source_files": {
+    "engine/OpenRA.Mods.Common/Widgets/Logic/Settings/SettingsUtils.cs": "644224071035ad31811e37159641b84bf0fe9edd0954d099000726d28c6aca9b",
+    "engine/OpenRA.Mods.Common/Widgets/Logic/Settings/IosSettingsVisibilityPolicy.cs": "5f772f10794ab280c708da49aa0f187b07a24c51c7b2e15e7e07b1c036141648",
+    "engine/OpenRA.Mods.Common/Widgets/Logic/Settings/InputSettingsLogic.cs": "2be513ffbed5b40d3c89c90c1fd7e3201d10cdeb5ade867eb42b59b97b999f94",
+    "engine/OpenRA.Mods.Common/Widgets/Logic/Settings/HotkeysSettingsLogic.cs": "661b0e145239c1fe1d99e494986aa3e23419e16f05c8d2594c6620c75483eb66",
+    "engine/OpenRA.Mods.Common/Widgets/Logic/Settings/IosSettingsLayout.cs": "84241026dbcc854ff750e29dfcbe2b52059ba946346670f4ec7b3bc09fe68697",
+    "engine/OpenRA.Mods.Common/Widgets/Logic/Settings/AdvancedSettingsLogic.cs": "c49a39c30897ecd1cc80c6cc798de02f14ebc9ea55450d2466ebd0269c632bd1",
+    "engine/OpenRA.Mods.Common/Widgets/Logic/Settings/AudioSettingsLogic.cs": "ef3cc22796cafd37e3b7517bfbfb122db9c0a75f44d22ceec7efc15a8b25175c",
+    "engine/OpenRA.Mods.Common/Widgets/Logic/Settings/DisplaySettingsLogic.cs": "9900a716ca56f664c0cb930edcad30700f27bd1f0060d42ad414c1bd166514eb",
+    "engine/OpenRA.Mods.Common/Widgets/Logic/Settings/SettingsLogic.cs": "2fdd5dda39a7773d1c6d88dead78581e306d510a81f131dc1db2a65f83e25f8d",
+    "mods/ra2/chrome/settings.yaml": "71836bd78783e6a8935da60870986cbaecf297a6508bd261b73534f4e2232bd4",
+    "mods/ra2/chrome/settings-display.yaml": "72a745adb73d2e7c0f41263607d1d24f0a64270d57ec45b1acb4225a6d4773b5",
+    "mods/ra2/chrome/settings-input.yaml": "6034d163ecd9c43e105739fbee0cba53f6e5fe24d261a9fd85ee8b155190b326",
+    "mods/ra2/chrome/settings-hotkeys.yaml": "193ca61957bebef1fe61099adcd262ac6b740240ff4295f1fdc22ff78f7aac0c",
+    "mods/ra2/chrome/settings-audio.yaml": "13de47fee6dd1bd49b3831261e847e415e07affcdfac0536a8f3fafc27e667a5",
+    "mods/ra2/chrome/settings-advanced.yaml": "fe58a3721a2b53710757e26a8409133a9848b76cb54c02d38abf7a5913771e7c",
+    "engine/OpenRA.Mods.Common/Widgets/Logic/GameSaveBrowserLogic.cs": "c61332b20b3a34434fe73ef2393d488c28047518abb7123f74f502f988eb3561",
+    "mods/ra2/chrome/gamesave-browser.yaml": "f92da513134abefd4da20d5330b390babac1fd6e1eddd947ee091d41792b8135",
+    "mods/ra2/chrome/gamesave-loading.yaml": "c27a0d8551b22f32b8ac8506bce6d29be08bc6963565d438103c7ef8ffd8873d"
+  },
+  "reviewedAndroid206Corrections": [
+    "Mobile settings use nine direct circular preset swatches on every screen size.",
+    "Shared approved button interiors, centered player name, control row clearance and audio/display value identity, verified against current iOS source on 2026-12-04."
+  ]
+}

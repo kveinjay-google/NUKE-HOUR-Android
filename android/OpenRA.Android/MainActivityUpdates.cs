@@ -13,7 +13,7 @@ namespace OpenRA.Android;
 public sealed partial class MainActivity
 {
     bool updateCheckRunning;
-    bool updateActivityResumed;
+    volatile bool updateActivityResumed;
     volatile bool updateSafeMenu;
     long updateMenuNextCheck;
     AlertDialog? updateNotice;
@@ -47,13 +47,68 @@ public sealed partial class MainActivity
             updateStatusDialog.SetMessage(UpdateStatusText(result));
     }
 
-    // Called on the engine thread. Only a boolean crosses to the Android UI thread.
+    int? firstMenuFrame;
+    int menuReadyPosted;
+    long nextMenuReadyProbe;
+
+    // SwitchMenu can report true while constructing the widgets. Require a later
+    // engine tick after a render, plus the live launcher button and a clear UI.
+    // Never transfer engine widget references to the native thread.
+    void ObserveStartupMenu(bool safe, bool changed, long now)
+    {
+        if (!safe) { firstMenuFrame = null; return; }
+        if (changed) Startup.Detail("menu_signal");
+        if (!updateActivityResumed || Game.Renderer == null || Game.Renderer.WindowIsSuspended ||
+            Game.OrderManager?.World?.Type != WorldType.Shellmap)
+        {
+            firstMenuFrame = null;
+            return;
+        }
+        if (firstMenuFrame == null) { firstMenuFrame = Game.RenderFrame; return; }
+        if (Game.RenderFrame == firstMenuFrame || now < nextMenuReadyProbe ||
+            Volatile.Read(ref menuReadyPosted) != 0) return;
+
+        nextMenuReadyProbe = now + 200;
+        var window = global::OpenRA.Widgets.Ui.CurrentWindow();
+        if (window != null && window.Id != "MAINMENU") return;
+        var root = global::OpenRA.Widgets.Ui.Root.GetOrNull("MAINMENU");
+        if (root == null || !root.IsVisible()) return;
+        var front = root.GetOrNull("SOVIET_FRONT");
+        var soviet = front != null && front.IsVisible();
+        var menu = soviet ? front?.GetOrNull("FRONT_ACTIONS") : root.GetOrNull("MAIN_MENU");
+        if (menu == null || !menu.IsVisible()) return;
+        // The first page opens single-player. Load lives on the next page.
+        var route = soviet ? menu.GetOrNull("FRONT_SINGLEPLAYER") : menu.GetOrNull("SINGLEPLAYER_BUTTON");
+        if (route is not global::OpenRA.Widgets.InputWidget button ||
+            !button.IsVisible() || button.IsDisabled() || button.Bounds.Width <= 0 || button.Bounds.Height <= 0)
+            return;
+
+        Volatile.Write(ref menuReadyPosted, 1);
+        RunOnUiThread(() =>
+        {
+            try
+            {
+                if (IsDestroyed || IsFinishing || !updateActivityResumed || !HasWindowFocus || !updateSafeMenu ||
+                    engineFailed || !hostStarted || gameStartupVisible || startupOverlay != null ||
+                    nativeDetailPage != null || importDialog?.IsShowing == true || updateNotice?.IsShowing == true ||
+                    updateStatusDialog?.IsShowing == true) return;
+                Startup.Ready();
+            }
+            finally { Volatile.Write(ref menuReadyPosted, 0); }
+        });
+    }
+
+    // Called on the engine thread. Only state transitions need to dismiss the overlay.
     internal void ReportUpdateMenuState(bool safe)
     {
-        if (safe) RunOnUiThread(FinishGameStartupProgress);
         var changed = updateSafeMenu != safe;
         updateSafeMenu = safe;
+        if (changed || !AndroidStartupMetrics.Optimized)
+        {
+            if (safe) RunOnUiThread(FinishGameStartupProgress);
+        }
         var now = Environment.TickCount64;
+        if (!Startup.Complete) ObserveStartupMenu(safe, changed, now);
         if (!changed && (!safe || now < updateMenuNextCheck)) return;
         updateMenuNextCheck = now + 60000;
         RunOnUiThread(() =>
@@ -150,7 +205,7 @@ public sealed partial class MainActivity
             // Completion may race with entering a match or starting an import. Cache and defer instead.
             if (!AndroidUpdatePolicy.CanNotify(hostStarted, updateActivityResumed, updateSafeMenu) || engineFailed ||
                 Volatile.Read(ref importBusy) != 0 || importDialog?.IsShowing == true || updateNotice?.IsShowing == true ||
-                updateStatusDialog?.IsShowing == true || (hostStarted && startupOverlay != null)) return;
+                updateStatusDialog?.IsShowing == true || launcherChecking || gameStartupVisible || (hostStarted && startupOverlay != null)) return;
             updateNotice = new AlertDialog.Builder(this)
                 .SetTitle(chinese ? "发现新版本" : "Update available")
                 .SetMessage($"NUKE HOUR {release.Version} (Build {release.Build})\n\n{release.Notes}")

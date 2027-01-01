@@ -15,7 +15,6 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
-using OpenRA.FileSystem;
 using OpenRA.Mods.RA2.UtilityCommands;
 using OpenRA.Network;
 
@@ -62,6 +61,7 @@ namespace OpenRA.Mods.RA2.Content
 				Platform.SupportDir, "Cache", modData.Manifest.Id + "-retail-map-v1");
 			Directory.CreateDirectory(destinationRoot);
 			Directory.CreateDirectory(failureRoot);
+			var pass = new RetailInstallPass(Path.Combine(failureRoot, "validated.bin"));
 
 			var discovered = 0;
 			var installed = 0;
@@ -73,7 +73,6 @@ namespace OpenRA.Mods.RA2.Content
 			var total = archives.Sum(p => p.Contents.Count(n => LegacyMapExtensions.Contains(Path.GetExtension(n)))) +
 				looseMaps.Count(p => LegacyMapExtensions.Contains(Path.GetExtension(p)) ||
 					(p.StartsWith(contentRoot + Path.DirectorySeparatorChar, StringComparison.Ordinal) && IsOpenRaMapPackage(p)));
-			var savedMaps = new Lazy<HashSet<string>>(() => ReadSavedMapUids(modData));
 			var completed = 0;
 			progress?.Invoke(0, total, string.Empty);
 
@@ -90,10 +89,10 @@ namespace OpenRA.Mods.RA2.Content
 					{
 						using var source = package.GetStream(mapName) ??
 							throw new InvalidDataException("The map entry could not be opened.");
-						if (InstallLegacyMap(modData, source, archiveName, mapName, destinationRoot, failureRoot, savedMaps))
+						if (InstallLegacyMap(modData, source, archiveName, mapName, destinationRoot, failureRoot, pass))
 							installed++;
 					}
-					catch (Exception e) when (e is IOException || e is InvalidDataException || e is ArgumentException)
+					catch (Exception e) when (e is IOException or InvalidDataException or ArgumentException or UnauthorizedAccessException)
 					{
 						failures.Add($"{archiveName}:{Path.GetFileName(mapName)} ({e.GetType().Name})");
 					}
@@ -103,15 +102,18 @@ namespace OpenRA.Mods.RA2.Content
 
 			// Loose maps are third-party content even when selected through the generic
 			// retail import picker. They must pass the same isolated admission gate.
+			pass.ThirdParty.Start();
 			var thirdPartySources = looseMaps.Where(path => LegacyMapExtensions.Contains(Path.GetExtension(path)) ||
 				path.StartsWith(contentRoot + Path.DirectorySeparatorChar, StringComparison.Ordinal)).ToArray();
 			if (thirdPartySources.Length > 0)
 				ThirdPartyMapImporter.Stage(thirdPartySources, Platform.SupportDir, refreshAccepted: false);
 			ThirdPartyMapAdmission.ProcessPendingAtStartup(modData, Platform.SupportDir, progress);
+			pass.ThirdParty.Stop();
 
 			var available = Directory.EnumerateFiles(destinationRoot, "*.oramap", SearchOption.TopDirectoryOnly)
 				.Where(path => !Path.GetFileName(path).Equals(GeneratedStarterMap, StringComparison.OrdinalIgnoreCase))
-				.Count(IsValidOpenRaMap);
+				.Count(path => pass.Check(path, null, IsRetailOutput(Path.GetFileName(path)) ? ValidatePackage : ValidateLoosePackage));
+			pass.Finish("maps");
 			Log.Write("debug", $"Retail map import: discovered={discovered}, installed={installed}, available={available}, failed={failures.Count}");
 			foreach (var failure in failures.Take(20))
 				Log.Write("debug", $"Retail map import skipped {failure}");
@@ -124,35 +126,41 @@ namespace OpenRA.Mods.RA2.Content
 
 		static bool InstallLegacyMap(
 			ModData modData, Stream source, string archiveName, string mapName,
-			string destinationRoot, string failureRoot, Lazy<HashSet<string>> savedMaps)
+			string destinationRoot, string failureRoot, RetailInstallPass pass)
 		{
-			using var buffer = new MemoryStream();
-			source.CopyTo(buffer);
-			var bytes = buffer.ToArray();
-			var hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant()[..12];
+			using var input = pass.ReadSource(source, out var sourceHash);
+			var hash = sourceHash[..12];
+			var identity = sourceHash + "-" + LegacyMapConversionVersion;
 			var prefix = $"retail-{SafeStem(archiveName)}-{SafeStem(mapName)}-";
 			var destination = Path.Combine(
 				destinationRoot, prefix + hash + "-" + LegacyMapConversionVersion + ".oramap");
 			var failureMarker = Path.Combine(
 				failureRoot, prefix + hash + "-" + LegacyMapConversionVersion + ".failed");
-			if (IsValidOpenRaMap(destination))
+			if (pass.Check(destination, identity, ValidatePackage))
 				return false;
-			if (File.Exists(destination))
-				File.Delete(destination);
-			if (File.Exists(failureMarker))
+			var repairing = File.Exists(destination);
+			if (!repairing && File.Exists(failureMarker))
 				return false;
 
 			var staging = destination + ".staging-" + Guid.NewGuid().ToString("N");
 			try
 			{
-				ImportRA2MapCommand.ConvertMap(modData, new MemoryStream(bytes, writable: false), mapName, staging);
-				if (!IsValidOpenRaMap(staging))
+				pass.Conversion.Start();
+				try { ImportRA2MapCommand.ConvertMap(modData, input, mapName, staging); }
+				finally { pass.Conversion.Stop(); }
+
+				if (!pass.CheckStaging(staging, ValidatePackage, out var digest))
 					throw new InvalidDataException("The converted map package is invalid.");
 
 				File.Move(staging, destination, true);
-				foreach (var stale in Directory.EnumerateFiles(destinationRoot, prefix + "*.oramap", SearchOption.TopDirectoryOnly))
-					if (!stale.Equals(destination, StringComparison.Ordinal) && !IsUsedBySave(stale, savedMaps.Value))
-						File.Delete(stale);
+				pass.Confirm(destination, identity, digest);
+				// Repairing a file at the current key says nothing about any
+				// earlier UID. Leave every other generation untouched.
+				if (repairing)
+					return true;
+
+				foreach (var stale in RetirableMaps(Platform.SupportDir, modData.Manifest.Id, archiveName, mapName, destination))
+					File.Delete(stale);
 				return true;
 			}
 			catch (Exception e) when (e is InvalidDataException || e is ArgumentException)
@@ -167,50 +175,90 @@ namespace OpenRA.Mods.RA2.Content
 			}
 		}
 
-		static HashSet<string> ReadSavedMapUids(ModData modData)
+		static bool PlainDirectory(string path) =>
+			(File.GetAttributes(path) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) == FileAttributes.Directory;
+
+		// Only the exact names emitted by InstallLegacyMap are eligible. A longer map
+		// stem, a future converter, a hand-named backup or a different archive is not.
+		static bool IsGeneratedName(string name, string prefix)
 		{
-			var result = new HashSet<string>(StringComparer.Ordinal);
-			// Both built-in profiles mount the same retail maps. Switching profile
-			// must never retire an older map that another save still needs.
-			var versions = new[] { modData.UserContentStorageVersion, "nukehour-storage-v1", Manifest.ClassicYuriStorageVersion };
-			foreach (var version in versions.Distinct(StringComparer.Ordinal))
-			{
-				var directory = Path.Combine(Platform.SupportDir, "Saves", modData.Manifest.Id, version);
-				if (!Directory.Exists(directory))
-					continue;
-
-				foreach (var path in Directory.EnumerateFiles(directory, "*.orasav"))
-				{
-					try { result.Add(GameSave.ReadPreviewSettings(path).Map); }
-					catch (Exception ex)
-					{
-						Log.Write("debug", $"Cannot read save metadata during map refresh: {ex.Message}");
-						// Preserve previous packages when the full set of references cannot be established.
-						return null;
-					}
-				}
-			}
-
-			return result;
-		}
-
-		static bool IsUsedBySave(string mapPath, HashSet<string> savedMaps)
-		{
-			if (savedMaps == null)
-				return true;
-			if (savedMaps.Count == 0)
+			if (!name.StartsWith(prefix, StringComparison.Ordinal))
 				return false;
 
+			var tail = name.AsSpan(prefix.Length);
+			if (tail.Length != 22 || tail[12] != '-' || tail[13] != 'v' || tail[14] is < '1' or > '7' ||
+				!tail[15..].SequenceEqual(".oramap".AsSpan()))
+				return false;
+
+			foreach (var ch in tail[..12])
+				if (ch is not (>= 'a' and <= 'f' or >= '0' and <= '9'))
+					return false;
+
+			return true;
+		}
+
+		// Called only after a successful conversion. Do not infer permission to
+		// discard an old UID from a preview, a filename or the current profile.
+		// An absent or demonstrably empty save tree is the only clean case.
+		internal static IReadOnlyList<string> RetirableMaps(string support, string mod, string archiveName,
+			string mapName, string destination)
+		{
 			try
 			{
-				using var stream = File.OpenRead(mapPath);
-				using var map = new ZipFileLoader.ReadOnlyZipFile(stream, mapPath);
-				return savedMaps.Contains(Map.ComputeUID(map));
+				if (mod != "ra2" || !IsMultiplayerArchive(archiveName))
+					return Array.Empty<string>();
+
+				var stem = SafeStem(mapName);
+				// SafeStem replaces punctuation and truncates at 48 characters.
+				// Those outcomes cannot establish a unique source name.
+				if (stem == "map" || stem.Length == 48 || stem.Contains('-') || LeafName(mapName) != mapName ||
+					!stem.Equals(Path.GetFileNameWithoutExtension(mapName), StringComparison.OrdinalIgnoreCase))
+					return Array.Empty<string>();
+
+				var prefix = $"retail-{SafeStem(archiveName)}-{stem}-";
+				var maps = Path.Combine(support, "maps");
+				var group = Path.Combine(maps, mod);
+				var root = Path.Combine(group, "nukehour-storage-v1");
+				if (Path.GetDirectoryName(destination) != root || !IsGeneratedName(Path.GetFileName(destination), prefix) ||
+					!PlainDirectory(support) || !PlainDirectory(maps) || !PlainDirectory(group) || !PlainDirectory(root) ||
+					(File.GetAttributes(destination) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+					return Array.Empty<string>();
+
+				var candidates = new List<string>();
+				foreach (var path in Directory.EnumerateFiles(root, prefix + "*.oramap", SearchOption.TopDirectoryOnly))
+				{
+					if (path == destination || !IsGeneratedName(Path.GetFileName(path), prefix))
+						continue;
+
+					if ((File.GetAttributes(path) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0 ||
+						candidates.Count >= 64)
+						return Array.Empty<string>();
+
+					candidates.Add(path);
+				}
+
+				if (candidates.Count == 0)
+					return Array.Empty<string>();
+
+				var options = new EnumerationOptions
+				{
+					AttributesToSkip = 0, IgnoreInaccessible = false, MatchCasing = MatchCasing.CaseInsensitive,
+				};
+				foreach (var entry in new DirectoryInfo(support).EnumerateFileSystemInfos("Saves", options))
+					if (entry is not DirectoryInfo || (entry.Attributes & FileAttributes.ReparsePoint) != 0 ||
+						!SaveDirectory.IsEmptyTree(entry.FullName))
+						return Array.Empty<string>();
+
+				if (!IsValidOpenRaMap(destination) || candidates.Any(path => !IsValidOpenRaMap(path)))
+					return Array.Empty<string>();
+
+				return candidates;
 			}
-			catch (Exception ex)
+			catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or
+				ArgumentException or NotSupportedException or System.Security.SecurityException)
 			{
-				Log.Write("debug", $"Cannot identify previous map during map refresh: {ex.Message}");
-				return true;
+				// Maintenance is optional. Never turn an uncertain scan into an empty list of references.
+				return Array.Empty<string>();
 			}
 		}
 
@@ -278,7 +326,28 @@ namespace OpenRA.Mods.RA2.Content
 
 			try
 			{
-				using var archive = ZipFile.OpenRead(path);
+				using var input = File.OpenRead(path);
+				return ValidatePackageContents(input, out reason);
+			}
+			catch (IOException e)
+			{
+				reason = "The selected map package could not be read: " + e.Message;
+				return false;
+			}
+		}
+
+		static bool IsRetailOutput(string name) => name.StartsWith("retail-multi-", StringComparison.Ordinal) ||
+			name.StartsWith("retail-multimd-", StringComparison.Ordinal);
+
+		static bool ValidateLoosePackage(Stream input) => ValidatePackageContents(input, out _);
+		static bool ValidatePackage(Stream input) => ValidatePackageContents(input, out _, generated: true);
+
+		static bool ValidatePackageContents(Stream input, out string reason, bool generated = false)
+		{
+			reason = string.Empty;
+			try
+			{
+				using var archive = new ZipArchive(input, ZipArchiveMode.Read, leaveOpen: true);
 				var entries = archive.Entries.Select(entry => entry.FullName).ToArray();
 				var yamlEntry = archive.Entries.FirstOrDefault(entry =>
 					entry.FullName.Equals("map.yaml", StringComparison.OrdinalIgnoreCase));
@@ -300,7 +369,9 @@ namespace OpenRA.Mods.RA2.Content
 					return false;
 				}
 
-				using var reader = new StreamReader(yamlEntry.Open());
+				using var reader = new StreamReader(generated
+					? new MemoryStream(RetailGeneratedPackage.Validate(archive, campaign: false), false)
+					: yamlEntry.Open());
 				var playableSlots = 0;
 				var spawnPoints = 0;
 				while (reader.ReadLine() is { } line)
@@ -320,7 +391,7 @@ namespace OpenRA.Mods.RA2.Content
 
 				return true;
 			}
-			catch (InvalidDataException e)
+			catch (Exception e) when (e is InvalidDataException or YamlException or ArgumentException or OverflowException)
 			{
 				reason = "The selected map package is not a readable ZIP archive: " + e.Message;
 				return false;

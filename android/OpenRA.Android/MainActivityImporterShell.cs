@@ -50,7 +50,11 @@ public sealed partial class MainActivity
         if (!importerHeaderLoaded)
         {
             importerHeaderLoaded = true;
-            using var source = DecodeImporterArtwork("runtime/mods/ra2/uibits/launcher-v4/shell.png");
+            // LauncherArtworkBackground already decoded the same bitmap above.
+            // Only the fallback decode is owned by this scope.
+            using var decoded = AndroidStartupMetrics.Optimized && launcherShellArtwork != null
+                ? null : DecodeImporterArtwork("runtime/mods/ra2/uibits/launcher-v4/shell.png");
+            var source = decoded ?? launcherShellArtwork;
             if (source != null)
             {
                 var headerHeight = Math.Max(1, source.Height * 94 / 1000);
@@ -109,7 +113,7 @@ public sealed partial class MainActivity
         {
             var button = NativeButton(label, () =>
             {
-                if (engineFailed || !allowNavigation) return;
+                if (engineFailed || launcherChecking || !allowNavigation) return;
                 if (transferHelp == null) beforeNavigation?.Invoke();
                 action();
             });
@@ -254,12 +258,14 @@ public sealed partial class MainActivity
 
     void ShowImporterHome() => ShowLauncherResources();
 
-    void ShowLauncherResources()
+    void ShowLauncherResources() => ShowLauncherResources(null);
+
+    void ShowLauncherResources(LauncherState? known)
     {
         CloseNativePage();
         launcherHomeVisible = false;
-        if (hostStarted) ShowImportManagement();
-        else ShowStartupNotice();
+        if (hostStarted) BuildImportManagement(known);
+        else BuildStartupNotice(known);
     }
 
     int resourceHomeTab;
@@ -291,7 +297,7 @@ public sealed partial class MainActivity
         tile.Clickable = true;
         tile.Focusable = true;
         tile.ContentDescription = title;
-        tile.Click += (_, _) => { if (Volatile.Read(ref importBusy) == 0) action(); };
+        tile.Click += (_, _) => { if (!launcherChecking && Volatile.Read(ref importBusy) == 0) action(); };
         return (TextView)tile.GetChildAt(1)!;
     }
 

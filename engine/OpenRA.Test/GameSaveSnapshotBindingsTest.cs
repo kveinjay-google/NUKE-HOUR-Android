@@ -236,6 +236,96 @@ namespace OpenRA.Test
 			Assert.That(codec.Capture(restored), Is.EqualTo(snapshot));
 		}
 
+		sealed class CompletionScreen : OpenRA.Mods.Common.LoadScreens.BlankLoadScreen
+		{
+			public readonly InvalidOperationException Failure = new InvalidOperationException("Injected progress draw failure");
+			public int FailAt = 100;
+			public int Pumps;
+			public readonly List<(int Percentage, bool Loading, bool Active, int Pumps)> Draws = new();
+
+			public override void Display()
+			{
+				Draws.Add((GameSaveProgress.Percentage, GameSaveProgress.Loading, GameSaveProgress.Active, Pumps));
+				if (GameSaveProgress.Percentage == FailAt)
+					throw Failure;
+			}
+		}
+
+		static void WithCompletionScreen(bool loading, Action<CompletionScreen> check)
+		{
+			var previousMod = Game.ModData;
+			var previousPump = Game.ServiceSnapshotLoadEvents;
+			// Cancel alone leaves the last percentage, mode and storage error in the shared state.
+			var previousProgress = typeof(GameSaveProgress).GetProperties(BindingFlags.Public | BindingFlags.Static)
+				.Where(property => property.GetSetMethod(true) != null)
+				.Select(property => (Property: property, Value: property.GetValue(null))).ToArray();
+			using var screen = new CompletionScreen();
+			var mod = Empty<ModData>();
+			Set(mod, "<LoadScreen>k__BackingField", screen);
+			try
+			{
+				Game.ModData = mod;
+				Game.ServiceSnapshotLoadEvents = () => screen.Pumps++;
+				GameSaveProgress.Begin(loading);
+				check(screen);
+			}
+			finally
+			{
+				Game.ServiceSnapshotLoadEvents = previousPump;
+				Game.ModData = previousMod;
+				foreach (var item in previousProgress)
+					item.Property.SetValue(null, item.Value);
+			}
+		}
+
+		static void CheckSnapshotCompletion(bool loading)
+		{
+			WithCompletionScreen(loading, screen =>
+			{
+				GameSaveProgress.Report(98);
+				Assert.That(screen.Draws, Is.EqualTo(new[] { (98, loading, true, 1) }));
+				Assert.DoesNotThrow(GameSaveProgress.Complete);
+				Assert.That(GameSaveProgress.Active, Is.False);
+				Assert.That(GameSaveProgress.Percentage, Is.EqualTo(100));
+				Assert.That(GameSaveProgress.StorageFailure, Is.False);
+
+				GameSaveProgress.Complete();
+				GameSaveProgress.Report(99);
+				Assert.That(GameSaveProgress.Percentage, Is.EqualTo(100));
+				Assert.That(screen.Draws, Has.Count.EqualTo(1));
+				Assert.That(screen.Pumps, Is.EqualTo(1));
+			});
+		}
+
+		[NonParallelizable]
+		[Test]
+		public void SnapshotCompletionDoesNotDrawAfterSaveCommit() => CheckSnapshotCompletion(false);
+
+		[NonParallelizable]
+		[Test]
+		public void SnapshotCompletionDoesNotDrawAfterLoadStart() => CheckSnapshotCompletion(true);
+
+		[NonParallelizable]
+		[Test]
+		public void SnapshotCompletionStillPropagatesEarlierDrawFailures()
+		{
+			WithCompletionScreen(false, screen =>
+			{
+				screen.FailAt = 98;
+				var error = Assert.Throws<InvalidOperationException>(() => GameSaveProgress.Report(98));
+				Assert.That(error, Is.SameAs(screen.Failure));
+				Assert.That(screen.Draws, Is.EqualTo(new[] { (98, false, true, 1) }));
+				Assert.That(GameSaveProgress.Active, Is.True);
+				GameSaveProgress.FailSave(error, true);
+				Assert.That(GameSaveProgress.Active, Is.False);
+				Assert.That(GameSaveProgress.StorageFailure, Is.False);
+				GameSaveProgress.Complete();
+				Assert.That(GameSaveProgress.Percentage, Is.EqualTo(98));
+				Assert.That(screen.Draws, Has.Count.EqualTo(1));
+				Assert.That(screen.Pumps, Is.EqualTo(1));
+			});
+		}
+
 		[Test]
 		public void SnapshotFailureOnlyReportsStorageErrorsDuringFileIo()
 		{

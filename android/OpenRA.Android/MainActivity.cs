@@ -168,24 +168,37 @@ public sealed partial class MainActivity : Activity
     string ContentRoot => Path.Combine(SupportPath, "Content");
     string RetailContentDir => Path.Combine(ContentRoot, "ra2");
 
-    RetailContentStatus InspectInstalledContent()
+    RetailContentStatus InspectInstalledContent() => InspectInstalledContent(SupportPath, default);
+
+    RetailContentStatus InspectInstalledContent(string support, System.Threading.CancellationToken token)
     {
-        var retailFiles = Directory.Exists(RetailContentDir)
-            ? Directory.EnumerateFiles(RetailContentDir, "*", SearchOption.AllDirectories) : Enumerable.Empty<string>();
+        var began = System.Diagnostics.Stopwatch.GetTimestamp();
+        var retail = Path.Combine(support, "Content", "ra2");
+        var retailFiles = Directory.Exists(retail)
+            ? Directory.EnumerateFiles(retail, "*", SearchOption.AllDirectories) : Enumerable.Empty<string>();
         // Admission publishes complete packages directly into this mounted directory.
         // Pending/rejected candidates are under a separate Content directory and cannot count here.
-        var mapRoot = Path.Combine(SupportPath, "maps", "ra2", "nukehour-storage-v1");
+        var mapRoot = Path.Combine(support, "maps", "ra2", "nukehour-storage-v1");
         var mapFiles = Directory.Exists(mapRoot)
             ? Directory.EnumerateFiles(mapRoot, "*", SearchOption.TopDirectoryOnly)
                 .Take(4096).Where(path => Path.GetExtension(path).Equals(".oramap", StringComparison.OrdinalIgnoreCase)
                     && (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0)
             : Enumerable.Empty<string>();
-        return retailCatalog.Inspect(retailFiles.Concat(mapFiles));
+        if (token.CanBeCanceled)
+        {
+            string CheckPath(string path) { token.ThrowIfCancellationRequested(); return path; }
+            retailFiles = retailFiles.Select(CheckPath);
+            mapFiles = mapFiles.Select(CheckPath);
+        }
+        var status = retailCatalog.Inspect(retailFiles.Concat(mapFiles));
+        Startup.Inspected(began, uiThread: Looper.MainLooper?.IsCurrentThread == true);
+        return status;
     }
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        Startup.Mark("create");
         StartMouseConnectionMonitor();
         ConfigureStartupMemory();
         VolumeControlStream = global::Android.Media.Stream.Music;
@@ -263,14 +276,19 @@ public sealed partial class MainActivity : Activity
             surfaceWidth: SdlSurfaceWidth,
             surfaceHeight: SdlSurfaceHeight);
 
-        try
+        if (!AndroidStartupMetrics.Optimized)
         {
-            MigrateLegacyImportRoot();
-            RetailContentImporter.NormalizeInstalledContent(ContentRoot);
-        }
-        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
-        {
-            ALog.Error(Tag, "Retail content migration failed: " + e.GetType().Name);
+            try
+            {
+                var start = System.Diagnostics.Stopwatch.GetTimestamp();
+                MigrateLegacyImportRoot();
+                RetailContentImporter.NormalizeInstalledContent(ContentRoot);
+                Startup.Detail("normalize", start);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                ALog.Error(Tag, "Retail content migration failed: " + e.GetType().Name);
+            }
         }
 
         // The APK is plain and contains no retail game files. Every fresh
@@ -362,10 +380,12 @@ public sealed partial class MainActivity : Activity
         if (hostStarted)
             return;
 
+        Startup.Mark("host_begin");
         hostStarted = true;
         AcquireLanDiscoveryLock();
         CallBridge("startManagedHost");
         openRaHost?.Start();
+        BeginNativeStartupPoster();
     }
 
     int Dp(float value) => (int)TypedValue.ApplyDimension(
@@ -387,6 +407,11 @@ public sealed partial class MainActivity : Activity
     void ShowStartupNotice()
     {
         CloseNativePage();
+        BuildStartupNotice(null);
+    }
+
+    void BuildStartupNotice(LauncherState? known)
+    {
         RefreshNativeLanguage();
         if (launcherHomeVisible)
         {
@@ -399,7 +424,7 @@ public sealed partial class MainActivity : Activity
         PopulateResourceHome(panel, false);
         startupOverlay = overlay;
         rootLayout?.AddView(overlay, new FrameLayout.LayoutParams(-1, -1));
-        RefreshStartupNotice();
+        RefreshStartupNotice(known: known);
     }
 
 	void AddActionRow(LinearLayout row, Button left, Button right)
@@ -432,15 +457,20 @@ public sealed partial class MainActivity : Activity
         return $"NUKE HOUR {version} (Build {build})";
     }
 
-    void RefreshStartupNotice(string? message = null)
+    void RefreshStartupNotice(string? message = null, LauncherState? known = null)
     {
         if (importManagementVisible)
         {
-            RefreshImportManagement(message);
+            RefreshImportManagement(message, known);
             return;
         }
-        var status = InspectInstalledContent();
-        var canCheckMaps = CanValidatePendingMaps(status);
+        if (AndroidStartupMetrics.Optimized && known == null && launcherHomeVisible && enterGameButton != null)
+        {
+            CheckLauncher(LauncherCheck.HomeLabel);
+            return;
+        }
+        var status = known?.Status ?? InspectInstalledContent();
+        var canCheckMaps = known?.Pending ?? CanValidatePendingMaps(status);
         var missing = string.Join(", ", status.MissingBaseFiles.Concat(status.MissingAudioFiles));
         if (importStatusLabel != null)
             importStatusLabel.Text = message ?? (status.CanEnterGame
@@ -505,14 +535,18 @@ public sealed partial class MainActivity : Activity
 		};
 	}
 
-    void MigrateLegacyImportRoot()
+    void MigrateLegacyImportRoot() => MigrateLegacyImportRoot(SupportPath);
+
+    static void MigrateLegacyImportRoot(string support)
     {
-        var legacy = Path.Combine(SupportPath, "ra2");
-        if (!Directory.Exists(legacy) || Directory.Exists(RetailContentDir))
+        var legacy = Path.Combine(support, "ra2");
+        var content = Path.Combine(support, "Content");
+        var retail = Path.Combine(content, "ra2");
+        if (!Directory.Exists(legacy) || Directory.Exists(retail))
             return;
 
-        Directory.CreateDirectory(ContentRoot);
-        Directory.Move(legacy, RetailContentDir);
+        Directory.CreateDirectory(content);
+        Directory.Move(legacy, retail);
     }
 
     void EnterGame()
@@ -520,6 +554,11 @@ public sealed partial class MainActivity : Activity
         if (returnToGame)
         {
             CloseContentManagement();
+            return;
+        }
+        if (AndroidStartupMetrics.Optimized)
+        {
+            CheckLauncher(LauncherCheck.Enter);
             return;
         }
         var status = InspectInstalledContent();
@@ -713,7 +752,10 @@ public sealed partial class MainActivity : Activity
 
                 if (result.Published)
                 {
+                    var reportStart = System.Diagnostics.Stopwatch.GetTimestamp();
+                    Startup.Detail("import_published");
                     SaveSuccessfulImportReport(staging, result);
+                    Startup.Detail("import_report", reportStart);
                     // Publication is already committed; cleanup errors cannot turn success into failure.
                     try { Directory.Delete(staging, true); if (resumable) File.Delete(ResumeRecipe); }
                     catch (IOException) { }
@@ -738,7 +780,13 @@ public sealed partial class MainActivity : Activity
                     void FinishPublishedImport()
                     {
                         if (IsDestroyed) return;
+                        if (!hostStarted) Startup.Begin(AndroidStartupMetrics.Route.Published);
                         CloseNativePage();
+                        if (AndroidStartupMetrics.Optimized)
+                        {
+                            CheckLauncher(LauncherCheck.Published);
+                            return;
+                        }
                         if (!InspectInstalledContent().CanEnterGame || engineFailed)
                         {
                             RefreshStartupNotice();
@@ -885,6 +933,9 @@ public sealed partial class MainActivity : Activity
         externalActivityInProgress = false;
         ALog.Info(Tag, "OnResume");
         updateActivityResumed = true;
+        var resumeCheck = resumeLauncherCheck;
+        resumeLauncherCheck = null;
+        resumeCheck?.Invoke();
         _ = CheckForOfficialUpdateAsync();
     }
 
@@ -904,6 +955,7 @@ public sealed partial class MainActivity : Activity
 
     public override void OnBackPressed()
     {
+        if (launcherChecking) return;
         if (ReadBridgeBool("isTextInputShown"))
         {
             CallBridge("dismissTextInput");
@@ -943,6 +995,7 @@ public sealed partial class MainActivity : Activity
         OpenRA.Game.NotifyLocalSessionInactive();
         OpenRA.Game.NotifyApplicationBackgrounded();
         updateActivityResumed = false;
+        pausedGeneration++;
         ReleaseLanDiscoveryLock();
         HangDiagnostics.Pause();
         NearbyGameNetworking.Suspend();
@@ -1004,6 +1057,9 @@ public sealed partial class MainActivity : Activity
     {
         ALog.Info(Tag, "OnDestroy");
         FinishGameStartupProgress();
+        launcherCancellation.Cancel();
+        launcherCancellation.Dispose();
+        resumeLauncherCheck = null;
         StopMouseConnectionMonitor();
         importCancellation?.Cancel();
         StopLanImport();

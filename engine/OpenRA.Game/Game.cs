@@ -21,6 +21,7 @@ using System.Threading;
 using OpenRA.Graphics;
 using OpenRA.Network;
 using OpenRA.Primitives;
+using OpenRA.Saves;
 using OpenRA.Server;
 using OpenRA.Support;
 using OpenRA.Widgets;
@@ -333,6 +334,7 @@ namespace OpenRA
 			}
 
 			IosLoadStageJournal.Record("create-world", $"type={type} map={mapUID}");
+			using (new OpenRA.Support.MobileStartup.Phase("new_world"))
 			using (new PerfTimer("NewWorld"))
 			using (DiagnosticTrace.Scope(DiagnosticSubsystem.Loading, "World.ctor"))
 				OrderManager.World = new World(mapUID, ModData, OrderManager, type);
@@ -348,6 +350,7 @@ namespace OpenRA
 
 			world.GameOver += FinishBenchmark;
 
+			using (new OpenRA.Support.MobileStartup.Phase("renderer"))
 			using (DiagnosticTrace.Scope(DiagnosticSubsystem.Loading, "WorldRenderer.ctor"))
 				worldRenderer = new WorldRenderer(ModData, world);
 			IosLoadStageJournal.Record("renderer-created", $"map={mapUID}");
@@ -358,6 +361,7 @@ namespace OpenRA
 				using (DiagnosticTrace.Scope(DiagnosticSubsystem.Loading, "GC.BeforeLoadComplete"))
 					GC.Collect();
 
+			using (new OpenRA.Support.MobileStartup.Phase("load_complete"))
 			using (new PerfTimer("LoadComplete"))
 			using (DiagnosticTrace.Scope(DiagnosticSubsystem.Loading, "World.LoadComplete"))
 				world.LoadComplete(worldRenderer);
@@ -454,19 +458,51 @@ namespace OpenRA
 		public static void CreateAndStartLocalServer(string mapUID, IEnumerable<Order> setupOrders, bool isSkirmish = false, string saveDisplayName = null, string savePreviewPath = null)
 		{
 			var orders = setupOrders.ToArray();
-			var restoringSave = orders.Any(o => o.OrderString == "LoadGameSave");
-			OrderManager om = null;
+			var load = orders.SingleOrDefault(o => o.OrderString == "LoadGameSave");
+			GameSave prepared = null;
+			MapPreview preparedMap = null;
+			if (load != null)
+			{
+				// Parse once, before JoinServer disposes an active single-player game.
+				// Keep the validated save on this local server, never a path chosen by a peer.
+				var root = Path.Combine(Platform.SupportDir, "Saves", ModData.Manifest.Id, ModData.UserContentStorageVersion);
+				GameSaveProgress.Report(0);
+				prepared = new GameSave(SaveDirectory.Resolve(root, load.TargetString, true));
+				if (prepared.Snapshot == null)
+					GameSaveProgress.Cancel(); // Legacy saves use the order replay progress screen.
+				preparedMap = ModData.MapCache[mapUID];
+				if (preparedMap?.Status != MapStatus.Available)
+					throw new InvalidDataException("The original map is not available.");
+				if (prepared.GlobalSettings.Map != mapUID || prepared.GlobalSettings.ReconnectionEnabled ||
+					prepared.SlotClients.Count(pair => pair.Value.Bot == null) > 1 ||
+					prepared.SlotClients.Keys.Any(slot => !prepared.Slots.ContainsKey(slot)))
+					throw new InvalidDataException("The save does not match this single-player session.");
+				if (prepared.Snapshot?.Rules is { } rules)
+				{
+					if (ModData.Manifest.Id == "ra2" && rules.IsClassicYuri != ModData.Manifest.IsClassicYuri)
+						throw new InvalidDataException("The save requires a different game version.");
+					rules.CreateGameSpeed();
+					preparedMap = preparedMap.WithSavedRules(rules);
+				}
+				LocalSavePreflight.Validate(prepared, preparedMap, ModData.Manifest.Get<GameSpeeds>());
+			}
+
+			var endpoint = CreateLocalServer(mapUID, isSkirmish, prepared != null);
+			if (prepared != null)
+				server.PreparedLocalSave = (load.TargetString, prepared, preparedMap);
+			var om = JoinServer(endpoint, "");
 
 			void LobbyReady()
 			{
 				LobbyInfoChanged -= LobbyReady;
+				if (!ReferenceEquals(OrderManager, om))
+					return;
 				foreach (var o in orders)
 					om.IssueOrder(o);
 			}
 
 			LobbyInfoChanged += LobbyReady;
 
-			om = JoinServer(CreateLocalServer(mapUID, isSkirmish, restoringSave), "");
 			om.GameSaveDisplayName = saveDisplayName;
 			om.GameSavePreviewPath = savePreviewPath;
 		}
@@ -724,7 +760,8 @@ namespace OpenRA
 
 			Sound.StopVideo();
 
-			ModData = new ModData(Mods[mod], Mods, true);
+			using (new OpenRA.Support.MobileStartup.Phase("mod_data"))
+				ModData = new ModData(Mods[mod], Mods, true);
 
 			LocalPlayerProfile = new LocalPlayerProfile(Path.Combine(Platform.SupportDir, Settings.Game.AuthProfile), ModData.Manifest.Get<PlayerDatabase>());
 
@@ -734,15 +771,18 @@ namespace OpenRA
 			if (earlyLoadingFonts)
 				Renderer.InitializeFonts(ModData);
 
-			if (!ModData.LoadScreen.BeforeLoad())
-				return;
+			using (new MobileStartup.Phase("before_load"))
+				if (!ModData.LoadScreen.BeforeLoad())
+					return;
 
-			ModData.InitializeLoaders(ModData.DefaultFileSystem);
+			using (new OpenRA.Support.MobileStartup.Phase("default_loaders"))
+				ModData.InitializeLoaders(ModData.DefaultFileSystem);
 			if (!earlyLoadingFonts)
 				Renderer.InitializeFonts(ModData);
 
+			using (new OpenRA.Support.MobileStartup.Phase("load_maps"))
 			using (new PerfTimer("LoadMaps"))
-				ModData.MapCache.LoadMaps(deferPreviewDetails: Platform.IsIOS);
+				ModData.MapCache.LoadMaps(deferPreviewDetails: MobileStartup.CanDefer(Platform.CurrentPlatform));
 
 			var grid = ModData.Manifest.Contains<MapGrid>() ? ModData.Manifest.Get<MapGrid>() : null;
 			Renderer.InitializeDepthBuffer(grid);
@@ -763,7 +803,8 @@ namespace OpenRA
 
 			JoinLocal();
 
-			ModData.LoadScreen.StartGame(args);
+			using (new OpenRA.Support.MobileStartup.Phase("start_menu"))
+				ModData.LoadScreen.StartGame(args);
 		}
 
 		public static void LoadEditor(string mapUid)

@@ -81,6 +81,9 @@ public sealed partial class MainActivity
 
     void RebuildVisibleNativePages()
     {
+        // A configuration change must not replace a running launch with the home page.
+        if (launcherChecking) { rebuildAfterCheck = true; return; }
+        if (gameStartupVisible) return;
         // Recreate native TextViews so the current scaledDensity, locale and
         // tablet/phone resource configuration are applied. The SDL surface and
         // running engine remain attached and are never restarted here.

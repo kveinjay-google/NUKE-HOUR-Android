@@ -79,11 +79,13 @@ namespace OpenRA.Mods.Common.Widgets
 			if (AndroidSettingsAppearance.TryDraw(state, RenderBounds))
 				return;
 
-			if (WidgetUtils.UsesStretchedMetalPanel(Background))
+			if ((LobbyPosterArt.SovietConsole && SovietFrontEnd.Resolve(Background) != SovietFrontEnd.Material.Original) ||
+				WidgetUtils.UsesStretchedMetalPanel(Background))
 			{
 				var suffix = IsDisabled() ? "-disabled" : Depressed ? "-pressed" :
 					IsSelected() || IsHighlighted() ? "-highlighted" : hover ? "-hover" : "";
 				var collection = Background + suffix;
+				if (SovietFrontEnd.Draw(collection, RenderBounds)) return;
 				if (ChromeProvider.TryGetPanelImages(collection) == null)
 					collection = Background;
 				LobbyPosterArt.DrawPanel(collection, RenderBounds);

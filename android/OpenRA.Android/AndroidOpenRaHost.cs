@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Stopwatch = System.Diagnostics.Stopwatch;
 using System.Globalization;
 using System.IO;
 using System.Threading;
@@ -29,6 +30,8 @@ public sealed class AndroidOpenRaHost
     const string RuntimeContentVersionFile = ".apk-runtime-last-update";
 
     readonly Activity activity;
+    readonly AndroidStartupMetrics startup;
+    int runtimeLists;
     readonly Func<bool> surfaceReady;
     readonly Func<int> surfaceWidth;
     readonly Func<int> surfaceHeight;
@@ -39,6 +42,7 @@ public sealed class AndroidOpenRaHost
     public AndroidOpenRaHost(Activity activity, Func<bool> surfaceReady, Func<int> surfaceWidth, Func<int> surfaceHeight)
     {
         this.activity = activity;
+        startup = (activity as MainActivity)?.Startup ?? new AndroidStartupMetrics();
         this.surfaceReady = surfaceReady;
         this.surfaceWidth = surfaceWidth;
         this.surfaceHeight = surfaceHeight;
@@ -72,6 +76,7 @@ public sealed class AndroidOpenRaHost
     {
         ALog.Info(Tag, "OpenRA thread started: managed id=" + System.Environment.CurrentManagedThreadId);
 
+        var phaseStart = Stopwatch.GetTimestamp();
         // Wait until the Android surface exists (mirrors the SDL POC wait).
         while (running && !surfaceReady())
             Thread.Sleep(100);
@@ -79,6 +84,7 @@ public sealed class AndroidOpenRaHost
         if (!running)
             return;
 
+        startup.Mark("surface", phaseStart);
         var width = Math.Max(1, surfaceWidth());
         var height = Math.Max(1, surfaceHeight());
         ALog.Info(Tag, $"surface ready: {width}x{height}");
@@ -126,14 +132,20 @@ public sealed class AndroidOpenRaHost
             // The current mod loads maps exclusively from writable SupportDir.
             // Generate the same original menu world and starter battlefield as
             // iOS before MapCache enumerates those directories during startup.
+            phaseStart = Stopwatch.GetTimestamp();
             RuntimeShellmapInstaller.EnsureInstalled(supportPath);
             RuntimeShellmapInstaller.EnsurePlayableMapInstalled(supportPath);
+            startup.Detail("starter_maps", phaseStart);
 
             // Engine runtime database: explicit status instead of silent
             // all-mixes-missing behaviour. States: missing | unreadable |
             // invalid hash | wrong destination | ready.
+            phaseStart = Stopwatch.GetTimestamp();
             var dbState = EnsureGlobalMixDatabase(activity.Assets, enginePath);
+            startup.Detail("mix_database", phaseStart);
             ALog.Info(Tag, $"[engine-runtime] global mix database.dat: {dbState}");
+            if (AndroidStartupMetrics.Optimized && dbState != "ready")
+                throw new IOException("Global MIX database is not ready.");
 
             // Platform override must precede any Platform.* access.
             Platform.OverrideHostPlatform(PlatformType.Android);
@@ -214,6 +226,7 @@ public sealed class AndroidOpenRaHost
             if (activity is MainActivity loadingActivity)
                 loadingActivity.ReportGameStartupProgress(StartupCopy.IsChinese ? "正在初始化游戏" : "Initializing game");
             ALog.Info(Tag, "BEGIN: Game.InitializeAndRun");
+            startup.Mark("engine_begin");
             Game.InitializeAndRun(launchArgs.ToArray());
             ALog.Info(Tag, "END: Game.InitializeAndRun returned");
 
@@ -223,6 +236,7 @@ public sealed class AndroidOpenRaHost
         }
         catch (Exception e)
         {
+            startup.Mark("engine_failed");
             var report = failureDiagnostics.CaptureFailure(e);
             ALog.Error(Tag, $"OpenRA failure report={report.Id} type={e.GetType().Name}");
             report.TryPersist(Path.Combine(activity.FilesDir!.AbsolutePath, "openra", "Diagnostics", "Failures"), out _);
@@ -245,18 +259,52 @@ public sealed class AndroidOpenRaHost
     {
         try
         {
+            var began = Stopwatch.GetTimestamp();
             var markerPath = Path.Combine(supportPath, RuntimeContentVersionFile);
             var packageInfo = activity.PackageManager?.GetPackageInfo(
                 activity.PackageName ?? string.Empty,
                 global::Android.Content.PM.PackageInfoFlags.MetaData);
             var packageLastUpdate = (packageInfo?.LastUpdateTime ?? 0L)
                 .ToString(CultureInfo.InvariantCulture);
-            var refreshExisting = !File.Exists(markerPath)
+            // On the optimized path the update marker only labels the run.
+            // It never authorizes a skip or forces a full package extraction.
+            var refreshExisting = !File.Exists(markerPath) || new FileInfo(markerPath).Length > 64
                 || File.ReadAllText(markerPath).Trim() != packageLastUpdate;
 
             var copied = 0;
             var skipped = 0;
-            CopyRuntimeTree("runtime", supportPath, refreshExisting, ref copied, ref skipped);
+            List<AndroidRuntimeInventory.Item>? inventory = null;
+            if (AndroidStartupMetrics.Optimized)
+            {
+                // A missing version is reported as an update even if all bytes match.
+                if ((packageInfo?.LastUpdateTime ?? 0L) <= 0) refreshExisting = true;
+                var indexStart = Stopwatch.GetTimestamp();
+                try
+                {
+                    var app = activity.ApplicationInfo;
+                    var splits = app?.SplitSourceDirs is { Count: > 0 } paths ? paths : null;
+                    inventory = AndroidRuntimeInventory.Read(app?.SourceDir, splits, path => activity.Assets!.Open(path));
+                }
+                catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException)
+                {
+                    // Packaging variants still use Android's own merged asset tree.
+                    startup.Detail("index_unavailable", indexStart);
+                }
+                startup.Detail(inventory == null ? "merged_tree" : "apk_index", indexStart);
+            }
+
+            if (AndroidStartupMetrics.Optimized)
+            {
+                Stream Open(string path) => activity.Assets!.Open(path);
+                var current = inventory ?? AndroidRuntimeInventory.ReadMerged(path =>
+                {
+                    runtimeLists++;
+                    return activity.Assets!.List(path);
+                }, Open);
+                (copied, skipped) = AndroidRuntimeInventory.Restore(supportPath, current, Open);
+            }
+            else
+                CopyRuntimeTree("runtime", supportPath, refreshExisting, ref copied, ref skipped);
 
             if (refreshExisting)
             {
@@ -273,11 +321,14 @@ public sealed class AndroidOpenRaHost
                 }
             }
 
+            startup.Runtime(began, copied, skipped, runtimeLists, inventory != null, refreshExisting);
             ALog.Info(Tag, $"[runtime-content] refreshed={refreshExisting} copied={copied} existing={skipped}");
         }
         catch (Exception e)
         {
             ALog.Warn(Tag, "[runtime-content] extraction failed: " + e.GetType().Name);
+            // The normal failure report is safer than running with a partially upgraded mod.
+            if (AndroidStartupMetrics.Optimized) throw;
         }
     }
 
@@ -288,28 +339,18 @@ public sealed class AndroidOpenRaHost
         ref int copied,
         ref int skipped)
     {
+        runtimeLists++;
         var entries = activity.Assets.List(assetPath);
         // Android AssetManager.List returns an empty array for a file.
         if (entries == null || entries.Length == 0)
         {
+            if (AndroidStartupMetrics.Optimized && (!assetPath.StartsWith("runtime/", StringComparison.Ordinal)
+                || !AndroidRuntimeInventory.Allowed(assetPath["runtime/".Length..])))
+                throw new InvalidDataException("Unexpected runtime destination.");
             if (refreshExisting || !File.Exists(destDir))
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(destDir));
-                var tmp = destDir + ".apk-" + Guid.NewGuid().ToString("N");
-                try
-                {
-                    using var input = activity.Assets.Open(assetPath);
-                    using (var output = File.Create(tmp))
-                        input.CopyTo(output);
-
-                    File.Move(tmp, destDir, true);
-                }
-                finally
-                {
-                    if (File.Exists(tmp))
-                        File.Delete(tmp);
-                }
-
+                CopyRuntimeFile(assetPath, destDir, -1);
                 copied++;
             }
             else
@@ -319,13 +360,39 @@ public sealed class AndroidOpenRaHost
         }
 
         Directory.CreateDirectory(destDir);
+        if (AndroidStartupMetrics.Optimized && (File.GetAttributes(destDir) & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("Invalid runtime directory.");
         foreach (var entry in entries)
+        {
+            if (AndroidStartupMetrics.Optimized && (entry is "" or "." or ".." || entry.Contains('/') || entry.Contains('\\')))
+                throw new InvalidDataException("Unsafe runtime path.");
             CopyRuntimeTree(
                 assetPath + "/" + entry,
                 Path.Combine(destDir, entry),
                 refreshExisting,
                 ref copied,
                 ref skipped);
+        }
+    }
+
+    void CopyRuntimeFile(string assetPath, string destination, long expectedLength)
+    {
+        var tmp = destination + ".apk-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            using var input = activity.Assets!.Open(assetPath);
+            using (var output = File.Create(tmp))
+            {
+                input.CopyTo(output);
+                if (expectedLength >= 0 && output.Length != expectedLength)
+                    throw new IOException("Incomplete runtime asset.");
+            }
+            File.Move(tmp, destination, true);
+        }
+        finally
+        {
+            if (File.Exists(tmp)) File.Delete(tmp);
+        }
     }
 
     /// POC UI scale: scale up the (desktop-layout) RA2 UI so side bars and

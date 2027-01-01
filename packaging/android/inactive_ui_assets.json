@@ -1,11 +1,9 @@
 {
-  "review": "2026-12-04 dependency audit restores the referenced lobby brand mark; remaining reviewed inactive artwork is excluded",
+  "review": "Retain startup posters 03 and 07 plus the classic Soviet route button atlases used for active, pressed and disabled states.",
   "exclude_from_package": [
     "mods/ra2/uibits/NUCLEAR-CRISIS-BG-01.png",
     "mods/ra2/uibits/NUCLEAR-CRISIS-BG-02.png",
-    "mods/ra2/uibits/NUCLEAR-CRISIS-BG-03.png",
     "mods/ra2/uibits/NUCLEAR-CRISIS-BG-04.png",
-    "mods/ra2/uibits/NUCLEAR-CRISIS-BG-07.png",
     "mods/ra2/uibits/NUCLEAR-CRISIS-BG-08.png",
     "mods/ra2/uibits/NUCLEAR-CRISIS-BG-09.png",
     "mods/ra2/uibits/button-feedback/activation-light.png",
@@ -25,9 +23,6 @@
     "mods/ra2/uibits/cc-soviet-background.png",
     "mods/ra2/uibits/cc-soviet-content-background.png",
     "mods/ra2/uibits/cc-soviet-panel.png",
-    "mods/ra2/uibits/cc-soviet-route-buttons-standard.png",
-    "mods/ra2/uibits/cc-soviet-route-buttons-tablet.png",
-    "mods/ra2/uibits/cc-soviet-route-buttons-ultrawide.png",
     "mods/ra2/uibits/cc-soviet-situation-campaign.png",
     "mods/ra2/uibits/cc-soviet-situation-home.png",
     "mods/ra2/uibits/cc-soviet-situation-multiplayer.png",
